@@ -3,7 +3,9 @@ package org.tubalabs.canai.http;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -23,15 +25,19 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.data.BoardCaches;
+import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.codebase.CodebaseMemory;
 import org.tubalabs.canai.app.context.RepositoryContexts;
+import org.tubalabs.canai.app.dream.DreamAssignment;
+import org.tubalabs.canai.app.dream.DreamReports;
 import org.tubalabs.canai.app.health.HealthReviews;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.BoardSettingsManager.Section;
 import org.tubalabs.canai.app.settings.ContextSettingsDbo;
 import org.tubalabs.canai.app.settings.DreamApprovalDbo;
+import org.tubalabs.canai.app.settings.DreamJobsDbo;
 import org.tubalabs.canai.app.settings.HealthSettingsDbo;
 import org.tubalabs.canai.app.settings.appearance.BoardAppearanceService;
 import org.tubalabs.canai.app.settings.appearance.BoardTheme;
@@ -56,6 +62,8 @@ class BoardSettingsController {
   private final JobRows jobRows;
   private final CodebaseMemory codebase;
   private final HealthReviews health;
+  private final BoardMemoryManager memories;
+  private final DreamReports dreams;
   private final RepositoryContexts contexts;
 
   @PostMapping("/context")
@@ -264,18 +272,25 @@ class BoardSettingsController {
       @RequestParam(defaultValue = "false") boolean manualLessons,
       @RequestParam(defaultValue = "false") boolean deletions,
       @RequestParam(defaultValue = "false") boolean approvalChoices,
+      @RequestParam(defaultValue = "false") boolean scheduleChoices,
+      @RequestParam(defaultValue = "false") boolean changesOnly,
+      @RequestParam Optional<Set<DreamAssignment>> scheduledJobs,
       HttpSession session, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, settingsToken, "Reopen Board settings.");
+    final BoardBaseDbo board = findBoard(id);
+    final Set<DreamAssignment> selected = scheduledJobs.orElse(Set.of());
+    final DreamJobsDbo jobs = scheduleChoices ? new DreamJobsDbo(
+        selected.contains(DreamAssignment.DISCOVER), selected.contains(DreamAssignment.CLEAN_UP),
+        selected.contains(DreamAssignment.ORGANIZE), changesOnly) : settings.dreaming(board).jobs();
+    final DreamApprovalDbo approval = new DreamApprovalDbo(approvalChoices && !manualProducts,
+        approvalChoices && !manualLessons, approvalChoices && deletions);
     try {
-      settings.saveDreaming(findBoard(id), enabled, start, end,
-          new DreamApprovalDbo(approvalChoices && !manualProducts,
-              approvalChoices && !manualLessons, approvalChoices && deletions));
+      settings.saveDreaming(board, enabled, start, end, approval, jobs);
     } catch (final IllegalArgumentException e) {
       final ModelAndView page = settings(id, session);
       page.setStatus(HttpStatus.BAD_REQUEST);
       return page.addObject("dream", java.util.Map.of("start", start, "end", end,
-          "enabled", enabled, "approval", new DreamApprovalDbo(approvalChoices && !manualProducts,
-              approvalChoices && !manualLessons, approvalChoices && deletions)))
+          "enabled", enabled, "approval", approval, "jobs", jobs))
           .addObject("dreamError", e.getMessage())
           .addObject("dreamField", InvalidSetting.fieldOf(e).orElse(null));
     }
@@ -420,6 +435,10 @@ class BoardSettingsController {
         .addObject("codebase", codebase.status(board))
         .addObject("yolo", settings.yolo(board))
         .addObject("dream", settings.dreaming(board))
+        .addObject("dreamJobs", DreamAssignment.values())
+        .addObject("dreamNotice", dreams.notice(board))
+        .addObject("today", LocalDate.now())
+        .addObject("dreamCategories", List.of())
         .addObject("health", settings.health(board))
         .addObject("healthGroups", HealthCheck.groups())
         .addObject("healthTicket", health.displayed(board).orElse(null))
@@ -440,6 +459,12 @@ class BoardSettingsController {
     } catch (final IOException e) {
       log.error("Could not load app board defaults", e);
       page.addObject("appDefaultsError", "Could not load app defaults.");
+    }
+    try {
+      page.addObject("dreamCategories", memories.forBoard(board).listCategories());
+    } catch (final IOException | RuntimeException failure) {
+      log.warn("Cannot list Dreaming categories for {}", board.id(), failure);
+      page.addObject("categoriesUnavailable", true);
     }
     return page;
   }

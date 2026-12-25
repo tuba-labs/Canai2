@@ -1,12 +1,13 @@
 package org.tubalabs.canai.app.dream;
 
 import lombok.RequiredArgsConstructor;
+import org.tubalabs.canai.app.settings.DreamJobsDbo;
 import org.tubalabs.canai.board.knowledge.DreamFinding;
 import org.tubalabs.canai.board.knowledge.DreamFinding.Action;
 import org.tubalabs.canai.board.knowledge.DreamFinding.Kind;
 
 @RequiredArgsConstructor
-enum DreamAssignment {
+public enum DreamAssignment {
   DISCOVER("Discover", """
       CREATE missing PRODUCT, LESSON and CATEGORY findings only. Identify the subject of
       each change and look for missing rules specific to that subject. Use existing category
@@ -29,6 +30,18 @@ enum DreamAssignment {
 
   final String label;
   final String instructions;
+
+  public String label() {
+    return label;
+  }
+
+  public boolean enabled(DreamJobsDbo jobs) {
+    return switch (this) {
+      case DISCOVER -> jobs.discover();
+      case CLEAN_UP -> jobs.cleanUp();
+      case ORGANIZE -> jobs.organize();
+    };
+  }
 
   boolean permits(DreamFinding item) {
     final Action action = item.action();

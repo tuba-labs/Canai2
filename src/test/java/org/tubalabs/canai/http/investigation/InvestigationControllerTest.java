@@ -834,7 +834,7 @@ class InvestigationControllerTest {
     final String home = "/r/" + board.id() + "/";
     final String history = home + "dreams";
     final String action = history + "/" + run + "/" + review;
-    assertThat(body(mvc.perform(get(history)).andReturn()))
+    assertThat(body(mvc.perform(get(home + "knowledge/proposals")).andReturn()))
         .containsSubsequence(action, "value=\"REJECT\"", ">Reject</button>", "Start investigation",
             "value=\"ACCEPT\"", "class=\"primary-action\">Accept</button>");
     mvc.perform(post(action).param("choice", "INVESTIGATE")).andExpect(status().isForbidden());
@@ -850,7 +850,7 @@ class InvestigationControllerTest {
     final UUID key = UUID.fromString(path.substring(path.lastIndexOf('/') + 1));
     final String page = body(mvc.perform(get(draft).session(session))
         .andExpect(status().isOk()).andReturn());
-    final String link = "href=\"" + history + "#review-" + review + "\"";
+    final String link = "href=\"" + home + "knowledge/proposals#review-" + review + "\"";
     assertThat(page).contains("data-draft=\"true\"", link, "Dreaming · " + finding.summary(),
             "Evidence included on first send", "name=\"dreamRun\"", "name=\"dreamReview\"",
             "data-yolo=\"false\"")
@@ -881,8 +881,9 @@ class InvestigationControllerTest {
     assertThat(failed.turns().getFirst().text()).isEqualTo(question);
     assertThat(Files.readAllBytes(file)).isEqualTo(TicketYaml.bytes(item));
     mvc.perform(post(action).session(session).param("settingsToken", token)
-        .param("choice", "REJECT")).andExpect(redirectedUrl(history + "#review-" + review));
-    assertThat(body(mvc.perform(get(history)).andReturn())).contains("Rejected")
+        .param("choice", "REJECT"))
+        .andExpect(redirectedUrl(home + "knowledge/history#review-" + review));
+    assertThat(body(mvc.perform(get(home + "knowledge/history")).andReturn())).contains("Rejected")
         .doesNotContain("Start investigation");
     mvc.perform(post(action).session(session).param("settingsToken", token)
         .param("choice", "INVESTIGATE")).andExpect(status().isConflict());

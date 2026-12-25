@@ -44,6 +44,13 @@ final class DreamPlanner {
   DreamScope scope(DreamJournal journal, Path source, Path board, String testing,
       KnowledgeVersion catalog, Instant now, Optional<DreamPlanDbo> pin,
       Optional<DreamTaskDbo> task) throws IOException {
+    if (pin.isPresent() && task.flatMap(DreamTaskDbo::range).isPresent()) {
+      final DreamPlanDbo plan = pin.get();
+      final DreamInputs inputs = journal.inputs(plan.run());
+      return new DreamScope(plan.run(), now, source, board, inputs.from(), testing,
+          inputs.base(), plan.history(), "", inputs.archives(), catalog, inputs.checks(),
+          Optional.empty(), inputs.files(), task);
+    }
     if (pin.flatMap(DreamPlanDbo::discovery).isPresent()) {
       final DreamPlanDbo plan = pin.orElseThrow();
       return DreamScope.discover(plan.run(), now, source, board, testing, catalog,
@@ -74,6 +81,11 @@ final class DreamPlanner {
         remaining.size() > batch.size() ? batch.getLast() : "", batch, catalog, checks,
         Optional.empty(), full ? git.tree(source, testing)
             : batch(journal, source, from, testing, task, runs), task);
+  }
+
+  DreamSelection select(DreamJournal journal, Path source, Path board, String testing,
+      KnowledgeVersion catalog, DreamRequest request, Instant now) {
+    return new DreamSelection(git, journal, source, board, testing, catalog, request, now);
   }
 
   String overview(DreamScope full, Path workspace) throws IOException {
@@ -126,8 +138,13 @@ final class DreamPlanner {
     return lesson != null && lesson.revision().equals(row.id());
   }
 
-  private List<DreamCheckDbo> due(UUID id, DreamJournal journal, List<DreamRunDbo> runs,
+  static List<DreamCheckDbo> due(UUID id, DreamJournal journal, List<DreamRunDbo> runs,
       KnowledgeSnapshot snapshot, boolean full) throws IOException {
+    return due(id, journal, runs, snapshot, full, full ? Long.MAX_VALUE : ENTRIES);
+  }
+
+  static List<DreamCheckDbo> due(UUID id, DreamJournal journal, List<DreamRunDbo> runs,
+      KnowledgeSnapshot snapshot, boolean full, long limit) throws IOException {
     final Map<UUID, String> revisions = snapshot.revisions();
     final Set<UUID> seen = new HashSet<>();
     if (!full) {
@@ -148,7 +165,7 @@ final class DreamPlanner {
       }
     }
     return revisions.keySet().stream().filter(key -> full || !seen.contains(key))
-        .sorted().limit(full ? Long.MAX_VALUE : ENTRIES)
+        .sorted().limit(limit)
         .map(key -> new DreamCheckDbo(id, key, revisions.get(key),
             snapshot.products().containsKey(key) ? snapshot.products().get(key).memorySummary()
                 : snapshot.lessons().get(key).summary())).toList();

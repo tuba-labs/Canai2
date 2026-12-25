@@ -132,6 +132,11 @@ function navigate(run) {
 
 function reveal() {
   const target = document.getElementById(location.hash.slice(1));
+  if (!target && location.pathname.endsWith("/knowledge/proposals")
+      && /^#(run|review)-[0-9a-f-]{36}$/.test(location.hash)) {
+    location.replace("history" + location.hash);
+    return;
+  }
   if (!target?.matches(".dream-run article")) return;
   for (let parent = target.parentElement; parent; parent = parent.parentElement) {
     if (parent.matches("details")) parent.open = true;

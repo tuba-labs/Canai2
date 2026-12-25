@@ -29,7 +29,9 @@ record DreamScope(UUID id, Instant at, Path source, Path board, String fromTesti
   List<DreamFinding> allowed(List<DreamFinding> findings) {
     if (task.isPresent()) {
       final DreamAssignment assignment = task.get().assignment();
-      if (!findings.stream().allMatch(assignment::permits)) {
+      if (!findings.stream().allMatch(item -> assignment.permits(item)
+          && task.get().range().map(range -> range.permits(item, catalog.snapshot()))
+              .orElse(true))) {
         throw new IllegalArgumentException("Finding outside the assigned review.");
       }
       return findings;
@@ -48,13 +50,16 @@ record DreamScope(UUID id, Instant at, Path source, Path board, String fromTesti
       return discovery.orElseThrow().description() + "\nTesting revision " + testing;
     }
     return task.map(value -> value.assignment().label + " / "
-        + (value.full() ? "Full review" : "Changes only") + "\n"
+        + (value.full() ? "Full review" : value.range().flatMap(DreamRangeDbo::date).isPresent()
+            ? "" : "Changes only")
+        + value.range().map(DreamRangeDbo::description).orElse("") + "\n"
         + "Subject: " + files.stream().map(DreamFile::path).findFirst()
             .or(() -> checks.stream().map(DreamCheckDbo::summary).findFirst())
             .or(() -> tickets().stream().findFirst()).orElse("Category catalog")
         + " (" + files.size() + " files, " + checks.size() + " entries, "
         + archives.size() + " tickets)\n"
-        + (value.full() ? "" : "Files: " + String.join(", ", files.stream()
+        + (value.full() || value.range().isPresent() ? ""
+            : "Files: " + String.join(", ", files.stream()
             .map(DreamFile::path).toList()) + "\nEntries: " + String.join(", ", checks.stream()
             .map(DreamCheckDbo::summary).toList()) + "\n")).orElse("")
         + "Testing " + (fromTesting.isEmpty() ? "baseline" : fromTesting) + " → " + testing
@@ -80,6 +85,10 @@ record DreamScope(UUID id, Instant at, Path source, Path board, String fromTesti
           + "\nKnowledge revision " + catalog.revision() + "\nExisting categories (data)\n"
           + String.join("\n", catalog.categories());
     }
+    task.flatMap(DreamTaskDbo::range).filter(range -> !range.all()).ifPresent(range ->
+        manifest.append("Review shared evidence ONLY for the selected categories. Keep every "
+            + "finding, target, survivor and merge within them. Other categories are context "
+            + "only. Do not create categories.\n"));
     final StringBuilder context = manifest
         .append(task.map(value -> value.assignment().instructions).orElse(""))
         .append("For catalog evidence cite a checked entry UUID or exact category name.\n")

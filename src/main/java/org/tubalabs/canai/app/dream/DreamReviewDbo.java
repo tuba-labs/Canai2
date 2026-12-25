@@ -58,7 +58,7 @@ public record DreamReviewDbo(UUID run, UUID id, DreamFinding finding, State stat
       case REJECTED -> "Rejected";
       case STALE -> "Skipped · entry changed or conflicting proposal";
       case ACCEPTED -> publicSummary.isPresent()
-          ? "Accepted for publication" : "Approved by a person";
+          ? "Approved by a person for publication" : "Approved by a person";
       case AUTOMATIC -> "Automatically approved";
       default -> "Recording decision";
     };

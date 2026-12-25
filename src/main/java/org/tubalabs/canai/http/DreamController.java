@@ -2,13 +2,14 @@ package org.tubalabs.canai.http;
 
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
@@ -23,23 +24,22 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.dream.DreamAssignment;
 import org.tubalabs.canai.app.dream.DreamEdit;
 import org.tubalabs.canai.app.dream.DreamMaintenance;
 import org.tubalabs.canai.app.dream.DreamReports;
+import org.tubalabs.canai.app.dream.DreamRequest;
+import org.tubalabs.canai.app.dream.DreamRequest.Range;
 import org.tubalabs.canai.app.dream.DreamReviewDbo.Dismissal;
 import org.tubalabs.canai.app.dream.DreamReviewDbo.State;
 import org.tubalabs.canai.app.dream.RegressionDecisions;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Operation;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
-import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.InvalidSetting;
-import org.tubalabs.canai.board.memories.CategoryInstructionsDbo;
 import org.tubalabs.canai.board.memories.CategoryRequiredException;
-import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.DreamUpdate;
 
@@ -48,46 +48,67 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.DreamUpdat
 @RequiredArgsConstructor
 class DreamController {
   private final BoardBaseService boards;
-  private final BoardSettingsManager settings;
   private final DreamReports dreams;
-  private final BoardMemoryManager memories;
   private final DreamMaintenance maintenance;
   private final RegressionDecisions regressions;
   private final RestartAdmission admission;
 
   @GetMapping
-  ModelAndView history(@PathVariable String id, HttpSession session) throws IOException {
-    final BoardBaseDbo board = board(id);
-    final MemoryService catalog = memories.forBoard(board);
-    final List<String> categories = catalog.listCategories();
-    return new ModelAndView("board/dreams")
-        .addObject("categories", categories)
-        .addObject("instructions", catalog.categoryInstructions(categories).stream()
-            .collect(Collectors.toMap(CategoryInstructionsDbo::category, Function.identity())))
-        .addObject("knowledgeDisabled", settings.knowledgeDisabled(board)).addObject("board", board)
-        .addObject("reports", dreams.history(board))
-        .addObject("reasons", Dismissal.values())
-        .addObject("publishing", dreams.publishing(board))
-        .addObject("dreamNotice", dreams.notice(board))
-        .addObject("settingsToken", FormToken.forSession(session));
+  String history() {
+    // Browsers carry the original fragment through this redirect, including old review IDs.
+    return "redirect:/r/{id}/knowledge/proposals";
   }
 
   @PostMapping("/run")
   String run(@PathVariable String id, @RequestParam(defaultValue = "") String settingsToken,
       @RequestParam(defaultValue = "false") boolean all,
+      @RequestParam MultiValueMap<String, String> fields,
       HttpSession session, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, settingsToken, "Reopen Dreaming.");
     final BoardBaseDbo board = board(id);
     try {
-      final TicketId ticket = all ? maintenance.reviewAll(board) : maintenance.runNow(board);
-      return "redirect:/r/{id}/tickets/" + ticket.value();
+      final Optional<TicketId> ticket = all ? Optional.of(maintenance.reviewAll(board))
+          : maintenance.runNow(board, request(fields));
+      if (ticket.isPresent()) {
+        return "redirect:/r/{id}/tickets/" + ticket.get().value();
+      }
+      redirect.addFlashAttribute("runNotice", "No matching changes. No AI tokens used.");
     } catch (final IllegalArgumentException e) {
       redirect.addFlashAttribute("runError", e.getMessage());
+      redirect.addFlashAttribute("runField", InvalidSetting.fieldOf(e).orElse(null));
     } catch (final IOException | RuntimeException e) {
       redirect.addFlashAttribute("runError", "Could not confirm the Dreaming ticket. "
           + "Check the board and testing branch before trying again.");
     }
-    return "redirect:/r/{id}/dreams";
+    redirect.addFlashAttribute("requestedJobs", fields.getOrDefault("jobs", List.of()));
+    redirect.addFlashAttribute("requestedCategories", fields.getOrDefault("categories", List.of()));
+    redirect.addFlashAttribute("requestedAll", fields.containsKey("allCategories"));
+    redirect.addFlashAttribute("requestedRange", value(fields, "range"));
+    redirect.addFlashAttribute("requestedDate", value(fields, "since"));
+    return "redirect:/r/{id}/settings#dreaming";
+  }
+
+  private static DreamRequest request(MultiValueMap<String, String> fields) {
+    if (!fields.containsKey("range") && !fields.containsKey("jobs")) {
+      // Legacy full review form.
+      return new DreamRequest(EnumSet.allOf(DreamAssignment.class), Set.of(), Range.ALL,
+          Optional.empty());
+    }
+    final Set<DreamAssignment> jobs = EnumSet.noneOf(DreamAssignment.class);
+    fields.getOrDefault("jobs", List.of()).forEach(job -> jobs.add(DreamAssignment.valueOf(job)));
+    final Set<String> categories = Set.copyOf(fields.getOrDefault("categories", List.of()));
+    final boolean all = fields.containsKey("allCategories");
+    if (!all && categories.isEmpty()) {
+      throw new InvalidSetting("allCategories", "Choose at least one category.");
+    }
+    final Range range = Range.valueOf(value(fields, "range"));
+    try {
+      return new DreamRequest(jobs, all ? Set.of() : categories, range,
+          range == Range.DATE ? Optional.of(LocalDate.parse(value(fields, "since")))
+              : Optional.empty());
+    } catch (final DateTimeParseException e) {
+      throw new InvalidSetting("since", "Choose a valid start date.", e);
+    }
   }
 
   @PostMapping("/{run}/{review}/rewrite")
@@ -138,7 +159,7 @@ class DreamController {
       }
     } catch (final NoSuchElementException e) {
       if ("1".equals(guarded)) {
-        return FormError.fragment(HttpStatus.NOT_FOUND, "Unknown finding. Refresh Dreaming.");
+        return FormError.fragment(HttpStatus.NOT_FOUND, "Unknown finding. Refresh Knowledge.");
       }
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown finding.", e);
     } catch (final CategoryRequiredException | IllegalArgumentException e) {
@@ -147,17 +168,20 @@ class DreamController {
             : FormError.fragment(HttpStatus.BAD_REQUEST, e.getMessage());
       }
       redirect.addFlashAttribute("runError", e.getMessage());
-      return new ModelAndView("redirect:/r/{id}/dreams");
+      return new ModelAndView("redirect:/r/{id}/knowledge/proposals#review-" + review);
     } catch (final IllegalStateException e) {
       if ("1".equals(guarded)) {
-        return FormError.fragment(HttpStatus.CONFLICT, "Refresh Dreaming history.");
+        return FormError.fragment(HttpStatus.CONFLICT, "Refresh Knowledge history.");
       }
-      throw new ResponseStatusException(HttpStatus.CONFLICT, "Refresh Dreaming history.", e);
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "Refresh Knowledge history.", e);
     }
-    if (fields.containsKey("advance")) {
-      return new ModelAndView("redirect:/r/{id}/dreams#run-" + run);
+    final DreamReports.Report result = dreams.report(board, run);
+    if (fields.containsKey("advance") && !result.groups().isEmpty()) {
+      return new ModelAndView("redirect:/r/{id}/knowledge/proposals#run-" + run);
     }
-    return new ModelAndView("redirect:/r/{id}/dreams#review-" + review);
+    final boolean decided = result.history().stream().anyMatch(row -> row.id().equals(review));
+    return new ModelAndView("redirect:/r/{id}/knowledge/"
+        + (decided ? "history" : "proposals") + "#review-" + review);
   }
 
   private static String value(MultiValueMap<String, String> fields, String key) {

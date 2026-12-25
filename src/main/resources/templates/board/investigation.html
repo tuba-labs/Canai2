@@ -18,7 +18,7 @@
         <span th:if="${draft}" id="ticket-hint"> &middot; Ticket text included on first send</span>
       </div>
       <div class="chat-info" th:if="${sourceDream != null}">
-        <a id="source-dream" th:href="@{/r/{id}/dreams(id=${board.id})} + '#review-' + ${sourceDream.review}"
+        <a id="source-dream" th:href="@{/r/{id}/knowledge/proposals(id=${board.id})} + '#review-' + ${sourceDream.review}"
            th:text="|Dreaming · ${sourceDream.summary}|"></a>
         <span th:if="${draft}" id="dream-hint"> &middot; Evidence included on first send</span>
       </div>

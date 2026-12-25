@@ -6,13 +6,25 @@ import org.tubalabs.canai.board.InvalidSetting;
 
 /** Local opt-in. A checkout must never enable unattended agent runs or approvals. */
 public record DreamSettingsDbo(String repository, boolean enabled, String start, String end,
-                               boolean autoApprove, DreamApprovalDbo approval) {
+                               boolean autoApprove, DreamApprovalDbo approval,
+                               DreamJobsDbo jobs) {
+  public DreamSettingsDbo(String repository, boolean enabled, String start, String end,
+      boolean autoApprove, DreamApprovalDbo approval) {
+    this(repository, enabled, start, end, autoApprove, approval, DreamJobsDbo.DEFAULT);
+  }
+
   public DreamSettingsDbo(String repository, boolean enabled, String start, String end,
       boolean autoApprove) {
     this(repository, enabled, start, end, autoApprove, null);
   }
 
   public DreamSettingsDbo {
+    if (jobs == null) {
+      jobs = DreamJobsDbo.DEFAULT;
+    }
+    if (enabled && jobs.empty()) {
+      throw new InvalidSetting("scheduledJobs", "Choose at least one scheduled job.");
+    }
     if (approval == null) {
       // A legacy opt-in did not authorize automatic Product creation or deletion.
       approval = new DreamApprovalDbo(false, autoApprove, false);

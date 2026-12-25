@@ -44,7 +44,8 @@ public final class DreamAgent {
     return Optional.of(new Review(board, journal, scope, plan.autoApprove(),
         scope.discovery().isPresent() ? Optional.of(new DreamPages(scope, journal,
             plan.alternateNames()))
-            : Optional.empty(), scope.task().filter(DreamTaskDbo::full).isPresent()
+            : Optional.empty(),
+        scope.task().filter(task -> task.full() || task.range().isPresent()).isPresent()
                 ? Optional.of(new FullReview(scope, journal)) : Optional.empty(),
         plan.alternateNames()));
   }

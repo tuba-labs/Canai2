@@ -146,8 +146,8 @@ class RegressionDecisionsTest {
         "", products.current().revision(), "Testing branch", "Checked board filters.", true),
         List.of(), List.of(item));
     journal.finish(run);
-    history = "/r/" + id + "/dreams";
-    action = history + "/" + run + "/" + review;
+    history = "/r/" + id + "/knowledge/";
+    action = "/r/" + id + "/dreams/" + run + "/" + review;
   }
 
   private DreamReviewDbo saved() throws IOException {
@@ -155,7 +155,8 @@ class RegressionDecisionsTest {
   }
 
   private String page() throws Exception {
-    return mvc.perform(get(history).session(session)).andExpect(status().isOk()).andReturn()
+    final String tab = saved().open() ? "proposals" : "history";
+    return mvc.perform(get(history + tab).session(session)).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString(StandardCharsets.UTF_8);
   }
 

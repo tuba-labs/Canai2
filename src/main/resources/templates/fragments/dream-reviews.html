@@ -1,49 +1,5 @@
-<!doctype html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{layout :: head('Dreaming')}"></head>
-<body>
-<header th:replace="~{layout :: nav('board')}"></header>
-<main class="settings-page knowledge-page dream-history">
-  <a th:replace="~{layout :: boardBackLink}"></a>
-  <div class="board-heading">
-    <h1>Dreaming</h1>
-    <div class="board-actions">
-      <form method="post" th:unless="${knowledgeDisabled}" th:action="@{/r/{id}/dreams/run(id=${board.id})}">
-        <input type="hidden" name="settingsToken" th:value="${settingsToken}">
-        <button class="primary-action" type="submit">Run Dreaming now</button>
-      </form>
-      <form method="post" th:unless="${knowledgeDisabled}" th:action="@{/r/{id}/dreams/run(id=${board.id})}">
-        <input type="hidden" name="settingsToken" th:value="${settingsToken}">
-        <button type="submit" name="all" value="true" class="secondary-action">Review all files</button>
-      </form>
-      <a class="secondary-action" th:href="@{/r/{id}/knowledge(id=${board.id})}">Knowledge</a>
-      <a class="secondary-action" th:href="@{/r/{id}/settings#dreaming(id=${board.id})}">Schedule</a>
-    </div>
-  </div>
-  <p class="board-form-error" role="alert" th:if="${runError}" th:text="${runError}"></p>
-  <p class="settings-note" th:unless="${knowledgeDisabled}">Run now starts a full Discover, Clean up and Organize review,
-    including unchanged evidence. If a review is active, Run now opens it.
-    Review all files repeats Deep Dream for additions with manual approval.
-    Large projects can use a substantial share of your agent allowance across multiple batches.</p>
-  <p th:if="${knowledgeDisabled}" class="knowledge-warning">Knowledge is disabled. Dreaming is paused.</p>
-  <p class="knowledge-warning" th:unless="${#strings.isEmpty(dreamNotice)}"
-     th:text="${dreamNotice}"></p>
-  <p class="settings-group" th:if="${reports.isEmpty()}">
-    No dreams recorded yet. Run Dreaming now or choose a daily window in board settings.
-  </p>
-  <details class="settings-group" th:unless="${reports.isEmpty()}">
-    <summary>Development log · Automatically approved changes</summary>
-    <th:block th:each="report : ${reports}">
-      <div th:each="item : ${report.reviews}" th:if="${item.state.name() == 'AUTOMATIC'}">
-        <p class="settings-note" th:text="|Dreaming · ${item.decided.get()}|"></p>
-        <a th:href="|#review-${item.id}|"
-           th:text="|${item.finding.action} · ${item.finding.summary}|"></a>
-        <p th:text="${item.finding.reason}"></p>
-      </div>
-    </th:block>
-  </details>
-  <section th:fragment="runs" class="settings-group dream-run" th:each="report : ${reports}" th:id="|run-${report.run.id}|"
-           th:with="groups=${report.groups()},history=${report.history()},names=${report.destinations(categories)}">
+<section xmlns:th="http://www.thymeleaf.org" th:fragment="runs" class="settings-group dream-run" th:each="report : ${reports}" th:id="|run-${report.run.id}|"
+           th:with="groups=${tab == 'proposals' ? report.groups() : {}},history=${report.history()},names=${report.destinations(categories)}">
     <h2 th:text="${#temporals.format(report.run.at, 'd MMM yyyy · HH:mm z', 'UTC')}"></h2>
     <p th:if="${report.run.task.present}" th:text="${report.run.heading()}"></p>
     <p th:if="${report.run.discovery.present}" class="settings-note">
@@ -59,6 +15,8 @@
       <ul><li th:each="check : ${report.checks}" th:text="|${check.summary} · ${check.entry}|"></li></ul>
     </details>
     <p class="settings-note" th:if="${report.reviews.isEmpty()}">No new findings.</p>
+    <a th:if="${tab == 'history' and !report.groups().isEmpty()}"
+       th:href="@{/r/{id}/knowledge/proposals(id=${board.id})} + '#run-' + ${report.run.id}">Review pending findings</a>
     <div class="settings-row" th:unless="${groups.isEmpty()}">
       <label class="settings-label" th:for="|category-${report.run.id}|">Category</label>
       <div class="settings-control">
@@ -118,7 +76,3 @@
       </details>
     </details>
   </section>
-</main>
-<script type="module" th:src="@{/dreams.js}"></script>
-</body>
-</html>
