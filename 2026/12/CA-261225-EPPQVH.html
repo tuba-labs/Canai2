@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Redesign Dreaming with focused knowledge discovery, cleanup and organization tickets</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-25T19:11:04.265162900Z">25 Dec 2026 · 19:11 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Redesign Dreaming with focused knowledge discovery, cleanup and organization tickets</h1>
+    <div class="meta">
+      <span>CA-261225-EPPQVH</span>
+      <a href="CA-261225-EPPQVH-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Dreaming now reviews your board through three focused assignments. Discover looks for missing knowledge, Clean up checks outdated guidance, and Organize finds duplicates and related categories.</p>
+      <p>Scheduled reviews remember their own progress and leave unchanged boards alone. Use Run now for a full review whenever you want one.</p>
+      <p>In Board settings, choose whether Product knowledge and Lessons need manual approval independently. Automatic deletions and category merges have a separate switch. Suspected regressions always need your decision.</p>
+      <p>Review pending findings in Knowledge → Proposed and category merges in their existing review page. Approval labels and decision history remain available after Dreaming tickets are archived.</p>
+      
+      <figure>
+        <a href="CA-261225-EPPQVH-1-0.png">
+          <img src="CA-261225-EPPQVH-1-0.png" alt="Dark-theme Dreaming settings showing the daily schedule, independent manual approval choices for Product knowledge and Lessons, and automatic deletions and category merges.">
+        </a>
+        <figcaption>Dark-theme Dreaming settings showing the daily schedule, independent manual approval choices for Product knowledge and Lessons, and automatic deletions and category merges.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-25T19:11:02.326827100Z">25 Dec 2026 · 19:11 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Scheduled Dreaming creates distinct read-only Discover, Clean up and Organize tickets, each with a bounded subject.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Discovery can propose evidence-backed new Product knowledge, Lessons and missing categories.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Discovery distinguishes shared rules from subject-specific exceptions and avoids duplicating approved knowledge and pending proposals.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Cleanup identifies obsolete or redundant Product knowledge and Lessons for removal and prefers corrections when useful information remains.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Cleanup distinguishes intentional changes to requirements from suspected regressions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Organization proposes merges for equivalent categories and identifies missing alternate names without conflating distinct subjects.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Organization identifies duplicate knowledge and incorrectly categorized entries.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Each assignment accepts zero findings as a successful review without requesting additional proposals.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Changes-only scheduling makes no AI calls and consumes no AI tokens on an unchanged board, including after 30 days.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Each assignment processes relevant changes since its own previous successful run without skipping or repeating work when another assignment completes.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Dreaming&#39;s own activity does not cause an endless cycle of reviews.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Run now supports a deliberate full review even when nothing has changed.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Successful Dreaming tickets are automatically archived without appearing in Manual Test, retaining execution history, findings, costs and diagnostics.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Pending findings remain editable and available for approval or rejection through the existing Knowledge and category review controls after their originating ticket is archived.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>All four combinations of manual approval for Product knowledge and Lessons are supported and enforced.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Automatic entry deletion requires both the deletion checkbox and automatic approval for the affected knowledge type.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The same deletion checkbox enables and disables automatic category merges.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Category merges preserve category references, ticket associations and instructions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Suspected regressions require a human decision even when all automatic approvals are enabled.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Knowledge entries visibly distinguish automatic approvals from human approvals after reload.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Decision history remains available for removed knowledge entries.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Canai enforces approval rules and checks revisions before applying findings.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
