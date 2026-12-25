@@ -36,7 +36,7 @@ public class BoardSkills {
       final BoardBranches branches = settings.loadBranches(board);
       if (!refresh) {
         final Optional<Library> cached = cache.find(board, branches,
-            settings.cacheLifetimes(board).skills());
+            settings.cacheLifetimes().skills());
         if (cached.isPresent()) {
           return cached.get();
         }

@@ -152,9 +152,9 @@ much longer messages could otherwise add gigabytes. Archived request and
 response bodies of at least 65,536 Java characters use lossless compression
 in memory. Exchange listings use their headers without inflating the text.
 
-Board settings > Caching controls the intervals for one board. Values are
-positive whole seconds under `cacheSeconds` in the board data checkout's
-`.canai/board-settings.yml`. See [Board configuration](board-configuration.md).
+**App settings > Caching** controls six cache lifetimes and two check intervals
+for all boards on this instance. Values are positive whole seconds in the
+runtime directory's `cache-settings.yml`. See [Board configuration](board-configuration.md).
 Clear a field and save to restore its default. Shortening an interval applies
 to elapsed time since the last pass. Open requests retain their pinned data.
 
@@ -162,7 +162,8 @@ The Problems interval defaults to 300 seconds. Other lifetimes default to
 3600 seconds. Entire ticket cache controls full
 reloads of both active and archived tickets, including content whose timestamps
 are unchanged. Product knowledge, Lessons and Knowledge reviews expire
-independently. Investigations reload on the next list read after expiry.
+independently. Skills reload on the next visit after expiry or immediately on
+Refresh. Investigations reload on the next list read after expiry.
 
 The **Problems** interval starts when automatic checking is first scheduled,
 when you select **Empty now**, or when a check finishes. The board registration
@@ -170,16 +171,18 @@ keeps the timestamp and completed results in a private `.problems.jsonl` file
 outside Git. A restart reuses the remaining interval. An overdue scan can
 start when the board is active again.
 
-Select **Manual checks only** (`cacheSeconds.manualProblems`) to suspend
-automatic scans while keeping the saved interval (`cacheSeconds.problems`).
+In **Board settings > Caching**, use **Empty now** to clear one cache on
+that board. Select **Manual checks only** (`cacheSeconds.manualProblems`)
+to suspend automatic Problems checks for that board. Other boards keep
+using the application interval.
 Use **Problems → Tickets and knowledge → Check now** to start a background
 check in either mode. Repeated requests share the current check. Opening
 Problems, reading the board through MCP and checking alert subscriptions use
 saved results. An empty cache shows that no results are available.
 
 The `backgroundStatus` field (Background status checks) also defaults to 3600
-seconds. It controls passive
-Codex MCP inspections and manual test hook coverage. Check status inspects the
+seconds. It controls compatibility checks, passive Codex MCP inspections
+and manual test hook coverage. Check status inspects the
 saved branches immediately. Recording a hook success schedules a coverage update.
 
 The browser polls every five seconds. The overview refreshes every five seconds

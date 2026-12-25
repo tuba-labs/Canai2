@@ -24,7 +24,7 @@ import org.tubalabs.canai.board.CacheLifetimesDbo;
 
 class BoardJobsTest {
   @Test
-  void scheduledReuseRetainsWarningAndRespectsBoardInterval() throws Exception {
+  void scheduledReuseRetainsWarningAndRespectsAppInterval() throws Exception {
     final BoardBaseDbo board = new BoardBaseDbo("shop", "Shop", "git", null);
     final BoardSettingsManager settings = mock(BoardSettingsManager.class);
     final InstructionReview review = mock(InstructionReview.class);
@@ -35,7 +35,7 @@ class BoardJobsTest {
     final Instant earlier = Instant.now().minusSeconds(100);
     history.start(earlier, 0);
     history.finish(earlier, "Warning", "Earlier finding");
-    when(settings.cacheLifetimes(board)).thenReturn(
+    when(settings.cacheLifetimes()).thenReturn(
         CacheLifetimesDbo.builder().backgroundStatus(200).build(),
         CacheLifetimesDbo.builder().backgroundStatus(50).build());
     when(review.inspect(board, false)).thenReturn(Result.builder().reused(true)
@@ -64,7 +64,7 @@ class BoardJobsTest {
     final CountDownLatch entered = new CountDownLatch(1);
     final CountDownLatch release = new CountDownLatch(1);
     when(boards.list()).thenReturn(List.of(board));
-    when(settings.cacheLifetimes(board)).thenReturn(CacheLifetimesDbo.DEFAULTS);
+    when(settings.cacheLifetimes()).thenReturn(CacheLifetimesDbo.DEFAULTS);
     when(review.inspect(board, false)).thenAnswer(call -> {
       entered.countDown();
       release.await(5, TimeUnit.SECONDS);

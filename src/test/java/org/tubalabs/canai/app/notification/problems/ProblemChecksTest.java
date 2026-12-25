@@ -2,6 +2,7 @@ package org.tubalabs.canai.app.notification.problems;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -59,8 +60,9 @@ class ProblemChecksTest {
   @Test
   void manualModeSuppressesAutomaticScansAndJoinsDoubleClicks() throws IOException {
     final ProblemScheduleFixture app = start();
-    when(app.settings.cacheLifetimes(BOARD)).thenReturn(CacheLifetimesDbo.builder()
-        .manualProblems(true).problems(1).build());
+    when(app.settings.cacheLifetimes()).thenReturn(CacheLifetimesDbo.builder()
+        .problems(1).build());
+    when(app.settings.manualProblems(BOARD)).thenReturn(true);
     app.tick(0);
     app.tick(600);
     verifyNoInteractions(tickets);
@@ -73,9 +75,30 @@ class ProblemChecksTest {
     verify(tickets).forBoard(BOARD);
     app.admission.beginPreparation();
     assertThat(app.checks().request(BOARD)).isFalse();
-    when(app.settings.cacheLifetimes(BOARD)).thenReturn(CacheLifetimesDbo.DEFAULTS);
+    when(app.settings.manualProblems(BOARD)).thenReturn(false);
+    when(app.settings.cacheLifetimes()).thenReturn(CacheLifetimesDbo.DEFAULTS);
     app.tick(1200);
     verify(tickets).forBoard(BOARD);
+  }
+
+  @Test
+  void manualChecksOnlyDoesNotPauseAnotherBoardWhenTheAppIntervalChanges() throws IOException {
+    final ProblemScheduleFixture app = start();
+    final BoardBaseDbo other = BOARD.toBuilder().id("two").build();
+    when(app.boards.list()).thenReturn(List.of(BOARD, other));
+    app.tick(0);
+    app.tick(15);
+    verifyNoInteractions(tickets);
+    when(app.settings.manualProblems(BOARD)).thenReturn(true);
+    when(app.settings.cacheLifetimes()).thenReturn(
+        CacheLifetimesDbo.builder().problems(15).build());
+    app.tick(16);
+    verify(tickets, never()).forBoard(BOARD);
+    verify(tickets).forBoard(other);
+    when(app.settings.manualProblems(BOARD)).thenReturn(false);
+    app.tick(17);
+    verify(tickets).forBoard(BOARD);
+    verify(tickets).forBoard(other);
   }
 
   @Test

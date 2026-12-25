@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -26,12 +27,13 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposals;
 
 class InvestigationStoreTest {
+  private final AtomicInteger lifetime = new AtomicInteger(3600);
   private InvestigationStore store;
   private InvestigationFiles files;
 
   @BeforeEach
   void setup(@TempDir Path checkout) throws IOException {
-    store = new InvestigationStore(checkout);
+    store = new InvestigationStore(checkout, false, lifetime::get);
     files = new InvestigationFiles(checkout);
   }
 
@@ -204,14 +206,15 @@ class InvestigationStoreTest {
   @Test
   void expiresUnchangedInvestigationSummaries() throws IOException {
     final InvestigationDbo item = investigation("Original", 1);
-    store.list(10, Instant.EPOCH);
+    store.list(Instant.EPOCH);
     final InvestigationDbo changed = item.toBuilder().title("External edit").build();
     files.save(files.home(item.id()).resolve("investigation.yml"), changed);
-    assertThat(store.list(10, Instant.ofEpochSecond(9)).getFirst().item()).isEqualTo(item);
-    assertThat(store.list(10, Instant.ofEpochSecond(10)).getFirst().item()).isEqualTo(changed);
+    assertThat(store.list(Instant.ofEpochSecond(9)).getFirst().item()).isEqualTo(item);
+    lifetime.set(10);
+    assertThat(store.list(Instant.ofEpochSecond(10)).getFirst().item()).isEqualTo(changed);
     files.save(files.home(item.id()).resolve("investigation.yml"), item);
     store.clearSummaries();
-    assertThat(store.list(10, Instant.ofEpochSecond(11)).getFirst().item()).isEqualTo(item);
+    assertThat(store.list(Instant.ofEpochSecond(11)).getFirst().item()).isEqualTo(item);
   }
 
   @Test

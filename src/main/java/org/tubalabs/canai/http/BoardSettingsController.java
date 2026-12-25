@@ -35,7 +35,6 @@ import org.tubalabs.canai.app.settings.HealthSettingsDbo;
 import org.tubalabs.canai.app.settings.appearance.BoardAppearanceService;
 import org.tubalabs.canai.app.settings.appearance.BoardTheme;
 import org.tubalabs.canai.board.BoardSettingsDbo;
-import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.board.ticket.health.HealthCheck;
 import org.tubalabs.canai.http.mcp.BoardTools;
@@ -109,7 +108,6 @@ class BoardSettingsController {
     final ModelAndView page = settingsPage(board, session, HttpStatus.OK);
     try {
       final BoardSettingsForm form = BoardSettingsForm.from(settings.loadActualSettings(board));
-      page.addObject("cacheForm", settings.cacheLifetimes(board));
       page.addObject("settingsForm", form).addObject("savedTestingBranch", form.testingBranch());
     } catch (final IOException e) {
       log.error("Could not load settings for board {}", id, e);
@@ -293,36 +291,32 @@ class BoardSettingsController {
   @PostMapping("/caching")
   ModelAndView saveCaching(@PathVariable String id,
       @RequestParam Optional<String> configurationRevision,
-      @ModelAttribute("cacheForm") CacheLifetimesDbo form, BindingResult binding,
+      @RequestParam(defaultValue = "false") boolean manualProblems,
       @RequestParam(defaultValue = "") String settingsToken, HttpSession session,
       RedirectAttributes redirect) throws IOException {
     FormToken.require(session, settingsToken, "Reopen Board settings.");
     final BoardBaseDbo board = findBoard(id);
     try {
-      if (binding.hasErrors()) {
-        throw new IllegalArgumentException("Enter whole seconds for each cache interval.");
-      }
       synchronized (settings.branchLock(board)) {
         checkRevision(board, configurationRevision);
-        settings.saveCacheLifetimes(board, form);
+        settings.saveManualProblems(board, manualProblems);
       }
     } catch (final IllegalArgumentException e) {
-      return cacheError(id, session, binding, HttpStatus.BAD_REQUEST, e.getMessage())
-          .addObject("cacheInvalid", true);
+      return cacheError(id, session, manualProblems, HttpStatus.BAD_REQUEST, e.getMessage());
     } catch (final IOException e) {
       log.error("Could not save cache settings for board {}", id, e);
-      return cacheError(id, session, binding, HttpStatus.INTERNAL_SERVER_ERROR,
+      return cacheError(id, session, manualProblems, HttpStatus.INTERNAL_SERVER_ERROR,
           "Could not save cache settings.");
     }
     redirect.addFlashAttribute("cachingSaved", true);
     return new ModelAndView("redirect:/r/{id}/settings#caching");
   }
 
-  private ModelAndView cacheError(String id, HttpSession session, BindingResult binding,
+  private ModelAndView cacheError(String id, HttpSession session, boolean manual,
       HttpStatus status, String message) throws IOException {
     final ModelAndView page = settings(id, session);
     page.setStatus(status);
-    return page.addAllObjects(binding.getModel()).addObject("cacheError", message);
+    return page.addObject("manualProblems", manual).addObject("cacheError", message);
   }
 
   @PostMapping
@@ -421,8 +415,6 @@ class BoardSettingsController {
         .addObject("healthGroups", HealthCheck.groups())
         .addObject("healthTicket", health.displayed(board).orElse(null))
         .addObject("zone", ZoneId.systemDefault().getId())
-        .addObject("cacheForm", settings.cacheLifetimes(board))
-        .addObject("cacheDefaults", CacheLifetimesDbo.DEFAULTS)
         .addObject("mcpCatalog", tools.catalog(board))
         .addObject("checkoutPath", boards.checkoutDirectory(board).toString())
         .addObject("settingsToken", FormToken.forSession(session))
@@ -431,7 +423,8 @@ class BoardSettingsController {
     try {
       page.addObject("configuration", settings.configuration(board).review());
       final boolean disabled = settings.knowledgeDisabled(board);
-      page.addObject("knowledgeDisabled", disabled)
+      page.addObject("manualProblems", settings.manualProblems(board))
+          .addObject("knowledgeDisabled", disabled)
           .addObject("jobs", jobRows.list(board, disabled));
       page.addObject("appDefaults",
           BoardSettingsForm.from(Optional.of(settings.loadAppDefaults())));

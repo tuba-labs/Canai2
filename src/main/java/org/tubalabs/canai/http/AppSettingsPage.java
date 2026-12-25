@@ -23,6 +23,7 @@ import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.submission.AppPromptWarnings;
+import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
@@ -63,6 +64,15 @@ class AppSettingsPage {
         .addObject("modelsByHarness", models);
     if (!model.containsAttribute("settingsForm")) {
       loadBoardDefaults(page);
+    }
+    page.addObject("cacheDefaults", CacheLifetimesDbo.DEFAULTS);
+    if (!model.containsAttribute("cacheForm")) {
+      try {
+        page.addObject("cacheForm", settings.loadCacheLifetimes());
+      } catch (final IOException e) {
+        log.error("Could not load cache intervals", e);
+        page.addObject("cacheError", "Could not load cache intervals.");
+      }
     }
     loadCodexSettings(page);
     loadPricing(page, models);

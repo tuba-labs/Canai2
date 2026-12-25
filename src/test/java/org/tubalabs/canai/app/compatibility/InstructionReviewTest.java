@@ -271,12 +271,14 @@ class InstructionReviewTest {
   void scheduledDiscoveryResumesWhenTheOriginalIntervalExpires() throws IOException {
     final ReviewStore store = new ReviewStore(runtime, git);
     store.interrupted(new InstructionReview.Inputs(board, "test", DESIGN, Map.of()));
-    when(settings.cacheLifetimes(board)).thenReturn(CacheLifetimesDbo.DEFAULTS);
+    when(settings.cacheLifetimes()).thenReturn(CacheLifetimesDbo.DEFAULTS);
     assertThatThrownBy(() -> reopen().inspect(board, false)).isInstanceOf(ReviewDeferred.class);
     assertThat(calls).isEmpty();
     final Path file = runtime.path().resolve("instruction-reviews/shop/interrupted.json");
     final ObjectNode receipt = (ObjectNode) ReviewEvidence.JSON.readTree(Files.readString(file));
-    Files.writeString(file, receipt.put("at", Instant.now().minusSeconds(3601).toEpochMilli())
+    when(settings.cacheLifetimes()).thenReturn(
+        CacheLifetimesDbo.builder().backgroundStatus(60).build());
+    Files.writeString(file, receipt.put("at", Instant.now().minusSeconds(61).toEpochMilli())
         .toString());
     reply = json(false, List.of(), List.of());
     assertThat(reopen().inspect(board, false).reused()).isFalse();

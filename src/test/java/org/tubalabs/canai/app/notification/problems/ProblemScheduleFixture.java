@@ -1,5 +1,6 @@
 package org.tubalabs.canai.app.notification.problems;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -33,6 +34,7 @@ public final class ProblemScheduleFixture {
   private final BoardProblemCache cache;
   private final ProblemChecks checks;
   private final BoardBaseDbo board;
+  final BoardBaseService boards = mock(BoardBaseService.class);
   final RestartAdmission admission = new RestartAdmission();
   final BoardSettingsManager settings = mock(BoardSettingsManager.class);
 
@@ -40,14 +42,13 @@ public final class ProblemScheduleFixture {
       Path runtime) throws IOException {
     this.board = board;
     when(clock.instant()).thenReturn(Instant.EPOCH);
-    final BoardBaseService boards = mock(BoardBaseService.class);
     when(boards.list()).thenReturn(List.of(board));
-    when(settings.cacheLifetimes(board)).thenReturn(CacheLifetimesDbo.builder()
+    when(settings.cacheLifetimes()).thenReturn(CacheLifetimesDbo.builder()
         .problems(seconds).build());
     final BoardReadiness branches = mock(BoardReadiness.class);
     when(branches.checked(board)).thenReturn(true);
     final BoardMcpStatus mcp = mock(BoardMcpStatus.class);
-    when(mcp.cached(board)).thenReturn(new Status("test", new Result("", State.CURRENT, "")));
+    when(mcp.cached(any())).thenReturn(new Status("test", new Result("", State.CURRENT, "")));
     cache = new BoardProblemCache(new BoardProblemSource(tickets, branches, mcp),
         new ProblemCacheRepository(new CanaiRuntimeDirectory("", runtime.toString())), clock);
     checks = new ProblemChecks(cache, admission, jobs::add);

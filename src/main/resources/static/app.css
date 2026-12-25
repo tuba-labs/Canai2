@@ -1920,7 +1920,7 @@ details.dependency-review { margin-block: .6rem; }
   gap: .25rem .55rem;
   width: min(100%, 34rem);
 }
-#caching input[type="number"] { width: clamp(6rem, 100% - 13rem, 10rem); }
+#caching input[type="text"] { width: 10rem; max-width: 100%; }
 #caching .settings-unit { margin: 0; }
 #caching .secondary-action { min-height: 2.25rem; font-size: .9rem; }
 #caching .settings-control p { flex-basis: 100%; margin: 0; }

@@ -83,7 +83,9 @@ final class ProblemSchedule {
         if (monitor.alertDue()) {
           monitor.task.request();
         }
-        checks.scheduled(board, settings.cacheLifetimes(board));
+        if (!settings.manualProblems(board)) {
+          checks.scheduled(board, settings.cacheLifetimes().problems());
+        }
       }
       problems.monitor("", false);
     } catch (final IOException | RuntimeException failure) {

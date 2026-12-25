@@ -9,6 +9,7 @@ import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectReader;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -45,6 +46,9 @@ final class ConfigurationCodec {
       "markReadyByDefault", "skipDesignByDefault", "aiTestsByDefault", "aiOnlyTesting",
       "editTicketDrafts", "quickRegister", "cacheSeconds");
 
+  private static final Set<String> LEGACY_INTERVALS = Set.of("tickets", "knowledge", "lessons",
+      "skills", "reviews", "investigations", "problems", "backgroundStatus");
+
   private final BoardSettingsResolver resolver;
   private final BlogSettingsStore blogs;
   private final PromptCatalog catalog;
@@ -76,7 +80,14 @@ final class ConfigurationCodec {
         throw new IOException("Expected a model identifier.");
       }
     }
-    return Optional.of(STRICT.forType(BoardSettingsDbo.class).readValue(text));
+    return Optional.of(readSettings(STRICT, mapping));
+  }
+
+  private BoardSettingsDbo readSettings(ObjectReader reader, JsonNode mapping) throws IOException {
+    if (mapping != null && mapping.get("cacheSeconds") instanceof ObjectNode cache) {
+      cache.remove(LEGACY_INTERVALS);
+    }
+    return reader.forType(BoardSettingsDbo.class).readValue(mapping);
   }
 
   BoardAppearanceDbo appearance(Map<String, String> files) throws IOException {
@@ -94,8 +105,7 @@ final class ConfigurationCodec {
   void upgrade(Map<String, String> legacy) throws IOException {
     final ObjectReader reader = STRICT.without(DeserializationFeature.FAIL_ON_IGNORED_PROPERTIES);
     if (legacy.containsKey(SETTINGS)) {
-      final BoardSettingsDbo settings = reader.forType(BoardSettingsDbo.class)
-          .readValue(legacy.get(SETTINGS));
+      final BoardSettingsDbo settings = readSettings(reader, reader.readTree(legacy.get(SETTINGS)));
       if (settings == null) {
         throw new IOException("Expected legacy board settings.");
       }

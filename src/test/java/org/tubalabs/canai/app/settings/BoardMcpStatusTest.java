@@ -34,7 +34,7 @@ class BoardMcpStatusTest {
 
   @BeforeEach
   void defaults() {
-    when(settings.cacheLifetimes(BOARD)).thenReturn(CacheLifetimesDbo.DEFAULTS);
+    when(settings.cacheLifetimes()).thenReturn(CacheLifetimesDbo.DEFAULTS);
   }
 
   @Test
@@ -76,7 +76,8 @@ class BoardMcpStatusTest {
     when(installation.inspect(BOARD)).thenReturn(MISSING, CURRENT);
     assertThat(status.cached(BOARD)).isEqualTo(MISSING);
     when(clock.instant()).thenReturn(Instant.EPOCH.plusSeconds(15));
-    when(settings.cacheLifetimes(BOARD)).thenReturn(CacheLifetimesDbo.builder().backgroundStatus(15).build());
+    when(settings.cacheLifetimes()).thenReturn(
+        CacheLifetimesDbo.builder().backgroundStatus(15).build());
     assertThat(status.cached(BOARD)).isEqualTo(CURRENT);
   }
 

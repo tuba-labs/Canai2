@@ -1,7 +1,6 @@
 package org.tubalabs.canai.http.investigation.context;
 
 import java.io.IOException;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -13,7 +12,6 @@ import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
-import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.InvestigationStore.Card;
 import org.tubalabs.canai.board.memories.MemoryService;
@@ -30,7 +28,6 @@ public class ContextIndex {
   private final BoardTicketManager tickets;
   private final BoardMemoryManager memories;
   private final InvestigationManager investigations;
-  private final BoardSettingsManager settings;
   private final ContextCapture capture;
 
   public record Snapshot(List<ContextRow> rows, boolean partial, boolean ticketsUnavailable) {
@@ -52,8 +49,7 @@ public class ContextIndex {
     if (capture.supportsReferences(board)) {
       try {
         final InvestigationStore store = investigations.ordinary(board);
-        final int lifetime = settings.cacheLifetimes(board).investigations();
-        for (final Card card : store.list(lifetime, Instant.now())) {
+        for (final Card card : store.list()) {
           try {
             rows.add(ContextRow.investigation(card.item(), store.searchableMessages(card)));
           } catch (final IOException | NoSuchElementException missing) {

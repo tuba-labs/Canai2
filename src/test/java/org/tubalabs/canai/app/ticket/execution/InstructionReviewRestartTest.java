@@ -176,7 +176,7 @@ class InstructionReviewRestartTest {
         .suggestedDesignEngine(Optional.of(engine)).build());
     when(settings.loadScheduling()).thenReturn(BoardSettingsDbo.builder()
         .readOnlyParallelism(Optional.of(1)).build());
-    when(settings.cacheLifetimes(board)).thenReturn(CacheLifetimesDbo.DEFAULTS);
+    when(settings.cacheLifetimes()).thenReturn(CacheLifetimesDbo.DEFAULTS);
     when(memories.forBoard(board)).thenReturn(MemoryService.products(home));
     when(skills.testing(board)).thenReturn(new Target(home, null, "test"));
     access.listening(8080);

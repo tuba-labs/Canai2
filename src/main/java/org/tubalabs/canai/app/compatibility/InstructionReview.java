@@ -158,7 +158,7 @@ public class InstructionReview {
   private void checkInterruption(Inputs inputs) throws IOException {
     final Optional<Instant> interrupted = store.interruption(inputs);
     if (interrupted.isPresent() && interrupted.get()
-        .plusSeconds(settings.cacheLifetimes(inputs.board()).backgroundStatus())
+        .plusSeconds(settings.cacheLifetimes().backgroundStatus())
         .isAfter(Instant.now())) {
       throw new ReviewDeferred(interrupted.get());
     }

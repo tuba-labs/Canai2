@@ -64,7 +64,7 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
   @Override
   @BeforeEach
   protected void open() throws IOException {
-    when(settings.cacheLifetimes(board)).thenReturn(CacheLifetimesDbo.DEFAULTS);
+    when(settings.cacheLifetimes()).thenReturn(CacheLifetimesDbo.DEFAULTS);
     store = new TicketGitRepoStorage(checkout, new IdGenerator(), clock, () -> DEFAULTS);
     when(tickets.opened()).thenReturn(Map.of(board, store));
     when(hooks.verifyForDisplay(board, store)).thenReturn(true);
@@ -88,7 +88,7 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
     tick(5, 0);
     assertThat(store.display().description(ticket.id())).startsWith("First");
     if (!manual) {
-      when(settings.cacheLifetimes(board)).thenReturn(CacheLifetimesDbo.builder()
+      when(settings.cacheLifetimes()).thenReturn(CacheLifetimesDbo.builder()
           .tickets(8).build());
     }
     tick(7, 0);
@@ -122,7 +122,7 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
     final MemoryService catalog = MemoryService.products(checkout);
     final LessonService lessons = new LessonService(checkout, catalog);
     when(memories.catalogs()).thenReturn(Map.of(board, catalog));
-    when(settings.cacheLifetimes(board)).thenReturn(CacheLifetimesDbo.builder()
+    when(settings.cacheLifetimes()).thenReturn(CacheLifetimesDbo.builder()
         .knowledge(2).lessons(3).build());
     tick(0, 5);
     final MemoryService external = MemoryService.products(checkout);
@@ -252,7 +252,7 @@ class BoardTicketMaintenanceTest extends TicketRepositoryFixture {
     maintenance.invalidate(new HookCoverageChanged(board));
     tick(16, 1);
     tick(17, 0);
-    when(settings.cacheLifetimes(board)).thenReturn(CacheLifetimesDbo.builder()
+    when(settings.cacheLifetimes()).thenReturn(CacheLifetimesDbo.builder()
         .backgroundStatus(2).build());
     tick(18, 1);
     at(60);

@@ -166,9 +166,10 @@ class BoardConfigurationTest {
     assertThat(config.review().problem()).contains("Invalid");
     assertThat(config.text(NAME)).isEmpty();
     assertThat(manager.boardOverrides(board).automaticDeployment()).isFalse();
-    Files.writeString(settings, "testingBranch: test\ncacheSeconds:\n  tickets: 12\n");
+    Files.writeString(settings,
+        "testingBranch: test\ncacheSeconds:\n  tickets: 12\n  manualProblems: true\n");
     final String before = config.review().revision();
-    assertThat(manager.cacheLifetimes(board).tickets()).isEqualTo(3600);
+    assertThat(manager.cacheLifetimes().tickets()).isEqualTo(3600);
     assertThat(manager.loadBranches(board).testingBranch()).isEmpty();
     Files.writeString(root.resolve(PROMPT), "Changed");
     assertThatThrownBy(() -> manager.confirmConfiguration(board, before, true))
@@ -177,9 +178,10 @@ class BoardConfigurationTest {
     manager.confirmConfiguration(board, config.review().revision(), true);
     assertThat(config.text(NAME)).contains("Changed");
     assertThat(manager.loadBranches(board).testingBranch()).contains("test");
-    assertThat(manager.cacheLifetimes(board).tickets()).isEqualTo(12);
+    assertThat(manager.cacheLifetimes().tickets()).isEqualTo(3600);
+    assertThat(manager.manualProblems(board)).isTrue();
     for (final String invalid : List.of("testingBranch: canai-board", "publishBlog: true",
-        "yoloEnabled: true", "stageHooks: unsafe", "cacheSeconds: {tickets: -1}",
+        "yoloEnabled: true", "stageHooks: unsafe", "cacheSeconds: {unknown: -1}",
         "testingBranch: test\ntestingBranch: main", "suggestedDesignEngine: {harness: unknown}")) {
       Files.writeString(settings, invalid);
       assertThat(config.review().problem()).as(invalid).contains("Invalid");

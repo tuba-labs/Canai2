@@ -15,6 +15,7 @@ import org.tubalabs.canai.app.report.ReportReady;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.settings.appearance.BoardAppearanceDbo;
 import org.tubalabs.canai.board.BoardBranches;
+import org.tubalabs.canai.board.BoardCacheDbo;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.board.InvalidSetting;
@@ -45,25 +46,55 @@ public class BoardSettingsManager {
   private final ApplicationEventPublisher events;
   private final ConcurrentMap<String, Object> branchLocks = new ConcurrentHashMap<>();
 
-  private final ConcurrentMap<String, CacheLifetimesDbo> intervals = new ConcurrentHashMap<>();
+  private final ConcurrentMap<String, Boolean> manualChecks = new ConcurrentHashMap<>();
+  private volatile CacheLifetimesDbo intervals;
 
   @EventListener(OwnershipAcquired.class)
-  void resetIntervals() {
-    intervals.clear();
+  synchronized void resetIntervals() {
+    intervals = null;
+    manualChecks.clear();
   }
 
-  public CacheLifetimesDbo cacheLifetimes(BoardBaseDbo board) {
-    final CacheLifetimesDbo current = intervals.get(board.id());
+  public CacheLifetimesDbo cacheLifetimes() {
+    final CacheLifetimesDbo current = intervals;
     if (current != null) {
       return current;
     }
     try {
-      return boardOverrides(board).cacheSeconds().orElse(CacheLifetimesDbo.DEFAULTS);
-    } catch (final IOException e) {
-      // Keep maintenance available until a successful settings read replaces the fallback.
-      intervals.putIfAbsent(board.id(), CacheLifetimesDbo.DEFAULTS);
+      return loadCacheLifetimes();
+    } catch (final IOException unavailable) {
       return CacheLifetimesDbo.DEFAULTS;
     }
+  }
+
+  public synchronized CacheLifetimesDbo loadCacheLifetimes() throws IOException {
+    if (intervals == null) {
+      intervals = store.loadIntervals();
+    }
+    return intervals;
+  }
+
+  public synchronized void saveCacheLifetimes(CacheLifetimesDbo values) throws IOException {
+    store.saveIntervals(values);
+    intervals = values;
+  }
+
+  public boolean manualProblems(BoardBaseDbo board) {
+    final Boolean current = manualChecks.get(board.id());
+    if (current != null) {
+      return current;
+    }
+    try {
+      return manualProblems(boardOverrides(board));
+    } catch (final IOException unavailable) {
+      // Keep maintenance available until the next successful board settings read.
+      manualChecks.putIfAbsent(board.id(), false);
+      return false;
+    }
+  }
+
+  private static boolean manualProblems(BoardSettingsDbo settings) {
+    return settings.cacheSeconds().map(BoardCacheDbo::manualProblems).orElse(false);
   }
 
   public void knowledgeEnabled(BoardBaseDbo board, boolean enabled) throws IOException {
@@ -76,12 +107,12 @@ public class BoardSettingsManager {
     return boardOverrides(board).knowledgeDisabled();
   }
 
-  public void saveCacheLifetimes(BoardBaseDbo board, CacheLifetimesDbo values) throws IOException {
+  public void saveManualProblems(BoardBaseDbo board, boolean manual) throws IOException {
     synchronized (branchLock(board)) {
       final BoardSettingsDbo updated = boardOverrides(board).toBuilder()
-          .cacheSeconds(Optional.of(values)).build();
+          .cacheSeconds(manual ? Optional.of(new BoardCacheDbo(true)) : Optional.empty()).build();
       store.saveBoard(board, updated);
-      intervals.put(board.id(), values);
+      manualChecks.put(board.id(), manual);
     }
   }
 
@@ -103,13 +134,12 @@ public class BoardSettingsManager {
 
   /** Returns the saved settings for this board, including only its own overrides. */
   public Optional<BoardSettingsDbo> loadActualSettings(BoardBaseDbo board) throws IOException {
-    final CacheLifetimesDbo before = intervals.get(board.id());
+    final Boolean before = manualChecks.get(board.id());
     final Optional<BoardSettingsDbo> saved = store.loadBoard(board)
         .map(BoardSettingsResolver::boardFields);
-    final CacheLifetimesDbo loaded = saved.flatMap(BoardSettingsDbo::cacheSeconds)
-        .orElse(CacheLifetimesDbo.DEFAULTS);
+    final boolean loaded = manualProblems(saved.orElse(EMPTY));
     // Pick up checkout changes without letting a slow read undo a concurrent save.
-    intervals.compute(board.id(), (id, current) -> current == before ? loaded : current);
+    manualChecks.compute(board.id(), (id, current) -> current == before ? loaded : current);
     return saved;
   }
 
@@ -132,7 +162,7 @@ public class BoardSettingsManager {
       final BoardSettingsDbo previous = boardOverrides(board);
       configuration(board).confirm(revision, accept);
       if (accept) {
-        intervals.remove(board.id());
+        manualChecks.remove(board.id());
         final BoardSettingsDbo current = boardOverrides(board);
         events.publishEvent(new BoardLayoutChanged(board));
         events.publishEvent(new HookCoverageChanged(board));
@@ -158,10 +188,9 @@ public class BoardSettingsManager {
         case LAYOUT -> layoutFields(previous, settings);
         case ALL -> settings;
       };
-      final BoardSettingsDbo overrides = validateOverrides(board, scoped.toBuilder()
-          .knowledgeDisabled(previous.knowledgeDisabled()).build());
-      final BoardSettingsDbo updated = overrides.cacheSeconds().isPresent() ? overrides
-          : overrides.toBuilder().cacheSeconds(previous.cacheSeconds()).build();
+      final BoardSettingsDbo updated = validateOverrides(board, scoped.toBuilder()
+          .knowledgeDisabled(previous.knowledgeDisabled())
+          .cacheSeconds(previous.cacheSeconds()).build());
       configuration(board).save(updated, appearance);
       if (updated.aiOnlyTesting() != previous.aiOnlyTesting()
           || updated.quickRegister() != previous.quickRegister()
@@ -175,7 +204,7 @@ public class BoardSettingsManager {
       if (!updated.testingBranch().equals(previous.testingBranch())) {
         events.publishEvent(new HookCoverageChanged(board));
       }
-      intervals.put(board.id(), updated.cacheSeconds().orElse(CacheLifetimesDbo.DEFAULTS));
+      manualChecks.put(board.id(), manualProblems(updated));
     }
   }
 

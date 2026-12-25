@@ -69,7 +69,7 @@ class BoardSettingsManagerTest {
     final BoardBaseDbo first = board("first");
     final BoardBaseDbo second = board("second");
     settings.knowledgeEnabled(first, false);
-    settings.saveCacheLifetimes(first, CacheLifetimesDbo.DEFAULTS);
+    settings.saveManualProblems(first, true);
     settings = createSettings(runtime, boards, new HarnessRegistry(List.of(harness("codex"))));
     assertThat(settings.knowledgeDisabled(first)).isTrue();
     assertThat(settings.knowledgeDisabled(second)).isFalse();
@@ -317,37 +317,53 @@ class BoardSettingsManagerTest {
     assertThat(settings.loadEffectiveSettings(board)).isEqualTo(defaults);
   }
 
-  @Test
-  void scopesLifetimesToOneBoardAndResolvesMissingFieldsAfterRestart() throws IOException {
+  @ParameterizedTest
+  @ValueSource(ints = {41, 77})
+  void ignoresMatchingAndConflictingIntervalsOnUpgrade(int otherSeconds) throws IOException {
     final BoardBaseDbo first = board("one");
     final BoardBaseDbo second = board("two");
-    final CacheLifetimesDbo times = CacheLifetimesDbo.builder().tickets(41).backgroundStatus(3)
-        .problems(600).manualProblems(true).build();
-    settings.saveCacheLifetimes(first, times);
+    for (final BoardBaseDbo board : List.of(first, second)) {
+      final Path local = Files.createDirectories(
+          boards.checkoutDirectory(board).resolve(CanaiDirectory.NAME));
+      Files.writeString(local.resolve("board-settings.yml"), """
+          testingBranch: retained
+          quickRegister: true
+          cacheSeconds:
+            tickets: %1$d
+            knowledge: %1$d
+            lessons: %1$d
+            reviews: %1$d
+            skills: %1$d
+            investigations: %1$d
+            backgroundStatus: %1$d
+            problems: %1$d
+            manualProblems: %2$b
+            active: 7
+            archive: 0
+            mcp: -1
+          """.formatted(board.equals(first) ? 41 : otherSeconds, board.equals(first)));
+    }
+    assertThat(settings.manualProblems(first)).isTrue();
+    assertThat(settings.manualProblems(second)).isFalse();
+    assertThat(settings.loadBranches(first).testingBranch()).contains("retained");
+    assertThat(settings.boardOverrides(second).quickRegister()).isTrue();
+    assertThat(settings.cacheLifetimes()).isEqualTo(
+        new CacheLifetimesDbo(3600, 3600, 3600, 3600, 3600, 3600, 3600, 300));
+    final Path file = boards.boardCheckoutDirectory(first)
+        .resolve(CanaiDirectory.NAME).resolve("board-settings.yml");
+    assertThat(Files.readString(file)).contains("manualProblems: true")
+        .doesNotContain("tickets:", "active:", "archive:", "problems:", "mcp:");
+    final CacheLifetimesDbo times = new CacheLifetimesDbo(1, 2, 3, 4, 5, 6, 7, 8);
+    settings.saveCacheLifetimes(times);
+    settings.saveBoardSettings(first, settings.boardOverrides(first));
     final BoardSettingsManager reopened =
         createSettings(runtime, boards, new HarnessRegistry(List.of(harness("codex"))));
-    assertThat(reopened.cacheLifetimes(first)).isEqualTo(times);
-    assertThat(reopened.cacheLifetimes(second)).isEqualTo(CacheLifetimesDbo.DEFAULTS);
-    assertThat(reopened.cacheLifetimes(second).problems()).isEqualTo(300);
-    final Path file = boards.boardCheckoutDirectory(first).resolve(".canai/board-settings.yml");
-    Files.writeString(file, "testingBranch: retained\nrecoveryTimeoutSeconds: 99\n"
-        + "cacheSeconds:\n  lessons: 77\n  active: 7\n  archive: 0\n  mcp: -1\n");
-    assertThat(reopened.configuration(first).review().problem()).contains("Invalid");
-    Files.writeString(file, "testingBranch: retained\ncacheSeconds:\n  lessons: 77\n");
-    reopened.confirmConfiguration(first, reopened.configuration(first).review().revision(), true);
-    final CacheLifetimesDbo edited = CacheLifetimesDbo.builder().lessons(77).build();
-    assertThat(reopened.loadTicketDefaults(first).cacheSeconds()).contains(edited);
-    assertThat(reopened.cacheLifetimes(first)).isEqualTo(edited);
-    assertThat(edited.problems()).isEqualTo(300);
-    reopened.saveCacheLifetimes(first, edited);
-    assertThat(reopened.loadBranches(first).testingBranch()).contains("retained");
-    assertThat(reopened.boardOverrides(first).cacheSeconds()).contains(edited);
-    assertThat(Files.readString(file)).doesNotContain("active:", "archive:", "recoveryTimeoutSeconds");
-    Files.writeString(file, "cacheSeconds:\n  lessons: -1\n");
-    assertThat(reopened.configuration(first).review().problem()).contains("Invalid");
-    assertThatThrownBy(() -> reopened.configuration(first).requireCurrent())
-        .isInstanceOf(IOException.class);
-    assertThat(reopened.boardOverrides(first).cacheSeconds()).contains(edited);
+    assertThat(reopened.cacheLifetimes()).isEqualTo(times);
+    assertThat(reopened.manualProblems(first)).isTrue();
+    assertThat(reopened.manualProblems(second)).isFalse();
+    reopened.saveCacheLifetimes(CacheLifetimesDbo.DEFAULTS);
+    settings.resetIntervals();
+    assertThat(settings.cacheLifetimes()).isEqualTo(CacheLifetimesDbo.DEFAULTS);
   }
 
   @Test

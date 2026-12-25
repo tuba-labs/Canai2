@@ -48,7 +48,10 @@ class KnowledgeCacheTest {
     final MemoryService products = manager.forBoard(board);
     final LessonService lessons = manager.lessonsForBoard(board);
     final MemorySuggestionService reviews = manager.suggestionsForBoard(board);
+    final BoardBaseDbo other = register(boards, "two", "second");
+    final MemoryService otherProducts = manager.forBoard(other);
     final BoardMemoryManager external = new BoardMemoryManager(boards);
+    external.forBoard(other).createProduct("Second", List.of("UI"), "Other");
     external.forBoard(board).createProduct("Title", List.of("UI"), "New");
     external.lessonsForBoard(board).create("Advice", "New", List.of("Other"), Optional.empty());
     external.suggestionsForBoard(board).submit(proposal("New"), Optional.empty());
@@ -62,6 +65,10 @@ class KnowledgeCacheTest {
     assertThat(reviews.queue().size()).isZero();
     caches.empty(board, "reviews");
     assertThat(reviews.queue().size()).isOne();
+    assertThat(otherProducts.getMemories()).isEmpty();
+    caches.empty(other, "knowledge");
+    assertThat(otherProducts.getMemories()).extracting(MemoryDbo::memory).containsExactly("Other");
+    assertThat(products.getMemories()).extracting(MemoryDbo::memory).containsExactly("New");
   }
 
   @Test

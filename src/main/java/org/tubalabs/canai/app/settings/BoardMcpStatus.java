@@ -57,7 +57,7 @@ public final class BoardMcpStatus {
         return inspection.status;
       }
       if (!refresh && inspection.checked != null && clock.instant().isBefore(
-          inspection.checked.plusSeconds(settings.cacheLifetimes(board).backgroundStatus()))
+          inspection.checked.plusSeconds(settings.cacheLifetimes().backgroundStatus()))
           && matches(board, inspection.status)) {
         return inspection.status;
       }

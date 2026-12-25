@@ -17,6 +17,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.tubalabs.canai.board.CacheLifetimesDbo;
@@ -46,6 +47,7 @@ public final class InvestigationStore {
   private Instant loaded = Instant.MIN;
   private final InvestigationFiles files;
   private final boolean local;
+  private final IntSupplier lifetimeSeconds;
   private final InvestigationAttachments attachments;
   private final InvestigationMessages messages;
   private final InvestigationCategories categories;
@@ -60,6 +62,12 @@ public final class InvestigationStore {
   }
 
   public InvestigationStore(Path checkout, boolean local) throws IOException {
+    this(checkout, local, CacheLifetimesDbo.DEFAULTS::investigations);
+  }
+
+  public InvestigationStore(Path checkout, boolean local, IntSupplier lifetimeSeconds)
+      throws IOException {
+    this.lifetimeSeconds = lifetimeSeconds;
     this.local = local;
     files = new InvestigationFiles(checkout);
     attachments = new InvestigationAttachments(files);
@@ -227,7 +235,7 @@ public final class InvestigationStore {
   }
 
   public List<Card> list() throws IOException {
-    return list(CacheLifetimesDbo.DEFAULTS.investigations(), Instant.now());
+    return list(Instant.now());
   }
 
   public synchronized void clearSummaries() {
@@ -236,8 +244,8 @@ public final class InvestigationStore {
     loaded = Instant.MIN;
   }
 
-  public synchronized List<Card> list(int lifetimeSeconds, Instant now) throws IOException {
-    if (!now.isBefore(loaded.plusSeconds(lifetimeSeconds))) {
+  public synchronized List<Card> list(Instant now) throws IOException {
+    if (!now.isBefore(loaded.plusSeconds(lifetimeSeconds.getAsInt()))) {
       clearSummaries();
       loaded = now;
     }
