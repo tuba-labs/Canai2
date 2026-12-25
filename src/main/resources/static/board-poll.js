@@ -6,6 +6,7 @@ import { announceActivity, updateProgressTitles } from "./board-progress.js";
 import { setupWhip } from "./board-whip.js";
 import { setupTicketSelection } from "./board-selection.js";
 import { setupTicketFilter } from "./board-filter.js";
+import { setupTicketTooltips, removeTicketTooltip } from "./board-tooltip.js";
 import { investigationColumn } from "./investigation-visibility.js";
 import { boardNotifications } from "./notification-events.js";
 import { setupSounds } from "./notification-sounds.js";
@@ -16,6 +17,7 @@ const board = document.querySelector("main[data-board-id]");
 updateProgressTitles(board);
 const applyRunningVisibility = setupRunningToggle(board);
 const refreshWhip = setupWhip(board);
+setupTicketTooltips(board);
 const applyTicketFilter = setupTicketFilter(board, setupTicketSelection(board));
 setupBoardActions(board, mutate);
 const column = investigationColumn(board);
@@ -97,6 +99,7 @@ function restoreCards(next) {
     }
     const copy = card.cloneNode(true);
     copy.querySelector(".whip-bubble")?.remove();
+    removeTicketTooltip(copy);
     slot.replaceWith(copy);
     cards.delete(id);
   }

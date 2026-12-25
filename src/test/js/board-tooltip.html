@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<link rel="stylesheet" href="/app.css">
+<main data-board-id="fixture">
+  <div class="lanes">
+    <section class="lane" data-stage="TODO">
+      <h2>To do (1)</h2>
+      <ul class="ticket-list">
+        <li class="ticket-card" data-board-card="CA-261225-ABC234">
+          <header class="ticket-card-header">
+            <details class="ticket-menu">
+              <summary class="lane-icon" title="Ticket actions">
+                <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path d="M3 5h18M3 12h18M3 19h18"/>
+                </svg>
+              </summary>
+            </details>
+            <h3><a href="#ticket">Export the garden plan</a></h3>
+            <span class="ticket-priority-static" title="Medium priority">
+              <span class="ticket-priority-icon">↑↑</span>
+            </span>
+          </header>
+          <div class="ticket-card-meta"><code>CA-261225-ABC234</code></div>
+          <footer class="ticket-card-footer">
+            <button class="secondary-action ticket-ready">Ready</button>
+            <button class="secondary-action">Delete</button>
+            <input type="checkbox" aria-label="Select ticket">
+          </footer>
+        </li>
+      </ul>
+    </section>
+  </div>
+</main>
+<output></output>
+<script type="module">
+import { setupTicketTooltips, removeTicketTooltip } from "/board-tooltip.js";
+const result = document.querySelector("output");
+const board = document.querySelector("main");
+const tooltip = () => board.querySelector('[role="tooltip"]');
+const description = 'Use "PDF" & <print>\n' + "long".repeat(500) + "\nLast line";
+const hover = element => element.dispatchEvent(new PointerEvent("pointerover", {
+  bubbles: true, pointerType: "mouse", clientY: element.getBoundingClientRect().top
+}));
+function check(condition, message) {
+  if (!condition) throw new Error(message);
+}
+try {
+  setupTicketTooltips(board);
+  for (const theme of ["dark", "light"]) {
+    document.documentElement.dataset.theme = theme;
+    const card = board.querySelector("[data-board-card]");
+    const link = card.querySelector("h3 a");
+    card.dataset.filterDescription = description;
+    hover(link);
+    await new Promise(resolve => setTimeout(resolve, 500));
+    const tip = tooltip();
+    check(tip?.textContent === description && !tip.firstElementChild, "Lost or parsed text");
+    const bounds = tip.getBoundingClientRect();
+    check(bounds.left >= 0 && bounds.right <= innerWidth && bounds.bottom <= innerHeight &&
+      tip.scrollWidth === tip.clientWidth && tip.scrollHeight > tip.clientHeight, "Clipped text");
+    hover(tip);
+    check(tooltip() === tip, "Cannot reach tooltip");
+    const copy = card.cloneNode(true);
+    removeTicketTooltip(copy);
+    check(!copy.querySelector('[role="tooltip"], [aria-describedby]'), "Stale cloned tip");
+    hover(card.querySelector("summary"));
+    check(!tooltip(), "Obscured menu hint");
+    link.focus();
+    check(tooltip()?.id === link.getAttribute("aria-describedby"), "Missing keyboard tip");
+    link.dispatchEvent(new KeyboardEvent("keydown", { key: "PageDown", bubbles: true }));
+    check(tooltip().scrollTop > 0, "Did not scroll");
+    link.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    check(!tooltip() && document.activeElement === link, "Escape moved focus or left tip open");
+    card.replaceWith(copy);
+    copy.dataset.filterDescription = "  ";
+    copy.querySelector("a").focus();
+    check(!tooltip(), "Blank description");
+    copy.querySelector("a").blur();
+  }
+  result.textContent = "Passed";
+} catch (error) {
+  result.textContent = String(error);
+}
+</script>
+</html>

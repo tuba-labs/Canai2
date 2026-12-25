@@ -1825,6 +1825,24 @@ details.dependency-review { margin-block: .6rem; }
   color: var(--green);
   cursor: help;
 }
+.ticket-description-tip, .manual-hook [role="tooltip"] {
+  padding: .45rem .65rem;
+  border-radius: 5px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: .9rem;
+  font-weight: 400;
+}
+.ticket-description-tip {
+  position: fixed;
+  z-index: 9;
+  width: max-content;
+  max-width: min(40rem, 100vw - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
 .manual-hook [role="tooltip"] {
   display: none;
   position: absolute;
@@ -1832,12 +1850,6 @@ details.dependency-review { margin-block: .6rem; }
   bottom: 100%;
   inset-inline-start: 0;
   max-width: min(100%, 24rem);
-  padding: .45rem .65rem;
-  border-radius: 5px;
-  background: var(--ink);
-  color: var(--surface);
-  font-size: .9rem;
-  font-weight: 400;
 }
 .manual-hook:is(:hover, :focus):not(.dismissed) [role="tooltip"] { display: block; }
 .ticket-card-footer, .manual-selection {

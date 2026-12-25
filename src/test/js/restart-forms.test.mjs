@@ -175,6 +175,11 @@ async function runBrowser(t, file, posts, width) {
 const options = { skip: browser ? false : "Set CHROME_BIN to Chrome, Chromium or Edge" };
 
 for (const width of [360, 1050]) {
+  test("board ticket tooltips show the whole description at " + width, options, async t => {
+    const stdout = await runBrowser(t, "board-tooltip.html", [], width);
+    assert.match(stdout, /<output>Passed<\/output>/);
+  });
+
   test("paused board refresh preserves drafts and retries reads at " + width, options, async t => {
     const posts = [];
     const stdout = await runBrowser(t, "board-pause.html", posts, width);
