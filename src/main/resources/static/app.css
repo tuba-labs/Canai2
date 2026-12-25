@@ -857,6 +857,7 @@ h1 {
 #chat-menu button:hover, .chat-text-button:hover { background: var(--selected); }
 #chat-menu #trash { color: var(--error); }
 .chat-scroll { flex: 1; min-height: 0; position: relative; }
+.chat-scroll:has(#regression-context) { min-height: 12rem; }
 #transcript {
   height: 100%;
   overflow: auto;

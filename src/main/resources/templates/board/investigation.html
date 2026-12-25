@@ -61,7 +61,28 @@
   <p id="chat-unconfirmed" class="board-form-error" role="alert" hidden></p>
   <div class="chat-scroll">
     <section id="transcript" aria-label="Conversation" tabindex="0">
-      <div id="history"></div>
+      <div id="history">
+        <article th:if="${regression != null}" id="regression-context" class="chat-content"
+                 th:with="review=${regression.review},finding=${review.finding}">
+          <strong>Possible regression</strong>
+          <p class="chat-plain" th:text="${finding.reason}"></p>
+          <div>
+            <strong>Approved requirement</strong>
+            <p class="chat-plain" th:text="${review.previous}"></p>
+          </div>
+          <div>
+            <strong>Evidence</strong>
+            <p class="chat-plain" th:text="${finding.evidence}"></p>
+            <p class="chat-info chat-plain" th:text="${finding.citation}"></p>
+          </div>
+          <details class="chat-progress-log">
+            <summary>Reviewed revisions</summary>
+            <p th:text="|Testing · ${regression.run.testing}|"></p>
+            <p th:text="|Knowledge · ${regression.run.knowledge}|"></p>
+            <p th:text="|Entry · ${review.entry()}|"></p>
+          </details>
+        </article>
+      </div>
     </section>
     <button type="button" id="jump-bottom" class="secondary-action"
             aria-controls="transcript" hidden>↓ Jump to bottom</button>
