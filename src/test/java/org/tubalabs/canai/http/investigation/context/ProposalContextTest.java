@@ -42,6 +42,6 @@ class ProposalContextTest {
         Optional.empty(), entry, Optional.empty(), Optional.empty(), Optional.empty(),
         Optional.empty(), id, true, Optional.empty());
     final MemoryReview review = new MemoryReview(item, Optional.empty(), CategoryAliases.NONE);
-    return ProposalContext.read(new ProposalContext(null, "", false, false).snapshot(review));
+    return ProposalContext.read(new ProposalContext(null, "", false, false, "").snapshot(review));
   }
 }

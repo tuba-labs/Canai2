@@ -77,20 +77,35 @@
       && drafts[0].get("draftText") === "Manual draft" && drafts[0].get("rewrite") === "true",
       "Investigate staged rewrite");
     const first = boxes[0].closest("tr");
+    q("#proposal-categories").innerHTML = "<option>UI</option><option>Navigation</option>";
     first.querySelector("template").innerHTML = `<section class="knowledge-review">
       <h2>Review</h2><form><textarea name="body"></textarea>
-      <div class="knowledge-review-actions"></div></form></section>`;
+      <select name="category"><option value="">UI</option></select>
+      <div class="knowledge-review-actions"><button type="submit">Accept</button></div></form></section>`;
     boxes[2].click();
     click(".proposal-edit");
     const editor = q("#proposal-detail textarea");
     check(editor.value === "Manual draft", "Staged text");
+    const category = q("#proposal-detail select");
+    check(category.options.length === 2 && category.selectedIndex === 0, "Default category");
+    category.value = "Navigation";
     editor.value = "Unsaved\nchange";
     click("#proposal-detail .proposal-investigate");
-    check(drafts[1].get("draftText") === editor.value && drafts[1].get("rewrite") === "false"
+    check(drafts[1].get("draftCategory") === "Navigation"
+      && drafts[1].get("draftText") === editor.value && drafts[1].get("rewrite") === "false"
       && q("#proposal-detail").open && boxes[2].checked, "Preserve editor and selection");
     click("#proposal-detail .proposal-close");
     click("tr[data-id='2'] .proposal-investigate");
-    check(!drafts[2].get("draftText") && !drafts[2].get("draftMode"), "No stale draft");
+    check(!drafts[2].get("draftText") && !drafts[2].get("draftMode")
+      && !drafts[2].get("draftCategory"), "No stale draft");
+    click(".proposal-edit");
+    check(!q("#proposal-detail select").value, "Discard unsaved category");
+    q("#proposal-detail select").value = "Navigation";
+    click("#proposal-detail button[type=submit]");
+    check(q(".proposal-draft").textContent.includes("Navigation"), "Staged category");
+    click(".proposal-edit");
+    check(q("#proposal-detail select").value === "Navigation", "Restore staged category");
+    click("#proposal-detail .proposal-close");
     click("#select-remaining");
     check(boxes.map(box => +box.checked).join("") === "01100", "Only remaining");
     click("#accept-selection");
@@ -99,7 +114,8 @@
     click("#apply-decisions");
     await finished();
     const accepted = batches[0].find(item => item.action === "ACCEPT");
-    check(accepted.edit.body === "Manual draft" && batches[0].length === 3, "Reviewed text");
+    check(accepted.edit.body === "Manual draft" && accepted.edit.category === "Navigation"
+      && batches[0].length === 3, "Reviewed text and category");
     check(!boxes[0].isConnected && !boxes[4].isConnected && boxes[3].isConnected, "Partial result");
     check(q("#apply-decisions").disabled && group.innerText.includes("Stale"), "No replay");
     q("output").textContent = "Passed";

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import java.util.List;
 import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.memories.EntryProposal;
+import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryProposal;
 import org.tubalabs.canai.board.memories.MemoryReview;
 import org.tubalabs.canai.board.memories.MemoryReview.Mode;
@@ -13,11 +14,13 @@ import org.tubalabs.canai.board.ticket.evidence.EvidenceText;
 
 /** JSON preserves the original line endings across HTML parsing and multipart submission. */
 public record ProposalContext(Mode draftMode, String draftText, boolean rewrite,
-                              boolean applyCategories) {
+                              boolean applyCategories, String draftCategory) {
   private static final JsonMapper JSON = new JsonMapper();
 
   public ProposalContext {
     draftText = draftText == null ? "" : draftText.replace("\r\n", "\n");
+    draftCategory = draftCategory == null || draftCategory.isEmpty()
+        ? "" : MemoryCategoryName.require(draftCategory);
   }
 
   public String snapshot(MemoryReview review) throws JsonProcessingException {
@@ -42,7 +45,8 @@ public record ProposalContext(Mode draftMode, String draftText, boolean rewrite,
         .append(evidence.justification()));
     item.publication().ifPresent(value -> text.append("\n\nReviewed draft\n")
         .append(value.result().memory()));
-    if (draftMode != null && (rewrite || applyCategories || draftMode == Mode.MERGE
+    if (draftMode != null && (rewrite || applyCategories || !draftCategory.isEmpty()
+        || draftMode == Mode.MERGE
         || draftMode == Mode.APPEND
         || !draftText.equals(proposal.content().replace("\r\n", "\n")))) {
       final String label = switch (draftMode) {
@@ -51,7 +55,8 @@ public record ProposalContext(Mode draftMode, String draftText, boolean rewrite,
         case NEW, REPLACE -> "manual edit";
       };
       text.append("\n\nEdited draft (").append(rewrite ? "AI rewrite" : label)
-          .append(")\nCategory: ").append(String.join(", ", review.categories(applyCategories)))
+          .append(")\nCategory: ").append(draftCategory.isEmpty()
+              ? String.join(", ", review.categories(applyCategories)) : draftCategory)
           .append('\n').append(draftText);
     }
     return JSON.writeValueAsString(EvidenceText.withoutCredentials(text.toString()));

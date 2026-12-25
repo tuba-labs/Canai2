@@ -152,9 +152,22 @@ class MemoryControllerTest {
     final MockHttpSession session = new MockHttpSession();
     final String path = "/r/bulk/knowledge/proposals";
     final String token = FormToken.forSession(session);
+    catalog.createCategory("Navigation");
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("name=\"category\"")))
+        .andExpect(content().string(containsString("value=\"Navigation\"")));
+    final String unavailable = """
+        [{"id":"%s","action":"ACCEPT","revision":"",
+          "edit":{"mode":"NEW","body":"Edited draft","category":"Missing"}}]
+        """.formatted(ids.getLast());
+    mvc.perform(post(path + "/apply").session(session).header("X-Canai-Token", token)
+        .contentType("application/json").content(unavailable)).andExpect(status().isOk())
+        .andExpect(content().json("[{\"applied\":false}]"));
+    assertThat(catalog.find("keep.md")).isEmpty();
+    assertThat(catalog.listCategories()).doesNotContain("Missing");
     final String batch = """
         [{"id":"%s","action":"ACCEPT","revision":"",
-          "edit":{"mode":"NEW","body":"Edited draft"}},
+          "edit":{"mode":"NEW","body":"Edited draft","category":"Navigation"}},
          {"id":"%s","action":"ACCEPT","revision":"old",
           "edit":{"mode":"REPLACE","body":"Change"}},
          {"id":"%s","action":"REJECT"}]
@@ -168,6 +181,7 @@ class MemoryControllerTest {
             [{"id":"%s","applied":true},{"id":"%s","applied":false},{"id":"%s","applied":true}]
             """.formatted(ids.getLast(), ids.getFirst(), ids.get(1))));
     assertThat(catalog.find("keep.md").orElseThrow().memory()).isEqualTo("Edited draft");
+    assertThat(catalog.find("keep.md").orElseThrow().category()).containsExactly("Navigation");
     assertThat(catalog.find(saved.entryId())).contains(saved);
     assertThat(reviews.pending()).singleElement().satisfies(
         review -> assertThat(review.suggestion().id()).isEqualTo(ids.getFirst()));
@@ -185,7 +199,7 @@ class MemoryControllerTest {
         .andExpect(content().json("[{\"applied\":false}]"));
     final String update = """
         [{"id":"%s","action":"ACCEPT","revision":"%s",
-          "edit":{"mode":"MERGE","body":"Reviewed","applyCategories":true}}]
+          "edit":{"mode":"MERGE","body":"Reviewed","category":"Navigation"}}]
         """.formatted(ids.getFirst(), saved.revision());
     settings.knowledgeEnabled(board, false);
     final String disabled = mvc.perform(get(path)).andExpect(status().isOk())
@@ -202,7 +216,7 @@ class MemoryControllerTest {
         .contentType("application/json").content(update)).andExpect(status().isOk());
     final MemoryDbo changed = catalog.find(saved.entryId()).orElseThrow();
     assertThat(changed.memory()).isEqualTo("Reviewed");
-    assertThat(changed.category()).containsExactly("New");
+    assertThat(changed.category()).containsExactly("Navigation");
     assertThat(reviews.history()).hasSize(3);
   }
 
@@ -532,7 +546,7 @@ class MemoryControllerTest {
         .andExpect(content().string(containsString("value=\"REPLACE\" selected=\"selected\"")))
         .andExpect(content().string(containsString("Replace and Merge overwrite")))
         .andExpect(content().string(containsString("Build")))
-        .andExpect(content().string(containsString("Saving the text keeps the current category.")))
+        .andExpect(content().string(containsString("The current category is kept by default.")))
         .andExpect(content().string(containsString("Summary visible to the AI.")))
         .andReturn();
     final MockHttpSession session = (MockHttpSession) review.getRequest().getSession(false);
@@ -805,7 +819,7 @@ class MemoryControllerTest {
         .param("revision", "stale").param("mode", "MERGE").param("applyCategories", "true")
         .param("body", "My draft")).andExpect(status().isConflict())
         .andExpect(content().string(containsString("My draft")))
-        .andExpect(content().string(containsString("checked=\"checked\"")));
+        .andExpect(content().string(containsString("selected=\"selected\">New (proposed)")));
     mvc.perform(post(accept).session(session).param("token", FormToken.forSession(session))
         .param("revision", entry.revision()).param("mode", "APPEND")
         .param("applyCategories", "true")).andExpect(redirectedUrl(path));

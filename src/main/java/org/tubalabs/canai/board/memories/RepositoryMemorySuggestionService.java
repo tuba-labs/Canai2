@@ -280,6 +280,10 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
         && !approved.listCategories().containsAll(review.categories(false))) {
       throw new MemoryReviewConflict("This category is no longer available.");
     }
+    if (edit.category().isPresent() && !edit.category().equals(review.categoryRequest())
+        && !approved.listCategories().contains(edit.category().orElseThrow())) {
+      throw new MemoryReviewConflict("Choose an available category before accepting.");
+    }
     return review.result(edit);
   }
 
