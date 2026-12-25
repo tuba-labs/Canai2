@@ -19,7 +19,7 @@ final class CategoryGuidance {
   private final String description;
   private final Map<Kind, ArrayNode> sections = new EnumMap<>(Kind.class);
 
-  static String render(JsonNode instructions, List<PromptEntry> entries) {
+  static String render(List<String> selected, JsonNode instructions, List<PromptEntry> entries) {
     final Map<String, CategoryGuidance> groups = new TreeMap<>();
     for (final JsonNode instruction : instructions) {
       final String name = instruction.required("category").textValue();
@@ -29,13 +29,17 @@ final class CategoryGuidance {
       }
     }
     final boolean guided = !groups.isEmpty();
+    // Legacy entries can disagree on spelling. Prefer the resolved ticket selection.
+    for (final String name : selected) {
+      groups.putIfAbsent(MemoryCategoryName.key(name), new CategoryGuidance(name, ""));
+    }
     for (final PromptEntry entry : entries) {
       final String name = entry.category();
       final CategoryGuidance group = groups.computeIfAbsent(MemoryCategoryName.key(name),
           key -> new CategoryGuidance(name, ""));
       group.sections.computeIfAbsent(entry.kind(), key -> NODES.arrayNode()).add(entry.value());
     }
-    if (groups.isEmpty()) {
+    if (!guided && entries.isEmpty()) {
       return "";
     }
     final StringBuilder text = new StringBuilder(entries.isEmpty()
@@ -53,6 +57,9 @@ final class CategoryGuidance {
   }
 
   private void appendTo(StringBuilder text) {
+    if (description.isBlank() && sections.isEmpty()) {
+      return;
+    }
     text.append("\n\n### ").append(name);
     if (!description.isBlank()) {
       text.append("\n\n").append(description);

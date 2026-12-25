@@ -71,7 +71,13 @@ final class TicketPromptSections {
     };
   }
 
-  List<PromptEntry> entries() {
+  String guidance(boolean includeInstructions) {
+    final JsonNode instructions = includeInstructions
+        ? section("categoryInstructions") : NODES.arrayNode();
+    return CategoryGuidance.render(categories(), instructions, entries());
+  }
+
+  private List<PromptEntry> entries() {
     if (entries == null) {
       final KnowledgeSnapshot source = snapshot.orElseGet(() ->
           KnowledgeSnapshot.of(memories.get(), List.of()));

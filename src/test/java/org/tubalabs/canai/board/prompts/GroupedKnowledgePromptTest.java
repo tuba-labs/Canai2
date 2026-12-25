@@ -33,10 +33,10 @@ class GroupedKnowledgePromptTest extends BoardPromptFixture {
         memories.saveCategoryInstructions(name, "Guide for " + name, "");
       }
     }
-    final MemoryDbo fact = memories.createProduct("Board", List.of("Board"), "Board fact.");
+    final MemoryDbo fact = memories.createProduct("Board", List.of("BOARD"), "Board fact.");
     final MemoryDbo reference = memories.createProduct("Board manual", List.of("BOARD"),
         "x".repeat(200));
-    final LessonDbo lesson = lessons.create("Board advice", "Private details", List.of("Board"),
+    final LessonDbo lesson = lessons.create("Board advice", "Private details", List.of("BOARD"),
         Optional.empty());
     final MemoryDbo ui = memories.createProduct("UI", List.of("UI"), "UI fact.");
     final LessonDbo tip = lessons.create("UI advice", "Private details", List.of("UI"),

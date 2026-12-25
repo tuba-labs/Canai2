@@ -63,9 +63,7 @@ public final class TicketPromptContext {
     final Map<String, String> rendered = new HashMap<>();
     if (groupKnowledge && names.contains("fullTicket")) {
       final boolean guided = names.contains("categoryInstructions");
-      final String guidance = CategoryGuidance.render(guided
-          ? sections.section("categoryInstructions") : PromptYaml.NODES.arrayNode(),
-          sections.entries());
+      final String guidance = sections.guidance(guided);
       final String ticket = context.ticketWithoutKnowledge();
       if (guided) {
         rendered.put("fullTicket", ticket);

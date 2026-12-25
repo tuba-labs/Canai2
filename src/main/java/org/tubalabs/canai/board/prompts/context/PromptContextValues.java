@@ -59,7 +59,7 @@ final class PromptContextValues {
   }
 
   static String instructions(JsonNode categories) {
-    return CategoryGuidance.render(categories, List.of());
+    return CategoryGuidance.render(List.of(), categories, List.of());
   }
 
   static String sourceName(String name) {
