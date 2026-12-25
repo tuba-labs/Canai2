@@ -314,7 +314,9 @@ class TicketRegistrationControllerTest {
     final MvcResult prompt = mvc.perform(get(create).param("template", id))
         .andExpect(status().isOk()).andReturn();
     assertThat(prompt.getResponse().getContentAsString()).containsSubsequence(
-        ">Open ticket editor</button>", "name=\"register\"", "value=\"true\">Register</button>");
+        "class=\"settings-actions\"", "type=\"submit\" class=\"primary-action\"",
+        "name=\"register\"", "value=\"true\">Register</button>",
+        "type=\"submit\" class=\"secondary-action\">Open ticket editor</button>");
     final String path = create + "/template";
     mvc.perform(post(path).param("register", "true").param("template", id)
         .param("revision", revision).param("value.url", "/settings"))
