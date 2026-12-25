@@ -198,6 +198,9 @@
             th:unless="${#lists.isEmpty(pricingOptions)}" th:action="@{/settings/pricing}"
             th:attr="data-suggest=@{/settings/pricing/suggest}">
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <div class="settings-actions settings-actions-top">
+          <button th:replace="~{:: savePricing}"></button>
+        </div>
         <section class="settings-group" aria-labelledby="pricing-title">
           <h2 id="pricing-title">Model pricing</h2>
           <div class="settings-row">
@@ -246,7 +249,7 @@
           </div>
         </section>
         <div class="settings-actions">
-          <button class="primary-action" type="submit">Save pricing</button>
+          <button th:fragment="savePricing" class="primary-action" type="submit">Save pricing</button>
         </div>
       </form>
     </section>

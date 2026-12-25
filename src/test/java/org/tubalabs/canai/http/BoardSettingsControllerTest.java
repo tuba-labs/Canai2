@@ -538,9 +538,9 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("dreamEvidence")));
     final String health = path + "/health";
     final String html = page.getResponse().getContentAsString();
-    assertThat(html).containsOnlyOnce("Save Dreaming settings")
-        .containsSubsequence("action=\"" + save + "\"", "id=\"dream-delete\"",
-            "Save Dreaming settings", "</form>", "id=\"health-run\"", "</form>");
+    assertSaveButtons(html, "action=\"" + save + "\"", "Save Dreaming settings");
+    assertThat(html).containsSubsequence("Save Dreaming settings", "id=\"dream-enabled\"",
+        "id=\"dream-delete\"", "Save Dreaming settings", "</form>", "id=\"health-run\"", "</form>");
     assertSaveButtons(html, "action=\"" + health + "\"", "Save Code health settings");
     assertThat(html).containsSubsequence("Save Code health settings", "id=\"health-enabled\"",
         "name=\"checks\"", "Save Code health settings");
@@ -1610,10 +1610,12 @@ class BoardSettingsControllerTest {
         "src=\"/settings-nav.js\"", "id=\"work-settings\"");
     final String harnesses = html.substring(html.indexOf("id=\"harnesses\""),
         html.indexOf("id=\"runtime\""));
+    assertSaveButtons(harnesses, "id=\"model-pricing\"", "Save pricing");
     assertThat(harnesses).containsOnlyOnce("Save settings")
-        .containsOnlyOnce("Save warning threshold").containsOnlyOnce("Save pricing")
+        .containsOnlyOnce("Save warning threshold").containsOnlyOnce("id=\"suggest-rates\"")
         .containsSubsequence("codexRunTimeoutSeconds", "Save settings", "appBytes",
-            "Save warning threshold", "suggest-rates", "Save pricing");
+            "Save warning threshold", "Save pricing", "pricing-harness", "suggest-rates",
+            "Save pricing");
     final List<String> tabs = List.of("board-defaults", "caching", "harnesses", "runtime",
         "development-tools");
     for (final String tab : tabs) {
