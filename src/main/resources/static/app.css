@@ -225,7 +225,8 @@ body:has(.modal-progress[open]) :is(#chat-progress, .creation-progress progress)
   font-size: 1rem;
 }
 button[data-restart-blocked] { opacity: .55; cursor: not-allowed; }
-body:has(> .investigation, > main[data-board-id], .board-settings-nav, .ticket-views) {
+body:has(> .investigation, > main[data-board-id], > .knowledge-page, .board-settings-nav,
+    .ticket-views) {
   display: grid;
   height: 100dvh;
   grid-template-rows: auto minmax(0, 1fr);
@@ -233,7 +234,7 @@ body:has(> .investigation, > main[data-board-id], .board-settings-nav, .ticket-v
 main[data-board-id] { overflow: auto; }
 
 /* Leave room for the page even when board tabs wrap across many rows. */
-body:has(> main[data-board-id], .board-settings-nav, .ticket-views) .board-tabs {
+body:has(> main[data-board-id], > .knowledge-page, .board-settings-nav, .ticket-views) .board-tabs {
   max-block-size: 40dvh;
   overflow: auto;
 }
@@ -473,12 +474,12 @@ main {
   padding: .85rem var(--gutter);
 }
 
-.investigation, .knowledge-page, .add-board, .ticket-delete {
+.investigation, .add-board, .ticket-delete {
   margin-inline: auto;
 }
 
 /* These limits apply to the content inside the page gutters. */
-.knowledge-page, .add-board, .ticket-delete {
+.add-board, .ticket-delete {
   box-sizing: content-box;
 }
 
@@ -1889,7 +1890,8 @@ details.dependency-review { margin-block: .6rem; }
 }
 
 /* Scroll below the app menu while keeping the content column centered. */
-.board-settings-page:has(.board-settings-nav), .ticket-registration:has(> .ticket-views) {
+.board-settings-page:has(.board-settings-nav), .ticket-registration:has(> .ticket-views),
+.knowledge-page {
   max-inline-size: none;
   margin-inline: 0;
   padding-inline: calc(var(--gutter) + max(0px, (100% - var(--settings-width)) / 2));
@@ -2211,9 +2213,9 @@ fieldset.segments { inline-size: 100%; }
 
 .knowledge-page {
   --settings-label-width: clamp(7rem, 13vw, 11rem);
-  max-inline-size: 78rem;
+  --settings-width: calc(78rem + 2 * var(--gutter));
 }
-.knowledge-page:has(#proposal-queue) { max-inline-size: 108rem; }
+.knowledge-page:has(#proposal-queue) { --settings-width: calc(108rem + 2 * var(--gutter)); }
 #proposal-search, #rewrite-instruction, .draft-table textarea {
   min-width: 0;
   font: inherit;
@@ -2488,6 +2490,8 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
   #audit-decision .settings-row { grid-template-columns: minmax(0, 1fr); }
 }
 @media print {
+  body:has(> main.knowledge-page) { display: block; height: auto; }
+  .knowledge-page { overflow: visible; }
   body:has(.knowledge-audit) :is(.top, .knowledge-tabs, .audit-filters, button, .audit-progress) {
     display: none;
   }
@@ -2519,6 +2523,7 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
   .usage-version dl { grid-template-columns: 1fr; gap: .25rem; }
 }
 .knowledge-page .settings-pane { padding-block: .8rem 1rem; }
+.knowledge-tabs { position: static; }
 .knowledge-tabs a { padding-inline: .65rem; }
 .knowledge-tabs a[aria-current="page"] { border-bottom-color: var(--green); }
 .knowledge-page :focus-visible { scroll-margin-top: 4rem; }
