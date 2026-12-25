@@ -21,6 +21,8 @@ import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo.AuthorType;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo.Steering;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskProgressDbo;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskSummary;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.HarnessSteering.Delivery;
 
@@ -29,6 +31,7 @@ final class TicketConversation {
   private final TicketExecution execution;
   private final TicketMetadata ticket;
   private final Steering target;
+  private final Optional<SubtaskSummary> subtasks;
   private final SteeringFiles files;
   private final SteeringChannel channel = new SteeringChannel(this::save);
   private final ConcurrentMap<UUID, CompletableFuture<Delivery>> pending = new ConcurrentHashMap<>();
@@ -39,9 +42,11 @@ final class TicketConversation {
       BoardPromptManager prompts) {
     this.execution = execution;
     ticket = execution.store().metadata(execution.id());
-    target = new Steering(request.id(), request.type(), ticket.type() == TicketType.SEQUENTIAL
+    final Optional<SubtaskProgressDbo> state = ticket.type() == TicketType.SEQUENTIAL
         && request.type().integratesTesting()
-        ? Optional.of(execution.store().subtasks().progress(ticket.id()).item()) : Optional.empty());
+        ? Optional.of(execution.store().subtasks().progress(ticket.id())) : Optional.empty();
+    target = new Steering(request.id(), request.type(), state.map(SubtaskProgressDbo::item));
+    subtasks = state.map(SubtaskSummary::new);
     files = new SteeringFiles(run.runtime().path(),
         run.directory(execution.board(), request).resolve("steering"), prompts);
   }
@@ -52,6 +57,10 @@ final class TicketConversation {
 
   Steering target() {
     return target;
+  }
+
+  Optional<SubtaskSummary> subtasks() {
+    return subtasks;
   }
 
   void started(HarnessRun run) {

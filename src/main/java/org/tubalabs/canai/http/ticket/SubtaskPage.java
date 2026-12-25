@@ -10,9 +10,14 @@ import org.tubalabs.canai.board.ticket.subtask.SubtaskAttemptDbo;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskImageDbo;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskProgressDbo;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskService;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskSummary;
 
 record SubtaskPage(SubtaskProgressDbo state, List<Row> rows, int first, int last) {
   private static final int SIZE = 50;
+
+  public SubtaskSummary summary() {
+    return new SubtaskSummary(state);
+  }
 
   static SubtaskPage read(SubtaskService service, TicketId ticket, int requested) {
     final SubtaskProgressDbo state = service.progress(ticket);

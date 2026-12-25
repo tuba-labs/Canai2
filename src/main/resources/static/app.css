@@ -3989,6 +3989,17 @@ textarea.is-drop-target { outline: 2px solid var(--focus-ring); outline-offset: 
 }
 #subtasks { width: 100%; }
 #subtasks-report, .subtask-row { overflow-wrap: anywhere; }
+.subtask-meter-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .1rem .5rem;
+  color: var(--muted);
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
+}
+.subtask-total { margin-top: .4rem; }
+#subtask-progress { margin-block: .5rem; }
 .subtask-actions {
   display: flex;
   align-items: center;

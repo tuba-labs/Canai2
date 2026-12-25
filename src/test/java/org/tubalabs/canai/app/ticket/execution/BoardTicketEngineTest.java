@@ -606,6 +606,14 @@ class BoardTicketEngineTest {
           await().until(() -> steering.listening(board.id(), id).isPresent() || task.isDone());
           final Steering target = steering.listening(board.id(), id).orElseThrow();
           assertThat(target.subtask()).contains(item);
+          final TicketProgress.Estimate live = progress.observe(board.id()).get(id.value());
+          assertThat(live.percent()).isNull();
+          assertThat(live.subtasks().processed()).isEqualTo(item - 1);
+          assertThat(live.subtasks().total()).isEqualTo(2);
+          when(process.progress()).thenReturn(OptionalInt.of(40));
+          final TicketProgress.Estimate updated = progress.forBoard(board.id()).get(id.value());
+          assertThat(updated.percent()).isEqualTo(40);
+          assertThat(updated.subtasks()).isEqualTo(live.subtasks());
           assertThat(steering.send(board.id(), id, previous, UUID.randomUUID(), "User",
               "Stale", List.of())).isEqualTo(Delivery.REJECTED);
           assertThat(steering.send(board.id(), id, target.exchange(), UUID.randomUUID(), "User",
