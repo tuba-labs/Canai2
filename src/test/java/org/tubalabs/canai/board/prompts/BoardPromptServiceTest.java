@@ -514,6 +514,34 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         .doesNotContain("When sound helps", "optional Opus", "silent VP8", "mic or audio");
   }
 
+  private static void assertImplementationReport(String text) {
+    final String heading = "## Public development report";
+    assertThat(text).containsOnlyOnce(heading);
+    final String[] parts = text.split(heading, 2);
+    final String capture = parts[0].substring(parts[0].indexOf("## Screenshots and video"));
+    assertThat(capture.replaceAll("\\s+", " "))
+        .containsIgnoringCase("reuse")
+        .contains("CANAI_REPORT_DIR", "directly", "development blog", "dark-theme",
+            "verification screenshots", "where supported", "optional", "motion or sound",
+            "each image", "descriptive alt", "video link text", "without angle brackets", "clip")
+        .contains("PNG", "JPEG", "10 MiB", "12 MP", "8192 px per side", "VP8", "demo.webm",
+            "30 s", "1280×720", "30 fps", "16 MiB including audio", "Opus",
+            "one mono or stereo", "48 kHz")
+        .contains("existing tools", "public app fixtures", "No desktop", "extra model calls",
+            "continuous frame inspection", "polish retakes", "Skip unsafe capture",
+            "Never block work", "upload media", "request credentials", "commit recordings");
+    final String report = parts[1].split("\n## ", 2)[0].strip();
+    assertThat(report.lines().count()).isLessThanOrEqualTo(6);
+    assertThat(report.replaceAll("\\s+", " "))
+        .contains("implemented", "product users", "what changed", "how to use", "short",
+            "plain", "paragraphs", "private", "internal", "tester notes", "secrets",
+            "prompts", "feedback", "unrelated attachments", "report.excitement",
+            "user impact", "bug fixes")
+        .containsSubsequence("UNEXCITING", "routine technical changes", "AVERAGE",
+            "minor features", "EXCITING", "major features", "assets")
+        .doesNotContain("2", "4", "four", "[]", "file", "required", "demo.webm", "MiB");
+  }
+
   @Test
   void sequentialItemsKeepCaptureGuidanceAndDeferPublication() throws IOException {
     final TicketDraft draft = new TicketDraft("Units", "Check each\n## Ordered subtasks\nMenu",
@@ -615,9 +643,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
           || type == PromptType.MERGE_RESUME) {
         assertMediaCapture(text);
         if (type.integratesTesting()) {
-          assertThat(text.replaceAll("\\s+", " ")).contains("Optional VP8 demo.webm",
-              "Max 30 s, 1280×720, 30 fps, 16 MiB including audio",
-              "Use Opus for audio (one mono or stereo track at 48 kHz)");
+          assertImplementationReport(text);
         } else {
           assertThat(text).doesNotContain("## Public development report");
         }
@@ -758,14 +784,11 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         new PromptInput.Saved(ticket.id())).text();
     assertThat(List.of(first, resume)).allSatisfy(text -> assertThat(text.replaceAll("\\s+", " "))
         .contains("implementation-v17", "proposedProductKnowledge", "lessons", "human review",
-            "report.excitement", "UNEXCITING", "AVERAGE", "EXCITING", "bug fixes",
             "exactly one `category`", "list_categories",
             "Without source changes (including proposals alone), skip Git and return no_changes.",
             "changes, issues and the scope and result of each check or command",
             "Separate checks covering final content from those run before later edits",
             "Explain those edits, which checks you reran or skipped", "remaining verification gaps",
-            "CANAI_REPORT_DIR", "report", "product users",
-            "dark-theme verification screenshots and video for the development blog",
             "Check for duplicates", "Lessons are advisory",
             "explicit human instructions", "rejected product proposal", "search MCP",
             "entryId", "complete replacement", "empty arrays", "leave catalog edits to Canai",
