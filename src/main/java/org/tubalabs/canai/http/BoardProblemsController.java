@@ -147,7 +147,8 @@ class BoardProblemsController {
     return page.addObject("board", board)
         .addObject("settingsToken", FormToken.forSession(session))
         .addObject("scanning", running)
-        .addObject("intervals", settings.cacheLifetimes(board))
+        .addObject("manualProblems", settings.manualProblems(board))
+        .addObject("intervals", settings.cacheLifetimes())
         .addObject("problemCheck", report)
         .addObject("checkedAt", report.finished().orElse(null));
   }

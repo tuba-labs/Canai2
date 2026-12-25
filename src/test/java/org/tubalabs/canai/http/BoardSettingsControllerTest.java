@@ -694,7 +694,7 @@ class BoardSettingsControllerTest {
 
   @Test
   void savesCacheIntervalsIndependently(@Autowired MockMvc mvc,
-      @Autowired BoardSettingsController controller,
+      @Autowired CanaiController controller,
       @Autowired BoardSettingsManager settings) throws Exception {
     final BoardBaseDbo board = new BoardBaseDbo("library", "Library", "git", null);
     final Path root = runtime.resolve("boards/library");
@@ -706,34 +706,46 @@ class BoardSettingsControllerTest {
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
     assertThat(page.getResponse().getContentAsString())
         .contains("AI Rewrite uses one extra call", "none for an existing ticket");
-    assertThat(page.getResponse().getContentAsString()).containsSubsequence(
-        "href=\"" + path + "#caching\"", "Entire ticket cache", "value=\"3600\"", "Product knowledge",
-        "value=\"3600\"", "Lessons", "value=\"3600\"", "Skills", "name=\"skills\"", "value=\"3600\"");
+    final String app = "/settings/caching";
+    final List<String> fields = List.of("tickets", "knowledge", "lessons", "reviews", "skills",
+        "investigations", "problems", "backgroundStatus");
+    final String html = mvc.perform(get("/settings")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(html).containsSubsequence("href=\"#caching\"", "Entire ticket cache",
+        "value=\"3600\"", "Product knowledge", "Lessons", "Skills", "Knowledge reviews",
+        "Investigations", "Problems", "value=\"300\"", "Background status checks");
+    assertThat(html).doesNotContain("data-empty-cache", "name=\"manualProblems\"");
+    for (final String key : fields) {
+      assertThat(html).contains("name=\"" + key + "\"", "id=\"" + key + "-help\"");
+      assertThat(page.getResponse().getContentAsString()).contains("href=\"/settings#caching\"")
+          .doesNotContain("name=\"" + key + "\"");
+    }
     mvc.perform(post(caching)).andExpect(status().isForbidden());
+    mvc.perform(post(app)).andExpect(status().isForbidden());
     mvc.perform(submit(page, path).param("testingBranch", "test"))
         .andExpect(redirectedUrl(path));
-    mvc.perform(submit(page, caching).param("backgroundStatus", "12").param("tickets", "120")
-            .param("lessons", "45").param("knowledge", "60").param("reviews", "")
-            .param("skills", "90").param("problems", "600").param("manualProblems", "true"))
+    mvc.perform(submit(page, app).param("backgroundStatus", "12").param("tickets", "120")
+            .param("lessons", "45").param("knowledge", "60").param("reviews", "1")
+            .param("skills", "90").param("problems", "600").param("investigations", "75"))
+        .andExpect(redirectedUrl("/settings#caching"));
+    mvc.perform(submit(page, caching).param("manualProblems", "true").param("tickets", "1"))
         .andExpect(redirectedUrl(path + "#caching"));
-    final CacheLifetimesDbo expected = CacheLifetimesDbo.builder().backgroundStatus(12).tickets(120)
-        .lessons(45).knowledge(60).skills(90).problems(600).manualProblems(true).build();
+    final CacheLifetimesDbo expected = new CacheLifetimesDbo(120, 60, 45, 90, 1, 75, 12, 600);
     assertThat(mvc.perform(get(path)).andReturn().getResponse().getContentAsString())
-        .containsSubsequence("name=\"problems\"", "value=\"600\"", "name=\"manualProblems\"",
+        .containsSubsequence("every 12 s", "every 12 s", "every 12 s", "name=\"manualProblems\"",
             "checked", "Manual checks only", "/r/library/problems#ticket-problems");
     assertThat(settings.boardOverrides(board).testingBranch()).contains("test");
-    assertThat(settings.cacheLifetimes(board)).isEqualTo(expected);
+    assertThat(settings.cacheLifetimes()).isEqualTo(expected);
     final String empty = caching + "/empty";
     mvc.perform(post(empty).param("cache", "tickets")).andExpect(status().isForbidden());
     mvc.perform(submit(page, empty).param("cache", "all")).andExpect(status().isBadRequest());
-    for (final String key : List.of("tickets", "knowledge", "lessons", "reviews", "skills",
-        "investigations", "problems", "backgroundStatus")) {
+    for (final String key : fields) {
       assertThat(page.getResponse().getContentAsString())
           .contains("data-empty-cache=\"" + key + "\"");
       mvc.perform(submit(page, empty).param("cache", key).param("tickets", "0"))
           .andExpect(status().isNoContent());
     }
-    assertThat(settings.boardOverrides(board).cacheSeconds()).contains(expected);
+    assertThat(settings.manualProblems(board)).isTrue();
     mvc.perform(submit(page, path).param("testingBranch", "new"))
         .andExpect(redirectedUrl(path));
     mvc.perform(submit(page, path).param("section", "DEFAULTS").param("markReadyByDefault", "true"))
@@ -763,33 +775,30 @@ class BoardSettingsControllerTest {
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("data-active-tab=\"board-defaults\"")))
         .andExpect(content().string(containsString("value=\"next\"")));
-    // Render both error paths once. The template selects the caching tab from cacheError.
     final MockMvc binding = standaloneSetup(controller).build();
-    for (final String field : List.of("lessons", "skills", "problems")) {
-      for (final String invalid : List.of("0", "-1", "1.5", "9999999999")) {
-        final boolean range = invalid.equals("0") || invalid.equals("-1");
-        final boolean render = field.equals("lessons") && (invalid.equals("0")
-            || invalid.equals("1.5"));
-        final MockMvc client = render ? mvc : binding;
-        final MvcResult result = client.perform(submit(page, caching).param(field, invalid))
-            .andExpect(status().isBadRequest())
-            .andExpect(model().attribute("cacheError", range
-                ? "Cache intervals must be at least one second."
-                : "Enter whole seconds for each cache interval.")).andReturn();
-        if (render) {
-          assertThat(result.getResponse().getContentAsString())
-              .contains("lessons-help lessons-error", "data-active-tab=\"caching\"");
+    for (final String invalid : List.of("0", "-1", "1.5", "9999999999", "abc", "1e2", "1 2")) {
+      final MockHttpServletRequestBuilder request = submit(page, app);
+      fields.forEach(field -> request.param(field, invalid));
+      final MockMvc client = invalid.equals("1.5") ? mvc : binding;
+      final MvcResult result = client.perform(request).andExpect(status().isBadRequest())
+          .andExpect(model().attributeHasFieldErrors("cacheForm", fields.toArray(String[]::new)))
+          .andReturn();
+      if (client == mvc) {
+        for (final String field : fields) {
+          assertThat(result.getResponse().getContentAsString()).contains(
+              field + "-help " + field + "-error", "data-active-tab=\"caching\"", "value=\"1.5\"");
         }
       }
     }
-    assertThat(settings.boardOverrides(board).cacheSeconds()).contains(expected);
-    mvc.perform(get(path)).andExpect(content().string(containsString("value=\"120\"")));
-    mvc.perform(submit(page, caching).param("skills", "").param("problems", "300"))
-        .andExpect(redirectedUrl(path + "#caching"));
-    assertThat(mvc.perform(get(path)).andReturn().getResponse().getContentAsString())
-        .containsSubsequence("name=\"problems\"", "value=\"300\"");
-    assertThat(settings.cacheLifetimes(board).skills()).isEqualTo(3600);
-    assertThat(settings.cacheLifetimes(board).manualProblems()).isFalse();
+    assertThat(settings.cacheLifetimes()).isEqualTo(expected);
+    mvc.perform(get("/settings")).andExpect(content().string(containsString("value=\"120\"")));
+    final MockHttpServletRequestBuilder clear = submit(page, app);
+    fields.forEach(field -> clear.param(field, ""));
+    mvc.perform(clear).andExpect(redirectedUrl("/settings#caching"));
+    assertThat(settings.cacheLifetimes()).isEqualTo(CacheLifetimesDbo.DEFAULTS);
+    assertThat(settings.manualProblems(board)).isTrue();
+    mvc.perform(submit(page, caching)).andExpect(redirectedUrl(path + "#caching"));
+    assertThat(settings.manualProblems(board)).isFalse();
   }
 
   @Test
@@ -892,7 +901,9 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("Withdraw ticket harness")))
         .andExpect(content().string(not(containsString("Local repository path"))))
         .andExpect(content().string(not(containsString("Testing branch"))))
-        .andExpect(content().string(not(containsString("Codex MCP"))))
+        .andExpect(content().string(containsString("Check Codex MCP configuration")))
+        .andExpect(content().string(not(containsString("mcp-form"))))
+        .andExpect(content().string(not(containsString("Install MCP configuration"))))
         .andExpect(content().string(not(containsString("runningPlacement"))))
         .andExpect(content().string(not(containsString("restartBehaviour"))))
         .andExpect(content().string(not(containsString("Ticket defaults"))))
@@ -1482,7 +1493,8 @@ class BoardSettingsControllerTest {
     assertThat(html).containsSubsequence("for=\"settings-search\"", "id=\"settings-search\"",
         "id=\"clear-filter\"", "data-active-tab=\"board-defaults\"", "id=\"settings-results\"",
         "src=\"/settings-nav.js\"", "id=\"work-settings\"");
-    final List<String> tabs = List.of("board-defaults", "harnesses", "runtime", "development-tools");
+    final List<String> tabs = List.of("board-defaults", "caching", "harnesses", "runtime",
+        "development-tools");
     for (final String tab : tabs) {
       assertThat(html).contains("data-tab=\"" + tab + "\"", "data-settings-panel=\"" + tab + "\"");
     }

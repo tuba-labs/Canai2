@@ -7,7 +7,7 @@ Use **Board settings** and **Prompt templates** as usual. The independent
 and knowledge.
 
 * `board-settings.yml` holds board preferences, the testing branch, explicit
-  engine selections, layout, ticket defaults and cache lifetimes.
+  engine selections, layout, ticket defaults and the **Manual checks only** preference for Problems.
 * `appearance.yml` holds the theme, tab image and Needs input preference.
 * Each editable `prompts/<name>.md` travels with its reviewed bundled text
   in `prompts/.baselines/<name>.md`. Reset removes both. The recipient then
@@ -16,6 +16,12 @@ and knowledge.
 App defaults, registration, machine paths, credentials, authorizations, hook
 commands, permissions, private templates and investigations stay local.
 Changing a testing branch setting does not create a branch or move a Git ref.
+
+Set [cache lifetimes and check intervals](ticket-display-cache.md) in
+**App settings > Caching**. Canai stores them locally in `cache-settings.yml`
+in the runtime directory. On upgrade Canai ignores all old board intervals,
+even when every board used the same values. The next board settings save
+omits these values and preserves the board's Problems mode.
 
 ## Retired prompt files
 

@@ -45,7 +45,7 @@ public class BoardJobs {
 
   public void start(BoardBaseDbo board, BoardJob job, boolean manual) throws IOException {
     final History runs = history.forJob(board, job);
-    final int interval = manual ? 0 : settings.cacheLifetimes(board).backgroundStatus();
+    final int interval = manual ? 0 : settings.cacheLifetimes().backgroundStatus();
     if (!runs.due(Instant.now(), interval)) {
       return;
     }

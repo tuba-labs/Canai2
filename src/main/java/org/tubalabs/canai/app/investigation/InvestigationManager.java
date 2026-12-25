@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -47,11 +48,12 @@ public class InvestigationManager {
   private synchronized InvestigationStores stores(BoardBaseDbo board) throws IOException {
     final Path path = boards.sourceCheckoutDirectory(board);
     if (!stores.containsKey(path)) {
-      final InvestigationStore opened = new InvestigationStore(path);
+      final IntSupplier lifetime = () -> settings.cacheLifetimes().investigations();
+      final InvestigationStore opened = new InvestigationStore(path, false, lifetime);
       opened.resolveCategoriesWith(() -> memories.aliases(board));
       opened.exchanges().onAnswer(turn -> alerts.answer(board, turn));
       stores.put(path, new InvestigationStores(opened,
-          new InvestigationStore(path.getParent(), true)));
+          new InvestigationStore(path.getParent(), true, lifetime)));
     }
     return stores.get(path);
   }
@@ -82,9 +84,8 @@ public class InvestigationManager {
   public List<Card> list(BoardBaseDbo board) throws IOException {
     final InvestigationStores pair = stores(board);
     final Instant now = Instant.now();
-    final int lifetime = settings.cacheLifetimes(board).investigations();
-    return Stream.concat(pair.ordinary().list(lifetime, now).stream(),
-        pair.local().list(lifetime, now).stream())
+    return Stream.concat(pair.ordinary().list(now).stream(),
+        pair.local().list(now).stream())
         .sorted(Comparator.comparing(Card::activity).reversed().thenComparing(c -> c.item().id()))
         .toList();
   }

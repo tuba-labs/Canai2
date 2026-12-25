@@ -2,19 +2,25 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
 <div th:fragment="row(key, label, help)" class="settings-row"
-     th:with="invalid=${#fields.hasErrors(key) or (cacheForm != null and cacheForm.__${key}__ < 1)}">
+     th:with="invalid=${#fields.hasErrors(key)}">
   <label class="settings-label" th:for="${key}" th:text="${label}"></label>
   <div class="settings-control">
-    <input type="number" min="1" step="1" max="2147483647" th:field="*{__${key}__}"
+    <input type="text" inputmode="numeric" pattern="[0-9]*[1-9][0-9]*"
+           title="Enter a positive whole number of seconds." th:field="*{__${key}__}"
            th:placeholder="${cacheDefaults.__${key}__}"
            th:attr="aria-invalid=${invalid ? 'true' : null},
                     aria-describedby=${key + '-help' + (invalid ? ' ' + key + '-error' : '')}">
     <span class="settings-unit">seconds</span>
+    <p data-search-description class="settings-note" th:id="|${key}-help|" th:text="${help}"></p>
+    <p class="settings-note field-error" th:if="${invalid}" th:id="|${key}-error|">Enter whole seconds from 1 to 2147483647.</p>
+  </div>
+</div>
+<div th:fragment="empty(key, label)" class="settings-row">
+  <span class="settings-label" th:text="${label}"></span>
+  <div class="settings-control">
     <button type="button" class="secondary-action" th:data-empty-cache="${key}"
             th:aria-label="|Empty now: ${label}|">Empty now</button>
     <span class="settings-note" role="status"></span>
-    <p data-search-description class="settings-note" th:id="|${key}-help|" th:text="${help}"></p>
-    <p class="settings-note field-error" th:if="${invalid}" th:id="|${key}-error|">Enter at least one whole second.</p>
   </div>
 </div>
 </body>

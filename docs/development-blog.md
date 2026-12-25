@@ -423,7 +423,8 @@ stay silent.
 
 Canai records existing board problems silently using the latest saved check.
 It checks for alerts every minute using those results. Set the Problems
-interval or select **Manual checks only** in **Board settings → Caching**.
+interval in **App settings > Caching** or select **Manual checks only**
+in **Board settings → Caching**.
 Use **Check now** on the Problems page for an immediate scan.
 If Canai can't read tickets or knowledge links, it
 keeps their previous state until a successful check. A problem can trigger

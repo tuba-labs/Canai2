@@ -2,6 +2,7 @@ package org.tubalabs.canai.http;
 
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,6 +20,7 @@ import org.tubalabs.canai.app.restart.WorkSettingsDbo;
 import org.tubalabs.canai.app.restart.WorkSettingsService;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.submission.AppPromptWarnings;
+import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.integration.ai.codex.CodexCliSettingsDbo;
 import org.tubalabs.canai.integration.ai.codex.CodexCliSettingsService;
@@ -57,6 +59,26 @@ class CanaiController {
       }
     }
     return new ModelAndView("redirect:/settings#harnesses");
+  }
+
+  @PostMapping("/settings/caching")
+  ModelAndView saveCaching(@RequestParam(defaultValue = "") String settingsToken,
+      @ModelAttribute("cacheForm") CacheForm form, BindingResult binding,
+      HttpSession session, Model model, RedirectAttributes redirect) {
+    FormToken.require(session, settingsToken, "Reopen App settings.");
+    final Optional<CacheLifetimesDbo> values = form.parse(binding);
+    if (values.isEmpty()) {
+      return page.render(session, model, HttpStatus.BAD_REQUEST, "caching");
+    }
+    try {
+      settings.saveCacheLifetimes(values.orElseThrow());
+    } catch (final IOException e) {
+      log.error("Could not save cache intervals", e);
+      return page.render(session, model, HttpStatus.INTERNAL_SERVER_ERROR, "caching")
+          .addObject("cacheError", "Could not save cache intervals.");
+    }
+    redirect.addFlashAttribute("cachingSaved", true);
+    return new ModelAndView("redirect:/settings#caching");
   }
 
   @PostMapping("/settings/work")

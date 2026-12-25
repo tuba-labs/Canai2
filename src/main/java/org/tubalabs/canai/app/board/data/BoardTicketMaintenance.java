@@ -91,18 +91,18 @@ final class BoardTicketMaintenance {
     try (final Permit permit = dispatch.orElseThrow()) {
       tickets.opened().forEach(this::scheduleTickets);
       memories.catalogs().forEach((board, catalog) -> {
-        final CacheLifetimesDbo times = settings.cacheLifetimes(board);
+        final CacheLifetimesDbo times = settings.cacheLifetimes();
         schedule(new Task(board.id(), Job.PRODUCTS), times.knowledge(), catalog::refreshProducts);
         schedule(new Task(board.id(), Job.LESSONS), times.lessons(), catalog::refreshCategories);
       });
       memories.reviewQueues().forEach((board, queue) ->
-          schedule(new Task(board.id(), Job.REVIEWS), settings.cacheLifetimes(board).reviews(),
+          schedule(new Task(board.id(), Job.REVIEWS), settings.cacheLifetimes().reviews(),
               queue::refreshReviews));
     }
   }
 
   private void scheduleTickets(BoardBaseDbo board, TicketGitRepoStorage store) {
-    final CacheLifetimesDbo times = settings.cacheLifetimes(board);
+    final CacheLifetimesDbo times = settings.cacheLifetimes();
     scan(board, Job.ACTIVE, times.tickets(), store);
     scan(board, Job.ARCHIVE, times.tickets(), store);
     schedule(new Task(board.id(), Job.WORKSPACES), 60, () -> workspaces.scan(board, store));

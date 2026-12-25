@@ -32,7 +32,7 @@ class JobRows {
   List<Row> list(BoardBaseDbo board, boolean disabled) throws IOException {
     final List<Row> rows = new ArrayList<>();
     final String interval = "Background status checks · every "
-        + settings.cacheLifetimes(board).backgroundStatus() + " s";
+        + settings.cacheLifetimes().backgroundStatus() + " s";
     for (final BoardJob job : BoardJob.values()) {
       final History historyForJob = history.forJob(board, job);
       final List<Run> runs = new ArrayList<>(historyForJob.list());

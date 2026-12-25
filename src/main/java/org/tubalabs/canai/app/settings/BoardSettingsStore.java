@@ -10,6 +10,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.board.BoardSettingsDbo;
+import org.tubalabs.canai.board.CacheLifetimesDbo;
 import org.tubalabs.canai.board.ticket.health.HealthCheck;
 
 @Component
@@ -33,6 +34,15 @@ class BoardSettingsStore {
 
   void saveApp(BoardSettingsDbo settings) throws IOException {
     yaml.save(runtimeDirectory.path().resolve(SETTINGS), settings);
+  }
+
+  CacheLifetimesDbo loadIntervals() throws IOException {
+    return yaml.load(runtimeDirectory.path().resolve("cache-settings.yml"), CacheLifetimesDbo.class)
+        .orElse(CacheLifetimesDbo.DEFAULTS);
+  }
+
+  void saveIntervals(CacheLifetimesDbo values) throws IOException {
+    yaml.save(runtimeDirectory.path().resolve("cache-settings.yml"), values);
   }
 
   Optional<BoardSettingsDbo> loadBoard(BoardBaseDbo board) throws IOException {

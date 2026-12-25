@@ -13,7 +13,6 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.notification.problems.BoardProblemCache.Report;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
-import org.tubalabs.canai.board.CacheLifetimesDbo;
 
 /** Manual and timed checks share a single in-flight scan per board. */
 @Service
@@ -33,9 +32,9 @@ public final class ProblemChecks {
     return running.contains(board.id());
   }
 
-  void scheduled(BoardBaseDbo board, CacheLifetimesDbo settings) {
-    if (!settings.manualProblems() && !running(board) && cache.due(board, settings.problems())) {
-      start(board, Optional.of(settings.problems()));
+  void scheduled(BoardBaseDbo board, int seconds) {
+    if (!running(board) && cache.due(board, seconds)) {
+      start(board, Optional.of(seconds));
     }
   }
 

@@ -40,22 +40,27 @@ class BoardSkillsTest {
     when(clock.instant()).thenReturn(Instant.EPOCH);
     when(settings.branchLock(any())).thenReturn(new Object());
     when(settings.loadBranches(any())).thenReturn(new BoardBranches(Optional.of("test")));
-    when(settings.cacheLifetimes(any())).thenReturn(CacheLifetimesDbo.DEFAULTS);
-    when(git.read(any())).thenReturn(snapshot("a"), snapshot("b"), snapshot("c"));
+    when(settings.cacheLifetimes()).thenReturn(CacheLifetimesDbo.DEFAULTS);
+    when(git.read(any())).thenReturn(snapshot("a"), snapshot("b"), snapshot("c"),
+        snapshot("d"), snapshot("e"));
   }
 
   @Test
   void repeatedVisitsSkipAuthorizationAndGitUntilTheCurrentLifetimeExpires() throws IOException {
+    final BoardBaseDbo other = BOARD.toBuilder().id("second").build();
     final Library first = skills.open(BOARD, false);
+    final Library second = skills.open(other, false);
     when(clock.instant()).thenReturn(Instant.EPOCH.plusSeconds(15));
     assertThat(skills.open(BOARD, false)).isSameAs(first);
+    assertThat(skills.open(other, false)).isSameAs(second);
     verify(boards).remote(BOARD);
-    verify(git).read(any());
-    when(settings.cacheLifetimes(BOARD)).thenReturn(CacheLifetimesDbo.builder().skills(15).build());
-    assertThat(skills.open(BOARD, false).catalog().revision()).isEqualTo("b");
-    assertThat(skills.open(BOARD, true).catalog().revision()).isEqualTo("c");
+    verify(git, times(2)).read(any());
+    when(settings.cacheLifetimes()).thenReturn(CacheLifetimesDbo.builder().skills(15).build());
     assertThat(skills.open(BOARD, false).catalog().revision()).isEqualTo("c");
-    verify(git, times(3)).read(any());
+    assertThat(skills.open(other, false)).isNotSameAs(second);
+    assertThat(skills.open(BOARD, true).catalog().revision()).isEqualTo("e");
+    assertThat(skills.open(BOARD, false).catalog().revision()).isEqualTo("e");
+    verify(git, times(5)).read(any());
   }
 
   @Test
@@ -82,7 +87,10 @@ class BoardSkillsTest {
     assertThat(skills.open(other, false)).isSameAs(second);
     verify(git, times(2)).read(any());
     assertThat(skills.open(BOARD, false)).isNotSameAs(first);
-    verify(git, times(3)).read(any());
+    assertThat(skills.open(other, false)).isSameAs(second);
+    skills.open(BOARD, true);
+    assertThat(skills.open(other, false)).isSameAs(second);
+    verify(git, times(4)).read(any());
   }
 
   @Test
