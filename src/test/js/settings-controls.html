@@ -23,6 +23,13 @@
   </div>
 </form>
 <textarea data-placeholder-editor></textarea>
+<form id="prompt" method="post">
+  <div class="settings-row"><div><textarea name="text" id="override">Draft</textarea></div></div>
+  <div class="settings-actions">
+    <button name="choice" value="KEEP">Keep my override</button>
+    <button name="choice" value="SAVE" class="primary-action">Save revised override</button>
+  </div>
+</form>
 <button id="placeholder-help">Help</button>
 <dialog id="placeholder-reference" aria-labelledby="title">
   <h2 id="title">Placeholder help</h2>
@@ -42,6 +49,7 @@
 <script type="module">
   import "/board-deployment.js";
   import "/prompt-placeholders.js";
+  import "/prompt-save.js";
   import { watchFields } from "/field-errors.js";
   import { showFailure, submissionFailure } from "/form-errors.js";
 
@@ -101,5 +109,20 @@
   check(byId("reference-example").textContent === "Beta", "Wrong example");
   byId("reference-insert").click();
   check(document.querySelector("textarea").value === "two", "Wrong placeholder");
+  const prompt = byId("prompt");
+  const editor = byId("override");
+  editor.style.height = "150vh";
+  window.dispatchEvent(new Event("resize"));
+  const [top, keep, bottom] = prompt.querySelectorAll("button");
+  check(top.isEqualNode(bottom) && keep.value === "KEEP"
+    && top.getBoundingClientRect().bottom <= editor.getBoundingClientRect().top, "Expanded override");
+  for (const button of [top, bottom]) {
+    const data = new FormData(prompt, button);
+    check(data.getAll("choice").join() === "SAVE" && data.get("text") === "Draft", "Save choice");
+  }
+  editor.style.height = "";
+  window.dispatchEvent(new Event("resize"));
+  check(!top.isConnected && prompt.querySelector("button") === keep && bottom.isConnected,
+    "Short override");
   result.textContent = "Passed";
 </script>
