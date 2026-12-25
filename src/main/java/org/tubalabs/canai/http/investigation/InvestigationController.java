@@ -44,6 +44,7 @@ import org.tubalabs.canai.app.board.data.TicketTemplates;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.dream.DreamInvestigation;
+import org.tubalabs.canai.app.dream.DreamReviewDbo.State;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.investigation.InvestigationRoom;
 import org.tubalabs.canai.app.investigation.InvestigationRoom.Decision;
@@ -273,9 +274,10 @@ class InvestigationController {
         : access.room(board, key).read();
     final TicketId source = unsaved && ticket.isPresent() ? access.source(board, ticket.get())
         : chat.header().sourceTicket().orElse(null);
-    final Optional<DreamSnapshot.Label> dream = unsaved
-        ? access.dream(board, dreamRun, dreamReview, ticket).map(DreamInvestigation::label)
-        : chat.header().sourceDream();
+    final Optional<DreamInvestigation> finding = unsaved
+        ? access.dream(board, dreamRun, dreamReview, ticket) : Optional.empty();
+    final Optional<DreamSnapshot.Label> dream = finding.map(DreamInvestigation::label)
+        .or(chat.header()::sourceDream);
     final BoardSettingsDbo defaults = ticketDefaults(board);
     final YoloSettingsDbo policy = yoloPolicy(board);
     return new ModelAndView("board/investigation")
@@ -289,6 +291,8 @@ class InvestigationController {
         .addObject("categoryLabel", chat.header().sourceCategory()
             .map(sourceDraft -> sourceDraft.label(memories.aliases(board))).orElse(""))
         .addObject("sourceDream", dream.orElse(null))
+        .addObject("regression", finding.filter(item -> item.review().state() == State.REGRESSION)
+            .orElse(null))
         .addObject("chat", chat.header())
         .addObject("categories", chat.header().yolo() ? List.of() : categories(board))
         .addObject("answerCount", chat.turns().stream()

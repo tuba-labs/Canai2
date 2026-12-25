@@ -808,29 +808,79 @@ class InvestigationControllerTest {
     mvc.perform(task(saved.revision(), true, "Switch mode")).andExpect(status().isConflict());
   }
 
-  @Test
-  void dreamReviewLinksEvidenceWithoutFillingChatOrDeciding(@Autowired MockMvc mvc,
-      @Autowired BoardBaseService boards, @Autowired InvestigationManager manager,
-      @Autowired BoardSettingsManager settings) throws Exception {
+  private Path saveFinding(BoardBaseService boards, BoardSettingsManager settings,
+      DreamReviewDbo item) throws IOException {
     final EngineChoice engine = new EngineChoice("fixture", new AIModel("chat"), AIEffort.HIGH);
     settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow().toBuilder()
         .suggestedInvestigationEngine(Optional.of(engine)).build());
-    final UUID run = UUID.randomUUID();
-    final UUID review = UUID.randomUUID();
+    final UUID run = item.run();
     final Path folder = BlogLocation.directory(boards.sourceCheckoutDirectory(board), board)
         .resolve("dreaming").resolve(run.toString());
     Files.createDirectories(folder.resolve("reviews"));
     Files.write(folder.resolve("run.yml"), TicketYaml.bytes(new DreamRunDbo(run, Instant.now(),
         FIRST, "", NEXT, "", NEXT, "Testing branch", "Checked filters", false)));
     Files.writeString(folder.resolve("complete"), run.toString());
+    return Files.write(folder.resolve("reviews").resolve(item.id() + ".yml"),
+        TicketYaml.bytes(item));
+  }
+
+  @Test
+  void regressionDraftShowsContextAsTextBeforeFirstSend(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired InvestigationManager manager,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final UUID run = UUID.randomUUID();
+    final UUID review = UUID.randomUUID();
+    final DreamFinding finding = new DreamFinding(DreamFinding.Action.REGRESSION,
+        DreamFinding.Kind.PRODUCT, Optional.of(UUID.randomUUID()), Optional.empty(),
+        "Board filters reset on refresh", "", "", "src/Board.java",
+        "Refreshing clears the <selection> field.", "A refresh loses the selected filters.");
+    final DreamReviewDbo item = new DreamReviewDbo(run, review, finding, State.REGRESSION,
+        Optional.empty(), "Board filters · Workflow\nKeep filters on refresh.", FIRST, "", "");
+    final Path file = saveFinding(boards, settings, item);
+    final String action = "/r/" + board.id() + "/dreams/" + run + "/" + review;
+    final String draft = mvc.perform(post(action).session(session)
+        .param("settingsToken", token).param("choice", "INVESTIGATE"))
+        .andExpect(status().is3xxRedirection()).andReturn().getResponse().getRedirectedUrl();
+    final String page = body(mvc.perform(get(draft).session(session))
+        .andExpect(status().isOk()).andReturn());
+    assertThat(page).containsSubsequence(finding.summary(), "id=\"history\"", "Possible regression",
+        finding.reason(), item.previous(), "Refreshing clears the &lt;selection&gt; field.",
+        finding.citation(), FIRST, NEXT, item.entry().toString(), "id=\"composer\"")
+        .doesNotContain(finding.evidence())
+        .containsPattern("id=\"chat-message\"[^>]*></textarea>");
+    assertThat(Files.readAllBytes(file)).isEqualTo(TicketYaml.bytes(item));
+    assertThat(manager.list(board)).hasSize(1);
+    assertThat(pending).isEmpty();
+
+    path = draft.substring(0, draft.indexOf('?'));
+    final String question = "Which filters are affected?";
+    mvc.perform(local("messages", "new").param("dreamRun", run.toString())
+        .param("dreamReview", review.toString()).param("text", question))
+        .andExpect(status().isAccepted());
+    final Pending first = pending.poll(5, TimeUnit.SECONDS);
+    first.complete(ANSWER, thread);
+    assertThat(first.request().prompt()).containsSubsequence(finding.reason(), finding.citation(),
+        finding.evidence(), item.previous(), question);
+    room = manager.room(board, UUID.fromString(path.substring(path.lastIndexOf('/') + 1)));
+    assertThat(finished().turns().getFirst().text()).isEqualTo(question);
+    assertThat(body(mvc.perform(get(draft)).andReturn())).contains(finding.summary())
+        .doesNotContain("regression-context", finding.reason(), item.previous());
+    assertThat(Files.readAllBytes(file)).isEqualTo(TicketYaml.bytes(item));
+  }
+
+  @Test
+  void dreamReviewLinksEvidenceWithoutFillingChatOrDeciding(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired InvestigationManager manager,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final UUID run = UUID.randomUUID();
+    final UUID review = UUID.randomUUID();
     final DreamFinding finding = new DreamFinding(DreamFinding.Action.UPDATE,
         DreamFinding.Kind.PRODUCT, Optional.of(UUID.randomUUID()), Optional.empty(),
         "Preserve board filters", "Workflow", "Keep filters on refresh.", "src/Board.java",
         "Selection resets </textarea>", "Avoid losing selections.");
     final DreamReviewDbo item = new DreamReviewDbo(run, review, finding, State.PENDING,
         Optional.empty(), "Keep filters", FIRST, "", "");
-    final Path file = folder.resolve("reviews").resolve(review + ".yml");
-    Files.write(file, TicketYaml.bytes(item));
+    final Path file = saveFinding(boards, settings, item);
     final String home = "/r/" + board.id() + "/";
     final String history = home + "dreams";
     final String action = history + "/" + run + "/" + review;
