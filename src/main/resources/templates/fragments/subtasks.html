@@ -51,6 +51,7 @@
 <section th:fragment="report(list)" id="subtasks-report"
          class="settings-shell settings-pane ticket-feedback-section">
   <h2>Sequential subtasks</h2>
+  <script type="module" th:src="@{/image-viewer.js}"></script>
   <p th:text="${list.state.label()}"></p>
   <p class="settings-note" th:if="${list.state.limit.isPresent()}"
      th:text="|Skip failing items after ${list.state.limit.get()} retries each.|"></p>
@@ -90,8 +91,8 @@
             <a th:each="image : ${row.images[attempt.id]}"
                th:with="url=@{/r/{id}/tickets/{key}/subtask-images/{imageId}(id=${board.id},
                    key=${list.state.ticketId.value},imageId=${image.id})}"
-               th:href="${url}" target="_blank" rel="noopener"
-               th:aria-label="|Open full size in a new tab: ${image.alt}|">
+               th:href="${url}" aria-haspopup="dialog"
+               th:aria-label="|View image: ${image.alt}|">
               <img th:src="|${url}?thumbnail=true|" th:alt="${image.alt}" loading="lazy">
             </a>
           </div>

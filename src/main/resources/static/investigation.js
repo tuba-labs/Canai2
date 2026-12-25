@@ -14,6 +14,7 @@ import { element, button, review, diagrams, confirmInvestigationDeletion } from 
 import { forgetReplies, watchReplies } from "./investigation-visibility.js";
 import { attachmentId } from "./ticket-attachments.js";
 import { conversationHistory, conversationFiles } from "./conversation.js";
+import { investigationImage } from "./image-viewer.js";
 import { conversationNotifications } from "./notification-events.js";
 import { setupSounds } from "./notification-sounds.js";
 
@@ -48,7 +49,9 @@ let latestReview;
 let creationUpdates = new AbortController();
 
 function follow() {
-  if (pinned) transcript.scrollTop = transcript.scrollHeight;
+  if (pinned && !document.querySelector(".image-viewer:modal")) {
+    transcript.scrollTop = transcript.scrollHeight;
+  }
   jump.hidden = pinned;
 }
 
@@ -324,7 +327,7 @@ byId("chat-menu").onclick = event => {
 };
 
 const { message, reply, userMessage, appendFiles } =
-  conversationHistory(history, base + "/files/", error);
+  conversationHistory(history, base + "/files/", error, investigationImage);
 
 function showLive(turn, expanded) {
   let log;

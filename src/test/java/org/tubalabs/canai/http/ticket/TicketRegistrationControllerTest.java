@@ -851,7 +851,7 @@ class TicketRegistrationControllerTest {
   private static void assertSubtaskHistory(MockMvc mvc, String detail) throws Exception {
     final String html = mvc.perform(get(detail)).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
-    assertThat(html).contains("2 completed")
+    assertThat(html).contains("2 completed", "src=\"/image-viewer.js\"")
         .doesNotContain("data-add-subtask", "name=\"subtasks\"");
     final String[] rows = html.split("<details class=\"subtask-row\"");
     assertThat(rows).hasSize(3);
@@ -866,7 +866,8 @@ class TicketRegistrationControllerTest {
     for (final int width : List.of(960, 800)) {
       assertThat(urls.find()).isTrue();
       final String url = urls.group(1);
-      assertThat(rows[1]).contains("src=\"" + url + "?thumbnail=true\"", "loading=\"lazy\"");
+      assertThat(rows[1]).contains("aria-haspopup=\"dialog\"", "src=\"" + url + "?thumbnail=true\"",
+          "loading=\"lazy\"").doesNotContain("target=\"_blank\"");
       final byte[] full = mvc.perform(get(url)).andExpect(status().isOk())
           .andExpect(content().contentType("image/png")).andReturn().getResponse()
           .getContentAsByteArray();
@@ -956,8 +957,12 @@ class TicketRegistrationControllerTest {
     final String page = mvc.perform(get(detail)).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString();
     assertThat(page).contains("Agent reports", "Highlighted selected filters.",
+        "src=\"/image-viewer.js\"",
         "alt=\"Board with the &quot;Interface&quot; filter selected\"",
         "src=\"" + detail + image + "\"", "href=\"" + detail + image + "\"");
+    assertThat(page)
+        .containsPattern("<a [^>]*aria-haspopup=\"dialog\"[^>]*>\\s*<img [^>]*report-images/")
+        .doesNotContainPattern("<a [^>]*target=\"_blank\"[^>]*>\\s*<img [^>]*report-images/");
     if (privateEvidence) {
       assertThat(page).contains("Browser verification", "Checked focus and selection in Chrome.");
     }

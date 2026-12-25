@@ -944,8 +944,41 @@ h1 {
 /* Mermaid exports transparent diagrams with dark labels and connectors. */
 #history img[src^="data:image/svg+xml"] { background: #f6f8f4; border-radius: 6px; }
 #history .file-link { display: block; margin-block: .5rem; }
-#composer, .investigation dialog, #test-approval, #delete-ticket, #ticket-copy, #quick-ticket, .removal-confirmation,
-#category-merge, #category-create, #category-rename {
+.image-preview {
+  display: block;
+  max-width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: zoom-in;
+}
+:root:has(.image-viewer:modal) { overflow: hidden; }
+.image-viewer {
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overscroll-behavior: contain;
+}
+.image-viewer[open] {
+  display: flex;
+  flex-direction: column;
+  gap: .85rem;
+}
+.image-viewer header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .65rem;
+}
+.image-viewer h2 { margin-right: auto; font-size: 1.2rem; }
+.image-viewer img {
+  align-self: center;
+  min-height: 0;
+  max-width: 100%;
+  object-fit: contain;
+}
+.image-viewer, #composer, .investigation dialog, #test-approval, #delete-ticket, #ticket-copy,
+#quick-ticket, .removal-confirmation, #category-merge, #category-create, #category-rename {
   background: var(--surface);
   border-radius: 10px;
   border: 1px solid var(--control-line);
@@ -1183,7 +1216,7 @@ textarea#interview-answer, .interview-comment textarea {
   width: min(30rem, 94vw);
   padding: 1.3rem;
 }
-.investigation dialog::backdrop, .removal-confirmation::backdrop,
+.image-viewer::backdrop, .investigation dialog::backdrop, .removal-confirmation::backdrop,
 :is(#test-approval, #delete-ticket, #ticket-copy, #quick-ticket, #category-merge, #category-create, #category-rename)::backdrop {
   background: var(--backdrop);
 }
