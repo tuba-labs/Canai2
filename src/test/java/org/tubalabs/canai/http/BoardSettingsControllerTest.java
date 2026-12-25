@@ -601,7 +601,9 @@ class BoardSettingsControllerTest {
     assertThat(html).containsOnlyOnce("name=\"showWhip\"")
         .containsOnlyOnce("name=\"autoHideRunning\"")
         .containsOnlyOnce("name=\"autoHideNeedsInput\"").doesNotContain("Save board layout");
-    assertThat(panel).containsOnlyOnce("<form ").containsOnlyOnce("type=\"submit\"")
+    assertSaveButtons(panel, "<form ", "Save appearance");
+    assertThat(panel.split("type=\"submit\"", -1)).hasSize(3);
+    assertThat(panel).containsOnlyOnce("<form ")
         .containsSubsequence("multipart/form-data", "Board appearance", "name=\"theme\"",
             "name=\"tabImage\"", "Board layout", "name=\"runningPlacement\"",
             "value=\"FIRST_COLUMN\"", "checked=\"checked\">First column</label>",
