@@ -706,6 +706,19 @@ class PromptContractsTest {
   }
 
   @Test
+  void noChangesAcceptsASummaryButExcludesPublicReports() {
+    final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
+    final String reply = """
+        {"outcome":"no_changes","summary":"Already supported.",
+         "proposedProductKnowledge":[],"lessons":[]}""";
+    assertThat(current.validate(reply)).isInstanceOfSatisfying(PromptReply.Implementation.class,
+        result -> assertThat(result.report()).isEmpty());
+    rejects(current, reply.replace("}", """
+        ,"report":{"excitement":"AVERAGE","paragraphs":["Filters persist.","Refresh."],
+        "images":[]}}"""));
+  }
+
+  @Test
   void validatesPublicContentAndPortableImageNames() {
     final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
     final String template = """
