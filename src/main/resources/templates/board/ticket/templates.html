@@ -68,7 +68,6 @@
             <fieldset class="settings-control" aria-label="Ticket type" th:disabled="${!included.contains('ticketType')}">
               <select required th:field="*{ticketType}" aria-label="Ticket type">
                 <option value="IMPLEMENTATION">Implementation</option>
-                <option value="MICRO_IMPLEMENTATION">Micro implementation</option>
                 <option value="TEST_FEATURE">Test feature</option>
                 <option value="MAINTENANCE">Maintenance</option>
                 <option th:if="${yolo?.enabled != true && form.ticketType == 'YOLO'}" value="YOLO">

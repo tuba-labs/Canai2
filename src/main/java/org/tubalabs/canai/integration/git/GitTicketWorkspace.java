@@ -61,9 +61,6 @@ public interface GitTicketWorkspace {
     }
   }
 
-  /** All paths changed by the ticket, including both sides of a rename. */
-  List<String> changedFiles(Path board, String base, String source);
-
   Optional<String> pending(Path directory);
 
   void requireReviewed(Checkout checkout);

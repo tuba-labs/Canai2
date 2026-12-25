@@ -82,7 +82,7 @@ record DependencyCheckout(TicketGitRepoStorage store, GitMerges git,
 
   private static boolean integrating(TicketMetadata ticket, Optional<TicketMergeDbo> merge) {
     return ticket.ticketSubState().filter(step -> step == STEPS.MERGING
-        || step == STEPS.MICRO_IMPLEMENTATION || step == STEPS.IMPLEMENTING
+        || step == STEPS.IMPLEMENTING
         && merge.flatMap(TicketMergeDbo::publicationIteration)
         .filter(iteration -> iteration == ticket.responseVersion() + 1).isPresent()).isPresent();
   }
@@ -106,7 +106,7 @@ record DependencyCheckout(TicketGitRepoStorage store, GitMerges git,
     final String branch = TicketBranchName.forTicket(ticket);
     return ticket.status() == TicketStatus.RUNNING && ticket.ticketSubState()
         .filter(step -> step == STEPS.DESIGNING || step == STEPS.IMPLEMENTING
-            || step == STEPS.MICRO_IMPLEMENTATION || step == STEPS.MERGING).isPresent()
+            || step == STEPS.MERGING).isPresent()
         && source.branches().testingBranch().filter(branch::equals).isEmpty();
   }
 

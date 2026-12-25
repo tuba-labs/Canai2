@@ -425,7 +425,7 @@
       <summary>Technicals</summary>
       <fieldset class="ticket-editor-fields" th:disabled="${writeProtected == true}">
       <div class="settings-row" data-implementation-only
-           th:hidden="${form.ticketType != 'SEQUENTIAL' && form.ticketType != 'IMPLEMENTATION' && form.ticketType != 'MICRO_IMPLEMENTATION'}"
+           th:hidden="${form.ticketType != 'SEQUENTIAL' && form.ticketType != 'IMPLEMENTATION'}"
            th:with="invalid=${#fields.hasErrors('branchSuffix')}">
         <label class="settings-label" for="ticket-branch-name">Branch name</label>
         <div class="settings-control ticket-wide-control">
@@ -454,7 +454,7 @@
       <p class="settings-note field-error" role="status" th:if="${engineDefaultsUnavailable}">
         Could not load the board's engine defaults.
       </p>
-      <th:block th:if="${form.ticketType != 'DREAMING' && (writeProtected != true || form.ticketType != 'MICRO_IMPLEMENTATION')}">
+      <th:block th:if="${form.ticketType != 'DREAMING'}">
         <div th:replace="~{fragments/ticket-engine :: engine(
              ${form.ticketType == 'CODE_HEALTH' ? 'Investigation' : 'Design'},
              'designEngine', ${form.designEngine})}"></div>

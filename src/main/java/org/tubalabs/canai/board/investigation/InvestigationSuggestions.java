@@ -94,6 +94,10 @@ final class InvestigationSuggestions {
   }
 
   Optional<BacklogPlan> plan(Path path, TurnDbo message, UUID exchange) throws IOException {
+    return snapshot(path, message, exchange).map(Snapshot::plan);
+  }
+
+  Optional<Snapshot> snapshot(Path path, TurnDbo message, UUID exchange) throws IOException {
     final Path header = path.resolve("plan.yml");
     if (!files.regular(header)) {
       return Optional.empty();
@@ -121,10 +125,14 @@ final class InvestigationSuggestions {
         saved.board(), saved.scope(),
         message.kind() == TurnDbo.Kind.CHAT ? saved.order() : message.order().orElseThrow(),
         targets, assignments);
-    if (!exchange.equals(saved.exchange()) || !result.revision().equals(saved.revision())) {
+    if (!exchange.equals(saved.exchange()) || !SavedPlanRevision.matches(files, message,
+        header, result, saved.revision())) {
       throw new IOException("The saved plan changed.");
     }
-    return Optional.of(result);
+    return Optional.of(new Snapshot(result, saved.revision()));
+  }
+
+  record Snapshot(BacklogPlan plan, UUID revision) {
   }
 
   private record PlanDbo(UUID exchange, String board, PlanScope scope, TicketOrder order,

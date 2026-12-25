@@ -32,7 +32,6 @@ class BoardTicketWorkflow {
   private final TicketDesign design;
   private final TicketFeatureTest featureTest;
   private final TicketImplementation implementation;
-  private final TicketMicroImplementation microImplementation;
   private final BoardTicketCancellation cancellation;
   private final TicketIntegration integration;
   private final ReleasePreparation preparation;
@@ -116,14 +115,6 @@ class BoardTicketWorkflow {
     } else if (checkout.isPresent()) {
       if (ticket.ticketSubState().orElseThrow() == STEPS.DESIGNING) {
         design.run(execution, board, ticket, checkout.orElseThrow());
-        return;
-      }
-      if (ticket.ticketSubState().orElseThrow() == STEPS.MICRO_IMPLEMENTATION) {
-        final Optional<MicroMerge> micro =
-            microImplementation.run(execution, board, checkout.orElseThrow());
-        if (micro.isPresent()) {
-          integration.run(execution.preparation().next(execution), board, micro);
-        }
         return;
       }
       implementation.run(execution, board, checkout.orElseThrow());

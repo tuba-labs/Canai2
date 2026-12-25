@@ -14,7 +14,6 @@ import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
-import org.tubalabs.canai.board.ticket.report.ImplementationReport;
 import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskProgressDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
@@ -43,19 +42,30 @@ class TicketImplementation {
   void run(TicketExecution execution, Path board, Checkout checkout) throws IOException {
     final TicketDbo ticket = execution.ticket();
     final long entry = TicketStepHistory.transition(execution).ticketVersion();
-    final Optional<UUID> rework = checkout.reworkTarget().flatMap(target -> execution.store()
-        .merges().find(ticket.id(), TicketMergeDbo.key(ticket.id()))
-        .flatMap(TicketMergeDbo::reworkExchange));
+    final Optional<TicketMergeDbo> saved = execution.store().merges()
+        .find(ticket.id(), TicketMergeDbo.key(ticket.id()));
+    // Older runs checkpointed the source before advancing to the merge step.
+    if (saved.filter(merge -> merge.publicationIteration().isEmpty())
+        .flatMap(TicketMergeDbo::implementation)
+        .filter(revision -> TicketStepHistory.latest(execution, ticket)
+            .filter(attempt -> attempt.request().id().equals(revision.exchange())).isPresent())
+        .isPresent()) {
+      execution.owned(() -> execution.store().tickets().saveTicket(ticket.toBuilder()
+          .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING))
+          .ready(true).build()));
+      return;
+    }
+    final Optional<UUID> rework = checkout.reworkTarget()
+        .flatMap(target -> saved.flatMap(TicketMergeDbo::reworkExchange));
     final Optional<DependencyReviewDbo> review =
         execution.store().reviews().correction(ticket.id());
-    final Optional<String> escalation = history.escalation(execution, ticket);
-    final boolean resuming = escalation.isPresent() || review.isPresent() || rework.isPresent()
+    final boolean resuming = review.isPresent() || rework.isPresent()
         || execution.store().aiTests().revisionRequest(ticket.id()).isPresent()
         || ticket.responseVersion() > 0 || TicketStepHistory.hasAttempts(execution, ticket);
     final PromptType type = resuming ? PromptType.IMPLEMENTATION_RESUME : PromptType.IMPLEMENTATION;
     final PromptWork context = PromptWork.builder()
         .progress(SubtaskInstructions.progress(execution, ticket.type(),
-            history.implementationProgress(execution, ticket).or(() -> escalation)))
+            history.implementationProgress(execution, ticket)))
         .targetRef(checkout.reworkTarget())
         .reason(review.map(DependencyReviewDbo::correction)
             .or(() -> rework.flatMap(id ->
@@ -100,7 +110,7 @@ class TicketImplementation {
       return;
     }
     final Optional<List<ReportScreenshot>> imported = files.screenshots(execution, result,
-        work.report().map(ImplementationReport::images).orElse(List.of()));
+        work.screenshots());
     if (imported.isEmpty()) {
       return;
     }

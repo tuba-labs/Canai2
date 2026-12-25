@@ -60,6 +60,15 @@ final class UsageFiles {
     categories.record(batch);
   }
 
+  void verify() throws IOException {
+    categories.read(row -> {});
+    new LegacyObservations(files, root).all();
+    final Path pending = root.resolve(".tmp/pending.json");
+    if (files.regular(pending)) {
+      JSON.readValue(files.text(pending), ObservationBatchDbo.class);
+    }
+  }
+
   void migrate(TicketGitRepoStorage tickets) throws IOException {
     new ObservationMigration(new LegacyObservations(files, root), categories).migrate(tickets);
   }

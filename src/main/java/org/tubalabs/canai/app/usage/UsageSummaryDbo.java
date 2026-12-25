@@ -15,9 +15,9 @@ import org.tubalabs.canai.integration.ai.prompts.PromptType;
 record UsageSummaryDbo(int version, LogStamp stamp, Map<Long, Hour> hours, UsageTotals totals,
                        Set<UUID> seen, Map<UUID, Verification> verification,
                        boolean incomplete, long boundary) {
-  static final int VERSION = 3;
+  static final int VERSION = 4;
   private static final Set<String> TEST_WORK = Arrays.stream(PromptType.values())
-      .filter(PromptType::reportsTestTimings).map(PromptType::name)
+      .filter(PromptType::usesResourceLeases).map(PromptType::name)
       .collect(Collectors.toUnmodifiableSet());
 
   record Verification(long start, long end, Dimensions dimensions) {

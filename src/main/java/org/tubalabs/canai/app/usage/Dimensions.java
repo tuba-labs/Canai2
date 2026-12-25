@@ -9,6 +9,12 @@ public record Dimensions(List<String> categories, String harness, String model, 
                          String work) {
   public static final String UNKNOWN = "Unattributed";
 
+  public Dimensions {
+    if ("MICRO_IMPLEMENTATION".equals(work)) {
+      work = "IMPLEMENTATION";
+    }
+  }
+
   public static Dimensions of(List<String> categories, EngineChoice engine, String work) {
     return new Dimensions(categories.isEmpty() ? List.of(UNKNOWN)
         : categories.stream().distinct().sorted().toList(),

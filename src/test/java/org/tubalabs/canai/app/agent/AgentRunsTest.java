@@ -100,7 +100,7 @@ class AgentRunsTest {
     final AgentRuns managed = open();
     final EngineChoice engine = new EngineChoice("codex", null, null);
     final TicketPromptRequestDbo exchange = new TicketPromptRequestDbo(
-        new TicketId("CA-261220-ABC234"), id, PromptType.MICRO_IMPLEMENTATION, "ticket only",
+        new TicketId("CA-261220-ABC234"), id, PromptType.IMPLEMENTATION, "ticket only",
         engine, OffsetDateTime.now(), Optional.empty());
     final RepositoryFork fork = new RepositoryFork(
         new RepositoryBaseline(UUID.randomUUID(), "local", "receipt", "model"), "changes");

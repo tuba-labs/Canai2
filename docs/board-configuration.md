@@ -17,10 +17,24 @@ App defaults, registration, machine paths, credentials, authorizations, hook
 commands, permissions, private templates and investigations stay local.
 Changing a testing branch setting does not create a branch or move a Git ref.
 
+## Retired prompt files
+
+Follow the [offline upgrade check](ticket-events.md#verify-the-implementation-workflow-upgrade)
+before switching versions. Save a private copy of custom prompt text first.
+On ownership acquisition and board initialization Canai removes the retired
+cosmetic override and matching review baseline from app settings, board data
+and legacy source settings. It drops only those entries from the accepted
+configuration. Other custom instructions remain verbatim, including any
+references in prose. Review those manually in Prompt templates.
+
+If removal stops partway, correct filesystem access or resolve a pending
+configuration save as described below. Restart to finish cleanup. Do not
+replace the configuration receipt or discard the pending editor's changes.
+
 ## Shared prompt instructions
 
 In **Prompt templates**, open `common-instructions.md` to edit the guidance shared by
-design, feature tests, implementation, resume and Micro. A board can override the app
+design, feature tests, implementation and resume. A board can override the app
 version independently of its other prompts. Use **Edit common instructions** from any
 of these templates to open the fragment in the same settings scope.
 

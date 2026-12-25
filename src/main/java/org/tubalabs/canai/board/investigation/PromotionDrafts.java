@@ -55,9 +55,8 @@ final class PromotionDrafts {
     final TicketType type = work.type();
     final EngineChoice implementation = order.map(TicketOrder::implementation).orElseGet(() ->
         turn.proposal(edit.number()).implementationEngine().toChoice());
-    final EngineChoice design = type == TicketType.MICRO_IMPLEMENTATION ? implementation
-        : order.map(TicketOrder::design).orElseGet(() ->
-            turn.proposal(edit.number()).designEngine().toChoice());
+    final EngineChoice design = order.map(TicketOrder::design).orElseGet(() ->
+        turn.proposal(edit.number()).designEngine().toChoice());
     return TicketDraft.builder().title(edit.title()).text(edit.text()).type(type)
         .maintenance(work.maintenance()).designEngine(design).implementationEngine(implementation)
         .priority(fields.map(TicketTemplateDbo::priority).orElse(InvestigationPromotion.PRIORITY))

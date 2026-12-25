@@ -147,9 +147,8 @@ record TicketRegistrationForm(
     final boolean tests = checked(aiTests, "aiTests", binding);
     final Optional<EngineChoice> implementation = withDefault(implementationEngine,
         defaultImplementation).choice("implementationEngine", harnesses, binding);
-    final Optional<EngineChoice> design = "MICRO_IMPLEMENTATION".equals(ticketType)
-        ? implementation : withDefault(designEngine, defaultDesign)
-            .choice("designEngine", harnesses, binding);
+    final Optional<EngineChoice> design = withDefault(designEngine, defaultDesign)
+        .choice("designEngine", harnesses, binding);
     if (yolo && implementation.filter(engine -> !"codex".equals(engine.harness())).isPresent()) {
       binding.rejectValue("implementationEngine.harness", "codex");
     }
@@ -166,7 +165,7 @@ record TicketRegistrationForm(
 
   private Optional<Maintenance> maintenance(BindingResult binding) {
     if ("SEQUENTIAL".equals(ticketType)
-        || "IMPLEMENTATION".equals(ticketType) || "MICRO_IMPLEMENTATION".equals(ticketType)
+        || "IMPLEMENTATION".equals(ticketType)
         || "TEST_FEATURE".equals(ticketType) || "YOLO".equals(ticketType)) {
       return Optional.empty();
     }

@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.tubalabs.canai.tools.StrictDouble.strict;
 
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -41,7 +42,6 @@ public final class OfflineGit {
           false, pin.testingBase());
     }).when(merges).inspect(any(), any(), any(), any());
     doAnswer(call -> integrated(call.getArgument(1))).when(merges).integrated(any(), any());
-    doAnswer(call -> local.conflicts(call.getArgument(0))).when(merges).hasConflicts(any());
     doAnswer(call -> {
       publish(call.getArgument(2), call.getArgument(3));
       return null;
@@ -80,6 +80,10 @@ public final class OfflineGit {
 
   public int pushes() {
     return pushes;
+  }
+
+  public boolean conflicts(Path directory) {
+    return local.conflicts(directory);
   }
 
   public void edit(GitTicketWorkspace.Checkout checkout) {

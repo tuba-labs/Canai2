@@ -99,7 +99,6 @@ for reopen, interference, actual process, transport and rendered behavior.
 
 Run all six evidence variants through MergeVerification without worker setup. Keep persisted merge, recovery and 101-item resume with correction. Use native source or runtime only for host paths.
 
-- `microScreenshotsStayOnTheTicketWithPublishingEnabled`
 - `healthResumesPinnedBatchesAndPublishesOnlySelectedFixes`
 - `maintenanceRequiresReviewedPlanAndHumanAcceptanceBeforeUnblocking`
 - `codebaseApprovalWaitsForAnExclusiveWorker`
@@ -185,7 +184,6 @@ Use memory-backed tickets for advice decisions. Keep native source, ownership an
 
 Select memory storage before template setup. Keep native override and migration boundaries.
 
-- `microOverridesAndUpgradeReviewsAreIndependent`
 - `givesDraftsReusableCandidatesAndAllocatesTheFinalIdAtRegistration`
 - `archivesOnlyAfterTheClaimedCleanupReturnsACompleteResult`
 

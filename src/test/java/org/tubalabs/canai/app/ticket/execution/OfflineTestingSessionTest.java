@@ -34,7 +34,6 @@ import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
-import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.contract.ResponseContract;
 import org.tubalabs.canai.integration.git.GitFailure;
 import org.tubalabs.canai.integration.git.GitOperationException;
@@ -60,19 +59,19 @@ class OfflineTestingSessionTest {
     final String first = session.plan().checkpoint().source();
     final String moved = git.commit(base);
     git.branch("test", moved);
-    assertThat(session.publish(first, base, List.of(), List.of())).startsWith("ADVANCED ");
+    assertThat(session.publish(first, base, List.of())).startsWith("ADVANCED ");
     assertThat(git.pushes()).isZero();
 
     git.conflictOnRework();
     assertThat(session.refresh()).startsWith("INTEGRATING ");
-    assertThat(git.merges.hasConflicts(workspace)).isTrue();
+    assertThat(git.conflicts(workspace)).isTrue();
     git.edit(new Checkout(workspace, branch, first, base, Optional.of(moved)));
     assertThat(session.refresh()).startsWith("READY ");
     final String resolved = session.plan().checkpoint().source();
     assertThat(git.merges.includes(board, resolved, moved)).isTrue();
     git.nextPush(OfflineGit.Push.LOSE_ACK);
     assertThat(assertThrows(GitOperationException.class,
-        () -> session.publish(resolved, moved, List.of(), List.of())).failure())
+        () -> session.publish(resolved, moved, List.of())).failure())
         .isEqualTo(GitFailure.PUBLICATION_UNCONFIRMED);
     final String published = session.plan().checkpoint().verified().orElseThrow();
     assertThat(session.refresh()).isEqualTo("PUBLISHED " + published);
@@ -115,7 +114,7 @@ class OfflineTestingSessionTest {
     final ResponseContract contract = strict(ResponseContract.class);
     doReturn(true).when(contract).permitsPublication(List.of());
     return new TestingSession(new TicketMergePlan(run, board, boards, git.merges), settings,
-        dependencies, git.workspace, workspace, PromptType.IMPLEMENTATION,
+        dependencies, git.workspace, workspace,
         new AttemptDiagnostics(draft.id(), exchange, step, Optional.of(base), Optional.empty()),
         branches, contract, List.of());
   }

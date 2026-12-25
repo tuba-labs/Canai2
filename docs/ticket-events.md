@@ -8,6 +8,47 @@ and binary versions remain in history after replacement or removal. Protect the
 entire history. No persistent snapshots or continuation files are needed. External
 hosting limits can still prevent pushing a large file.
 
+## Verify the Implementation workflow upgrade
+
+Existing event streams need no rewrite. The reader maps the retired cosmetic type
+to `IMPLEMENTATION` and its running step to `IMPLEMENTING`. This applies to active
+and archived tickets on every replay, including later imports. Only typed fields
+change in memory. Subsequent saves use current names. Exact exchanges, old events,
+binary references, feedback, readiness and test iterations stay in place.
+A private verification screenshot stays with the ticket. Only an existing public
+report reference identifies a report for the development blog.
+
+1. Finish synchronization and the original ticket import. Drain running work,
+   stop writers and back up the complete runtime, including all registrations,
+   run directories, Git repositories, local logs and hidden files. Keep the
+   previous package. Protect the backup as private data.
+2. Before switching packages run the new jar offline against that runtime or
+   an isolated copy. Use Java 21 and supply the runtime containing `boards`.
+
+   ```powershell
+   $jar = 'D:\packages\Canai-1.0-SNAPSHOT.jar'
+   $runtime = 'D:\canai'
+   $main = 'org.tubalabs.canai.app.board.registration.WorkflowVerification'
+   java "-Dloader.main=$main" -cp $jar org.springframework.boot.loader.launch.PropertiesLauncher $runtime
+   ```
+
+   Require exit code zero. The check replays tickets, checks binary references,
+   reads investigations, pending reviews, saved plans, templates and knowledge
+   usage, and checks configuration receipts. It starts no workers and publishes
+   nothing. Repeat it after repairs. Keep the historical reader for old streams.
+3. On failure, inspect the named board and cause. Reconcile unfinished writes
+   or leases with the previous owner and check remote testing history before
+   retrying a publication. Follow the recovery instructions below for ticket
+   journals and [board configuration](board-configuration.md) for settings.
+   Restore unreadable records from an intact backup with writers stopped.
+   Never delete pending work, edit old events or force push.
+4. Start the new version. Confirm Ready for RC counts, published revisions and
+   screenshots against the backup. Queued work uses normal Implementation
+   settings. A saved source checkpoint resumes at merge. An interrupted request
+   for a different workflow requires review and a regular retry. If rollback
+   is necessary, stop writers and reconcile changes since the backup before
+   restoring the previous runtime and package together.
+
 ## Upgrade an existing registration
 
 1. Finish synchronization and the original source-to-board import with the old

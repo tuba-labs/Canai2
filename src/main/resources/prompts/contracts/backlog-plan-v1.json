@@ -34,7 +34,7 @@
             "maximum": {"type": "integer", "minimum": 1, "maximum": 2147483647},
             "create": {
               "type": "array", "uniqueItems": true,
-              "items": {"enum": ["IMPLEMENTATION", "MICRO_IMPLEMENTATION", "TEST_FEATURE", "MAINTENANCE", "YOLO"]}
+              "items": {"enum": ["IMPLEMENTATION", "TEST_FEATURE", "MAINTENANCE", "YOLO"]}
             },
             "targets": {"$ref": "#/$defs/links"},
             "dependencies": {"$ref": "#/$defs/links"},

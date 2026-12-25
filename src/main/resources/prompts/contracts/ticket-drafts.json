@@ -254,7 +254,6 @@
                 "enum": [
                   "IMPLEMENTATION",
                   "SEQUENTIAL",
-                  "MICRO_IMPLEMENTATION",
                   "TEST_FEATURE",
                   "MAINTENANCE",
                   "YOLO"

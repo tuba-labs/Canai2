@@ -13,6 +13,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.board.configuration.ConfigurationFiles;
 import org.tubalabs.canai.board.configuration.ConfigurationReceiptDbo;
+import org.tubalabs.canai.board.configuration.RetiredPrompts;
 
 /** One configuration lock per data checkout, shared by all editors and synchronization. */
 @Service
@@ -35,7 +36,8 @@ public final class BoardConfigurations {
         return previous;
       }
       final ConfigurationFiles files = new ConfigurationFiles(data);
-      final Optional<ConfigurationReceiptDbo> receipt = files.receipt();
+      final Optional<ConfigurationReceiptDbo> receipt = RetiredPrompts.migrate(files,
+          boards.sourceCheckoutDirectory(board));
       final ConfigurationReceiptDbo saved = receipt.isPresent() ? receipt.get()
           : migrate(board, files);
       final BoardConfiguration result = new BoardConfiguration(board, files, saved, codec);

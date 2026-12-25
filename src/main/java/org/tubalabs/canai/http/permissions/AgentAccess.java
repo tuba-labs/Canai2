@@ -68,10 +68,8 @@ record AgentAccess(PromptType type, Harness harness) {
             + " extend outside the repository. Other writable locations depend on the runtime."));
     if (type.operation().hasReportDirectory()) {
       rows.add(new Permission("Additional directory", "Writable report directory", SANDBOX,
-          type == PromptType.MICRO_IMPLEMENTATION
-              ? "Canai adds a folder outside the checkout for ticket-only screenshots."
-              : "Canai adds a separate folder for public screenshots and video so they stay out"
-                  + " of the source checkout."));
+          "Canai adds a separate folder for public screenshots and video so they stay out"
+              + " of the source checkout."));
     }
     rows.add(new Permission("Commands", "Run workspace commands", SANDBOX,
         "The agent can inspect changes and run checks within sandbox limits."));

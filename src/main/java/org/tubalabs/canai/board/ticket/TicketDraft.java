@@ -60,10 +60,7 @@ public record TicketDraft(
     if (type == TicketType.TEST_FEATURE) {
       branchSuffix = "";
     }
-    if (type == TicketType.MICRO_IMPLEMENTATION) {
-      skipDesign = true;
-    }
-    aiTests = aiTests && type.standardImplementation();
+    aiTests = aiTests && type.implementation();
     releaseTagSuggestedAt = Objects.requireNonNullElse(releaseTagSuggestedAt, Optional.empty());
   }
 

@@ -77,8 +77,8 @@ public class BoardMcpAccess {
     if (!request.type().usesResourceLeases()) {
       return Optional.empty();
     }
-    final Optional<TestTimingSession> timings = request.type().reportsTestTimings()
-        ? Optional.of(new TestTimingSession(request.id(), workspace)) : Optional.empty();
+    final Optional<TestTimingSession> timings =
+        Optional.of(new TestTimingSession(request.id(), workspace));
     return connect(board, request.contextRevision(), Optional.of(new ManagedWrite(
         request.id(), timeout, request.usesTestingTools(), timings)),
         Optional.empty(), Optional.empty());

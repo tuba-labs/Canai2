@@ -1,5 +1,6 @@
 package org.tubalabs.canai.integration.ai.prompts;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import java.util.Locale;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
@@ -25,7 +26,7 @@ public enum PromptType {
   MAINTENANCE_VERIFY,
   TEST_FEATURE,
   COMMON_INSTRUCTIONS,
-  MICRO_IMPLEMENTATION,
+  @JsonAlias("MICRO_IMPLEMENTATION")
   IMPLEMENTATION,
   MEMORY_CHOICE,
   ADVICE,
@@ -48,7 +49,7 @@ public enum PromptType {
   boolean supportsBlockingQuestions() {
     return switch (this) {
       case DESIGN, YOLO_PLAN, YOLO_EXECUTE, MAINTENANCE_PLAN, MAINTENANCE_EXECUTE, MAINTENANCE_VERIFY,
-          TEST_FEATURE, MICRO_IMPLEMENTATION, IMPLEMENTATION, IMPLEMENTATION_RESUME,
+          TEST_FEATURE, IMPLEMENTATION, IMPLEMENTATION_RESUME,
           MERGE, MERGE_RESUME,
           REVERT, REVERT_RESUME, RELEASE_CANDIDATE -> true;
       default -> false;
@@ -73,14 +74,14 @@ public enum PromptType {
   }
 
   public boolean integratesTesting() {
-    return this == IMPLEMENTATION || this == IMPLEMENTATION_RESUME || this == MICRO_IMPLEMENTATION;
+    return this == IMPLEMENTATION || this == IMPLEMENTATION_RESUME;
   }
 
   public Access access() {
     return switch (this) {
       case YOLO_EXECUTE -> Access.YOLO;
       case CANCEL -> Access.REPOSITORY_CLEANUP;
-      case MICRO_IMPLEMENTATION, IMPLEMENTATION, IMPLEMENTATION_RESUME, MERGE, MERGE_RESUME,
+      case IMPLEMENTATION, IMPLEMENTATION_RESUME, MERGE, MERGE_RESUME,
           REVERT, REVERT_RESUME -> Access.WORKSPACE_WRITE;
       default -> Access.READ_ONLY;
     };
@@ -88,7 +89,7 @@ public enum PromptType {
 
   public Operation operation() {
     return switch (this) {
-      case MICRO_IMPLEMENTATION, IMPLEMENTATION, IMPLEMENTATION_RESUME -> Operation.IMPLEMENTATION;
+      case IMPLEMENTATION, IMPLEMENTATION_RESUME -> Operation.IMPLEMENTATION;
       case TICKET_CLASSIFICATION, CATEGORY_DISCOVERY, INSTRUCTION_DRAFT -> Operation.TEXT_ONLY;
       case DREAMING, DREAM_UPDATE -> Operation.DREAM;
       case YOLO_PLAN -> Operation.YOLO_PLAN;
@@ -107,14 +108,10 @@ public enum PromptType {
 
   public boolean usesResourceLeases() {
     return switch (this) {
-      case MICRO_IMPLEMENTATION, IMPLEMENTATION, IMPLEMENTATION_RESUME,
+      case IMPLEMENTATION, IMPLEMENTATION_RESUME,
           MERGE, MERGE_RESUME,
           REVERT, REVERT_RESUME -> true;
       default -> false;
     };
-  }
-
-  public boolean reportsTestTimings() {
-    return usesResourceLeases() && this != MICRO_IMPLEMENTATION;
   }
 }

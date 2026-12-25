@@ -48,8 +48,10 @@ public final class TicketCreation {
   }
 
   public CreationStateDbo read() throws IOException {
-    if (plan().isPresent() && !plan().equals(new InvestigationSuggestions(files).plan(
-        files.attempt(turn.message(), turn.attempt()), turn.message(), turn.attempt().id()))) {
+    final Optional<InvestigationSuggestions.Snapshot> snapshot = plan().isEmpty()
+        ? Optional.empty() : new InvestigationSuggestions(files).snapshot(
+            files.attempt(turn.message(), turn.attempt()), turn.message(), turn.attempt().id());
+    if (!plan().equals(snapshot.map(InvestigationSuggestions.Snapshot::plan))) {
       throw new IOException("The approved plan changed.");
     }
     final Path file = directory().resolve("creation.yml");
@@ -57,6 +59,16 @@ public final class TicketCreation {
       return CreationStateDbo.plan(turn);
     }
     final CreationStateDbo saved = files.read(file, CreationStateDbo.class);
+    if (plan().isPresent() && saved.planRevision() != null
+        && !saved.planRevision().equals(plan().orElseThrow().revision())
+        && saved.planRevision().equals(snapshot.orElseThrow().revision())) {
+      // The snapshot above was verified against its original typed names.
+      return checked(saved.toBuilder().planRevision(plan().orElseThrow().revision()).build());
+    }
+    return checked(saved);
+  }
+
+  private CreationStateDbo checked(CreationStateDbo saved) throws IOException {
     if (!saved.attempt().equals(turn.attempt().id())
         || saved.planRevision() != null && !saved.planRevision().equals(
             plan().map(BacklogPlan::revision).orElse(turn.attempt().id()))

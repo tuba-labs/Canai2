@@ -52,10 +52,6 @@ class TicketIntegration {
   private final TicketProgress progress;
 
   void run(TicketExecution execution, Path board) throws IOException {
-    run(execution, board, Optional.empty());
-  }
-
-  void run(TicketExecution execution, Path board, Optional<MicroMerge> micro) throws IOException {
     TicketExecution.checkInterrupted();
     final TicketDbo ticket = execution.owned(() -> {
       final TicketDbo current = execution.ticket();
@@ -66,14 +62,14 @@ class TicketIntegration {
     new MergeRetries(execution.store()).progress(ticket.metadata())
         .ifPresent(label -> progress.retrying(key, label));
     try {
-      integrate(execution, board, ticket, micro);
+      integrate(execution, board, ticket);
     } finally {
       progress.endRetry(key);
     }
   }
 
-  private void integrate(TicketExecution execution, Path board, TicketDbo ticket,
-      Optional<MicroMerge> micro) throws IOException {
+  private void integrate(TicketExecution execution, Path board, TicketDbo ticket)
+      throws IOException {
     if (execution.store().blocker(ticket.id())
         .filter(item -> item.kind() == TicketBlocker.Kind.AI_TESTS).isPresent()) {
       return;
@@ -106,7 +102,7 @@ class TicketIntegration {
         TicketStepOutcome.fail(execution, RepositoryStep.PUBLICATION_FAILED
             .diagnostic(previous.attempt(), e, Optional.of(previous.head())));
       } else {
-        reject(execution, ticket, config, revert, micro, root, e);
+        reject(execution, ticket, config, revert, root, e);
       }
       return;
     }
@@ -118,13 +114,18 @@ class TicketIntegration {
           prepared.published());
       return;
     }
+    if (prepared.published() && !revert && plan.checkpoint().implementation().isPresent()) {
+      final TicketMergeDbo saved = plan.checkpoint();
+      final AttemptDiagnostics attempt = new AttemptDiagnostics(execution.id(),
+          saved.implementation().orElseThrow().exchange(),
+          TicketStatus.RUNNING.substate().IMPLEMENTING,
+          Optional.of(refs.source()), Optional.of(refs.target()));
+      publication.complete(plan, workspace, refs, saved.verified().orElseThrow(), List.of(),
+          attempt, true);
+      return;
+    }
     final List<String> reverts;
     try {
-      if (micro.isPresent() && (!micro.orElseThrow().unchanged(plan, refs)
-          || verification.forMerge(plan, refs).isEmpty())) {
-        MicroMerge.queueAssessment(execution);
-        return;
-      }
       reverts = revert ? plan.reverts(ticket) : List.of();
       execution.timer().mode(Files.isDirectory(workspace) ? Mode.RESUMED : Mode.FRESH);
       try (final Span ignored = execution.timer().measure(Preparation.Phase.WORKSPACE)) {
@@ -132,20 +133,11 @@ class TicketIntegration {
           git.openRevert(board, workspace, refs, reverts);
         } else {
           git.open(board, workspace, refs);
-          if (micro.isPresent() && git.hasConflicts(workspace)) {
-            MicroMerge.queueAssessment(execution);
-            return;
-          }
         }
       }
     } catch (final GitCheckoutException | GitHubAppException e) {
       TicketExecution.checkInterrupted();
-      reject(execution, ticket, config, revert, micro, root, e);
-      return;
-    }
-    if (micro.isPresent()) {
-      verifyAndPublish(plan, workspace, refs, reverts, List.of(), List.of(),
-          micro.orElseThrow().diagnostics(Optional.of(refs)), prepared.published());
+      reject(execution, ticket, config, revert, root, e);
       return;
     }
     final PromptWork context = PromptWork.builder().sourceRef(Optional.of(refs.source()))
@@ -175,16 +167,10 @@ class TicketIntegration {
   }
 
   private void reject(TicketExecution execution, TicketDbo ticket, BoardSettingsDbo config,
-      boolean revert, Optional<MicroMerge> micro, Path root, RuntimeException e) throws IOException {
+      boolean revert, Path root, RuntimeException e) throws IOException {
     log.warn("Cannot prepare integration for {}", ticket.id());
     final Optional<TicketMergeDbo> checkpoint = execution.store().merges()
         .find(ticket.id(), TicketMergeDbo.key(ticket.id()));
-    if (micro.isPresent()) {
-      TicketStepOutcome.fail(execution, RepositoryStep.MERGE_PREPARATION_FAILED.diagnostic(
-          micro.orElseThrow().diagnostics(checkpoint.flatMap(TicketMergeDbo::inputs)),
-          e, Optional.empty()));
-      return;
-    }
     final PromptWork inputs = PromptWork.builder()
         .sourceRef(checkpoint.map(TicketMergeDbo::source))
         .targetRef(checkpoint.flatMap(TicketMergeDbo::inputs).map(MergeRefs::target)).build();
@@ -204,13 +190,12 @@ class TicketIntegration {
       throw new IllegalStateException("Missing Git change evidence.");
     }
     verifyAndPublish(plan, workspace, refs, reverts, change.commits(),
-        change.invalidatedGoals(), result.diagnostics(), false);
+        change.invalidatedGoals(), result.diagnostics());
   }
 
   private void verifyAndPublish(TicketMergePlan plan, Path workspace, MergeRefs refs,
       List<String> reverts, List<String> commits, List<UUID> invalidated,
-      AttemptDiagnostics diagnostics,
-      boolean confirmOnly) throws IOException {
+      AttemptDiagnostics diagnostics) throws IOException {
     final TicketExecution execution = plan.execution();
     final String head;
     try {
@@ -222,17 +207,12 @@ class TicketIntegration {
           .diagnostic(diagnostics, e, Optional.empty()));
       return;
     }
-    try {
-      if (!invalidated.isEmpty()) {
-        execution.owned(() -> {
-          execution.store().aiTests().invalidate(execution.ticket().metadata(), invalidated, head);
-          return null;
-        });
-      }
-      publication.complete(plan, workspace, refs, head, reverts, diagnostics, confirmOnly);
-    } catch (final TicketMergePlan.MicroTargetChanged e) {
-      TicketExecution.checkInterrupted();
-      MicroMerge.queueAssessment(execution);
+    if (!invalidated.isEmpty()) {
+      execution.owned(() -> {
+        execution.store().aiTests().invalidate(execution.ticket().metadata(), invalidated, head);
+        return null;
+      });
     }
+    publication.complete(plan, workspace, refs, head, reverts, diagnostics, false);
   }
 }

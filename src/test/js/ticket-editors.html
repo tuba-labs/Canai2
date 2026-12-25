@@ -10,14 +10,13 @@
     <select id="ticket-type" name="ticketType">
       <button type="button"><selectedcontent></selectedcontent></button>
       <option value="IMPLEMENTATION">Implementation</option>
-      <option value="SEQUENTIAL">Sequential subtasks</option>
-      <option value="MICRO_IMPLEMENTATION">Micro implementation<svg class="ticket-type-icon"></svg></option>
+      <option value="SEQUENTIAL">Sequential subtasks<svg class="ticket-type-icon"></svg></option>
       <option value="YOLO">YOLO</option>
       <option value="MAINTENANCE">Maintenance</option>
       <option value="TEST_FEATURE">Test feature</option>
     </select>
     <p data-yolo-only id="yolo-warning">Unrestricted access</p>
-    <p data-feature-only>Read-only</p><p data-micro-only>Small changes</p>
+    <p data-feature-only>Read-only</p>
     <div data-maintenance-only>
       <label for="maintenance-scope">Permitted access</label>
       <select id="maintenance-scope" name="scope" aria-describedby="access-help">
@@ -108,18 +107,19 @@
     type.value = value;
     type.dispatchEvent(new Event("change", { bubbles: true }));
   };
-  check(type.options.length === 6 && priority.options.length === 5
+  check(type.options.length === 5 && priority.options.length === 5
     && !data().has("priority") && priority.validity.valueMissing, "Missing options or prompt");
   priority.value = "LOW";
-  choose("MICRO_IMPLEMENTATION");
+  choose("SEQUENTIAL");
   check(data().getAll("priority").join() === "LOW"
-    && data().getAll("ticketType").join() === "MICRO_IMPLEMENTATION", "Dropdown submission");
+    && data().getAll("ticketType").join() === "SEQUENTIAL", "Dropdown submission");
   if (CSS.supports("appearance", "base-select")) {
     check(q("#ticket-priority selectedcontent .ticket-priority-icon")
       && q("#ticket-type selectedcontent .ticket-type-icon"), "Missing selected icons");
   }
-  check(!data().has("designEngine.harness") && !q("[data-micro-only]").hidden
-    && q("[name=skipDesign]").disabled, "Micro restrictions lost");
+  choose("IMPLEMENTATION");
+  check(data().has("designEngine.harness") && !q("[name=skipDesign]").disabled
+    && data().has("aiTests"), "Implementation settings unavailable");
   choose("YOLO");
   check(q("[name=ready]").disabled && !q("[data-yolo-only]").hidden
     && type.getAttribute("aria-describedby") === "yolo-warning", "YOLO warning missing");

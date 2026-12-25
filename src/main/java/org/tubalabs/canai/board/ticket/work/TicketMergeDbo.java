@@ -44,7 +44,7 @@ public record TicketMergeDbo(TicketId ticketId, UUID id, String source,
     }
   }
 
-  /** Micro has no public report. Older standard reports can predate implementation revisions. */
+  /** Ticket-only evidence can have an implementation revision without a public report. */
   public Optional<UUID> screenshotExchange() {
     return reportExchange.or(() -> implementation.map(ImplementationRevision::exchange));
   }

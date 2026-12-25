@@ -14,6 +14,7 @@ import static org.mockito.Mockito.verify;
 import com.google.common.jimfs.Configuration;
 import com.google.common.jimfs.Jimfs;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.board.CardColor;
@@ -51,6 +53,44 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.CreationPl
 class CreationLedgerTest extends CreationOrderFixture {
   private static CreationBatch batch(Draft... drafts) {
     return new CreationBatch(List.of(drafts), "More trees", false);
+  }
+
+  @Test
+  void keepsApprovedScopeBoundToItsOriginalNamesAfterReplay() throws IOException {
+    final InvestigationStore chats = new InvestigationStore(checkout);
+    final UUID id = chats.create("Priorities").id();
+    final TurnDbo message = chats.begin(chats.read(id), Kind.CHAT, "Colour", List.of(),
+        Optional.empty());
+    final Conversation current = chats.read(id);
+    final Conversation.Turn latest = current.latest().orElseThrow();
+    final PlanScope scope = new PlanScope("Colours", "Update the menu", 2,
+        List.of(TicketType.IMPLEMENTATION, TicketType.TEST_FEATURE), List.of(), List.of(),
+        List.of(), List.of());
+    final BacklogPlan plan = BacklogPlan.prepare("board", current, scope, List.of(),
+        store.display(), DEFAULTS, ENGINE, List.of(), false);
+    chats.exchanges().suggestions(latest, Optional.empty(), Optional.empty(), Optional.of(plan));
+    final InvestigationFiles files = new InvestigationFiles(checkout);
+    final Path path = files.attempt(message, latest.attempt());
+    files.writeText(path.resolve("response.txt"), "{\"answer\":\"Review the plan.\"}");
+    chats.exchanges().finish(message, ExchangeDbo.Status.COMPLETED, Optional.empty(),
+        Optional.empty());
+    final TicketCreation creation = chats.creation(chats.read(id), message.id());
+    final String old = plan.toString().replace("TEST_FEATURE", "MICRO_IMPLEMENTATION");
+    final UUID revision = UUID.nameUUIDFromBytes(old.getBytes(StandardCharsets.UTF_8));
+    creation.save(creation.read().toBuilder().status(Status.RUNNING)
+        .user("Reviewer").planRevision(revision).build());
+    final Path saved = path.resolve("plan.yml");
+    final String original = files.text(saved).replace("TEST_FEATURE", "MICRO_IMPLEMENTATION")
+        .replace(plan.revision().toString(), revision.toString());
+    files.writeText(saved, original);
+    final InvestigationStore restored = new InvestigationStore(checkout);
+    final TicketCreation resumed = restored.creation(restored.read(id), message.id());
+    assertThat(resumed.plan().orElseThrow().scope().create())
+        .containsExactly(TicketType.IMPLEMENTATION);
+    assertThat(resumed.read().status()).isEqualTo(Status.RUNNING);
+    assertThat(files.text(saved)).isEqualTo(original);
+    files.writeText(saved, original.replace("Update the menu", "Change the scope"));
+    assertThatThrownBy(resumed::read).isInstanceOf(IOException.class);
   }
 
   @Test
@@ -227,7 +267,7 @@ class CreationLedgerTest extends CreationOrderFixture {
         fields.revision(), template));
     final CreationLedger ledger = creation.ledger(store);
     final CreationBatch batch = batch(typed(1, TicketWork.IMPLEMENTATION),
-        typed(2, new TicketWork(TicketType.MICRO_IMPLEMENTATION, "", "")),
+        typed(2, TicketWork.IMPLEMENTATION),
         typed(3, new TicketWork(TicketType.MAINTENANCE, "REPOSITORY", "trees.txt")),
         typed(4, new TicketWork(TicketType.YOLO, "", "")));
     final CreationStateDbo state = creation.read();
@@ -235,6 +275,20 @@ class CreationLedgerTest extends CreationOrderFixture {
     assertThat(store.tickets().listActive()).isEmpty();
     store.allowYoloWhen(() -> true);
     ledger.stage(state, batch);
+    try (final Stream<Path> records = Files.walk(creation.directory())) {
+      final List<Path> selections = records
+          .filter(path -> path.endsWith("selection.json")).toList();
+      assertThat(selections).hasSize(4);
+      boolean converted = false;
+      for (final Path selection : selections) {
+        final String original = Files.readString(selection);
+        if (!converted && original.contains("IMPLEMENTATION")) {
+          Files.writeString(selection, original.replace("IMPLEMENTATION", "MICRO_IMPLEMENTATION"));
+          converted = true;
+        }
+      }
+      assertThat(converted).isTrue();
+    }
     open();
     store.allowYoloWhen(() -> true);
     final TicketCreation restarted = new InvestigationStore(checkout).creation(chat, turn);
@@ -257,11 +311,11 @@ class CreationLedgerTest extends CreationOrderFixture {
         assertThat(entry.prerequisites()).containsExactly(entries.get(entry.number() - 2).id());
       }
     }
-    final TicketMetadata micro = store.metadata(entries.get(1).id());
-    assertThat(micro.suggestedDesignEngine()).isEqualTo(codex);
-    assertThat(micro.skipDesign()).isTrue();
-    assertThat(micro.aiTests()).isFalse();
-    assertThat(micro.branchName()).endsWith("_season");
+    final TicketMetadata second = store.metadata(entries.get(1).id());
+    assertThat(second.suggestedDesignEngine()).isEqualTo(ENGINE);
+    assertThat(second.skipDesign()).isTrue();
+    assertThat(second.aiTests()).isTrue();
+    assertThat(second.branchName()).endsWith("_season");
     assertThat(store.metadata(entries.get(2).id()).maintenance().orElseThrow().resource())
         .isEqualTo("trees.txt");
     assertThat(recovered.recover(restarted.read())).isFalse();

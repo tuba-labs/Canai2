@@ -34,8 +34,7 @@ final class TicketWorkEligibility {
       return false;
     }
     return ticket.status() == TicketStatus.TODO || ticket.ticketSubState()
-        .filter(step -> step == STEPS.DESIGNING || step == STEPS.IMPLEMENTING
-            || step == STEPS.MICRO_IMPLEMENTATION).isPresent();
+        .filter(step -> step == STEPS.DESIGNING || step == STEPS.IMPLEMENTING).isPresent();
   }
 
   static boolean hasActiveLease(Optional<TicketLeaseDbo> lease, Instant now, Instant cutoff) {
@@ -47,9 +46,6 @@ final class TicketWorkEligibility {
     if (ticket.type() == TicketType.MAINTENANCE) {
       return STEPS.MAINTENANCE_PLAN;
     }
-    if (ticket.type() == TicketType.MICRO_IMPLEMENTATION) {
-      return STEPS.MICRO_IMPLEMENTATION;
-    }
     return ticket.skipDesign() ? STEPS.IMPLEMENTING : STEPS.DESIGNING;
   }
 
@@ -59,7 +55,6 @@ final class TicketWorkEligibility {
       return available.contains(ticket.suggestedDesignEngine().harness());
     }
     return (step == STEPS.DREAMING || step == STEPS.YOLO_EXECUTE || step == STEPS.IMPLEMENTING
-        || step == STEPS.MICRO_IMPLEMENTATION
         || step == STEPS.MAINTENANCE_EXECUTE || step == STEPS.MAINTENANCE_VERIFY)
         && available.contains(ticket.suggestedImplementationEngine().harness());
   }

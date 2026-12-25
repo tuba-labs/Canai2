@@ -16,13 +16,15 @@ import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
+import org.tubalabs.canai.board.ticket.StoredTicketTypes;
 import org.tubalabs.canai.board.ticket.template.TemplateSnapshot;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 
 @RequiredArgsConstructor
 final class InvestigationMessages {
-  private static final JsonMapper JSON = new JsonMapper();
+  private static final JsonMapper JSON = JsonMapper.builder()
+      .addHandler(new StoredTicketTypes()).build();
   private final InvestigationFiles files;
   private final InvestigationAttachments attachments;
   private final InvestigationLive live;

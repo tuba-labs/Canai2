@@ -80,6 +80,7 @@ import org.tubalabs.canai.app.maintenance.MaintenanceOperations;
 import org.tubalabs.canai.app.notification.delivery.DeliveryHistory;
 import org.tubalabs.canai.app.report.BlogLocation;
 import org.tubalabs.canai.app.report.BlogReceiptDbo;
+import org.tubalabs.canai.app.report.ReportCapture;
 import org.tubalabs.canai.app.report.ReportSnapshot;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
@@ -195,6 +196,7 @@ import org.tubalabs.canai.integration.git.GitMerges;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace;
 import org.tubalabs.canai.integration.git.MergeRefs;
 import org.tubalabs.canai.integration.notification.Notification;
+import org.tubalabs.canai.tools.CanaiDirectory;
 
 @Tag("automated-integration")
 @SpringBootTest
@@ -363,8 +365,11 @@ class TicketRegistrationControllerTest {
     final MvcResult page = mvc.perform(get("/r/types/")).andExpect(status().isOk())
         .andExpect(content().string(containsString("value=\"YOLO\">YOLO</option>")))
         .andExpect(content().string(containsString("unrestricted server access"))).andReturn();
+    mvc.perform(withToken(post("/r/types/tickets/quick"), page)
+        .param("ticketType", "MICRO_IMPLEMENTATION").param("title", "Edit the colour"))
+        .andExpect(status().isBadRequest());
     for (final TicketType type : List.of(TicketType.MAINTENANCE,
-        TicketType.MICRO_IMPLEMENTATION, TicketType.TEST_FEATURE, TicketType.YOLO)) {
+        TicketType.TEST_FEATURE, TicketType.YOLO)) {
       final MvcResult saved = mvc.perform(withToken(post("/r/types/tickets/quick"), page)
           .param("ticketType", type.name()).param("title", "Review calendar")
           .param("scope", "ADMINISTRATOR")).andExpect(redirectedUrl("/r/types/")).andReturn();
@@ -373,7 +378,7 @@ class TicketRegistrationControllerTest {
       assertThat(ticket.type()).isEqualTo(type);
       assertThat(ticket.text()).isEmpty();
       assertThat(ticket.ready()).isEqualTo(type != TicketType.YOLO);
-      assertThat(ticket.skipDesign()).isEqualTo(type == TicketType.MICRO_IMPLEMENTATION);
+      assertThat(ticket.skipDesign()).isFalse();
       assertThat(ticket.aiTests()).isFalse();
       if (type == TicketType.MAINTENANCE) {
         assertThat(ticket.maintenance()).contains(new Maintenance(Maintenance.Scope.READ_ONLY, ""));
@@ -818,56 +823,26 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
-  void microEditorRetainsItsTypeAndExposesBrowserEvidence(@Autowired MockMvc mvc,
+  void cosmeticChangeUsesConfigurableImplementationSettings(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
-    registerBoard("micro", "Interface", true);
-    final BoardBaseDbo board = boards.find("micro").orElseThrow();
-    final String path = "/r/micro/tickets";
-    final MvcResult form = mvc.perform(get(path + "/new")).andExpect(status().isOk())
-        .andExpect(content().string(containsString("Micro implementation"))).andReturn();
+    registerBoard("style", "Interface", true);
+    final BoardBaseDbo board = boards.find("style").orElseThrow();
+    final MvcResult form = mvc.perform(get("/r/style/tickets/new")).andExpect(status().isOk())
+        .andExpect(content().string(not(containsString("MICRO_IMPLEMENTATION")))).andReturn();
+    mvc.perform(submit(form, board.id()).param("priority", "HIGH")
+        .param("ticketType", "MICRO_IMPLEMENTATION").param("title", "Change Save colour"))
+        .andExpect(status().isBadRequest());
     final MvcResult saved = mvc.perform(submit(form, board.id()).param("priority", "HIGH")
-            .param("ticketType", "MICRO_IMPLEMENTATION").param("branchSuffix", "save")
-            .param("goals", "Check focus").param("title", "Change Save button colour"))
-        .andExpect(redirectedUrl("/r/micro/")).andReturn();
+        .param("ticketType", "IMPLEMENTATION").param("branchSuffix", "save")
+        .param("skipDesign", "false").param("aiTests", "true")
+        .param("goals", "Check focus").param("title", "Change Save button colour"))
+        .andExpect(redirectedUrl("/r/style/")).andReturn();
     final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
-    final TicketGitRepoStorage store = all.forBoard(board);
-    final TicketDbo ticket = store.tickets().find(id).orElseThrow();
-    assertThat(ticket.type()).isEqualTo(TicketType.MICRO_IMPLEMENTATION);
-    assertThat(ticket.skipDesign()).isTrue();
+    final TicketDbo ticket = all.forBoard(board).tickets().find(id).orElseThrow();
+    assertThat(ticket.type()).isEqualTo(TicketType.IMPLEMENTATION);
+    assertThat(ticket.skipDesign()).isFalse();
+    assertThat(ticket.aiTests()).isTrue();
     assertThat(ticket.branchName()).endsWith("_save");
-    final String detail = path + "/" + id;
-    final MvcResult editor = mvc.perform(get(detail)).andExpect(status().isOk()).andReturn();
-    assertThat(editor.getResponse().getContentAsString())
-        .containsPattern("option value=\"MICRO_IMPLEMENTATION\"[^>]*selected[^>]*>\\s*"
-            + "<span>Micro implementation</span>\\s*<svg class=\"ticket-type-icon\"");
-    mvc.perform(edit(post(detail + "/edit"), editor, ticket.version())
-        .param("ticketType", "MICRO_IMPLEMENTATION").param("goals", "Check focus"))
-        .andExpect(redirectedUrl(detail));
-    final TicketDbo edited = store.tickets().find(id).orElseThrow();
-    assertThat(edited.skipDesign()).isTrue();
-    final TicketDbo running = store.tickets().saveTicket(edited.toBuilder()
-        .status(TicketStatus.RUNNING).ticketSubState(Optional.of(
-            TicketStatus.RUNNING.substate().MICRO_IMPLEMENTATION)).build());
-    final TicketPromptRequestDbo work = store.prompts().create(id, PromptType.MICRO_IMPLEMENTATION,
-        running.suggestedImplementationEngine(), "Fixture", Optional.empty());
-    store.promptResponses().record(new TicketPromptResponseDbo(id, work.id(), true, """
-        {"source":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-         "target":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-         "testingCommit":"cccccccccccccccccccccccccccccccccccccccc",
-         "outcome":"cosmetic","summary":"Updated Save button.",
-         "browserVerification":"Chrome showed blue on focus. Clicking Save saved the form."}
-        """, work.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
-    store.tickets().saveTicket(running.toBuilder().status(TicketStatus.TEST)
-        .ticketSubState(Optional.empty()).build());
-    final String cards = mvc.perform(get("/r/micro/")).andExpect(status().isOk())
-        .andReturn().getResponse().getContentAsString();
-    assertThat(cards).contains("aria-label=\"Micro implementation\"",
-            "title=\"Micro implementation\"")
-        .doesNotContain(">Micro implementation</span>");
-    mvc.perform(get(detail)).andExpect(status().isOk())
-        .andExpect(content().string(not(containsString("id=\"designEngine-label\""))))
-        .andExpect(content().string(containsString("Chrome showed blue on focus.")))
-        .andExpect(content().string(not(containsString("ticket-report-images"))));
   }
 
   @Test
@@ -891,10 +866,11 @@ class TicketRegistrationControllerTest {
 
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
-  void ticketScreenshotsFollowOnlyTheDisplayedTestIteration(boolean micro, @Autowired MockMvc mvc,
+  void ticketScreenshotsFollowOnlyTheDisplayedTestIteration(boolean privateEvidence,
+      @Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
       @Autowired BoardSettingsManager settings) throws Exception {
-    final String name = micro ? "cosmetic" : "standard";
+    final String name = privateEvidence ? "cosmetic" : "standard";
     registerBoard(name, "Interface", true);
     final BoardBaseDbo board = boards.find(name).orElseThrow();
     assertThat(settings.blog(board).publish()).isFalse();
@@ -902,13 +878,21 @@ class TicketRegistrationControllerTest {
     final EngineChoice engine = new EngineChoice("codex", null, null);
     final TicketDraft draft = new TicketDraft("Highlight selected filters", "Show filter state.",
         TicketPriority.MEDIUM, true, engine, engine).toBuilder()
-        .type(micro ? TicketType.MICRO_IMPLEMENTATION : TicketType.IMPLEMENTATION).build();
+        .skipDesign(true).build();
     final TicketDbo ticket = store.tickets().createTicket(draft);
     final TicketId id = ticket.id();
     final String path = "/r/" + name + "/tickets/";
     final String detail = path + id;
-    final TicketDbo testing = withScreenshot(store, ticket, micro);
-    final UUID exchange = store.tested(id, 1).orElseThrow().screenshotExchange().orElseThrow();
+    final TicketDbo testing = withScreenshot(store, ticket, privateEvidence);
+    final TicketMergeDbo receipt = store.tested(id, 1).orElseThrow();
+    final UUID exchange = receipt.screenshotExchange().orElseThrow();
+    final Path stream = store.checkout().resolve(CanaiDirectory.NAME).resolve("tickets")
+        .resolve(id.value()).resolve("ticket.jsonl");
+    final String original = Files.readString(stream)
+        .replaceAll("\\bIMPLEMENTATION\\b", "MICRO_IMPLEMENTATION")
+        .replace("reviewOnly: false\\n", "");
+    assertThat(original).contains("MICRO_IMPLEMENTATION").doesNotContain("reviewOnly:");
+    Files.writeString(stream, original);
     final String image = "/report-images/" + ReportImageDbo.key(exchange, "filters.png");
     all.refresh(board);
     final String page = mvc.perform(get(detail)).andExpect(status().isOk()).andReturn()
@@ -916,7 +900,7 @@ class TicketRegistrationControllerTest {
     assertThat(page).contains("Agent reports", "Highlighted selected filters.",
         "alt=\"Board with the &quot;Interface&quot; filter selected\"",
         "src=\"" + detail + image + "\"", "href=\"" + detail + image + "\"");
-    if (micro) {
+    if (privateEvidence) {
       assertThat(page).contains("Browser verification", "Checked focus and selection in Chrome.");
     }
     final byte[] png = mvc.perform(get(detail + image)).andExpect(status().isOk())
@@ -925,9 +909,18 @@ class TicketRegistrationControllerTest {
         .getContentAsByteArray();
     assertThat(ImageIO.read(new ByteArrayInputStream(png)).getWidth()).isEqualTo(20);
     final TicketGitRepoStorage reopened = all.forBoard(board);
+    assertThat(reopened.tickets().find(id)).contains(testing);
+    assertThat(reopened.tested(id, 1)).contains(receipt);
+    assertThat(Files.readString(stream)).isEqualTo(original);
+    assertThat(receipt.reportExchange().isEmpty()).isEqualTo(privateEvidence);
+    if (privateEvidence) {
+      settings.savePublishing(board, settings.blog(board).toBuilder().publish(true)
+          .separateRepository(Optional.of("https://github.com/example/blog.git")).build());
+      assertThat(new ReportCapture(board, settings, reopened).record(id)).isFalse();
+    }
     final TicketId other = reopened.tickets().createTicket(draft).id();
     mvc.perform(get(path + other + image)).andExpect(status().isNotFound());
-    if (micro) {
+    if (privateEvidence) {
       reopened.tickets().saveTicket(testing.toBuilder().status(TicketStatus.DONE).build());
       mvc.perform(get(detail)).andExpect(content().string(containsString(detail + image)));
       mvc.perform(get(detail + image)).andExpect(content().bytes(png));
@@ -955,16 +948,17 @@ class TicketRegistrationControllerTest {
   }
 
   private static TicketDbo withScreenshot(TicketGitRepoStorage store, TicketDbo ticket,
-      boolean micro) throws IOException {
+      boolean privateEvidence) throws IOException {
     final TicketId id = ticket.id();
     final TicketPromptRequestDbo work = store.prompts().create(id,
-        micro ? PromptType.MICRO_IMPLEMENTATION : PromptType.IMPLEMENTATION_RESUME,
-        ticket.suggestedImplementationEngine(), micro ? "Fixture"
+        privateEvidence ? PromptType.IMPLEMENTATION : PromptType.IMPLEMENTATION_RESUME,
+        ticket.suggestedImplementationEngine(), privateEvidence
+            ? SavedImplementation.publishedRequest()
             : SavedImplementation.prompt("implementation-v9").text(), Optional.empty());
     final String images = """
         "images":[{"file":"filters.png","alt":"Board with the \\"Interface\\" filter selected"}]
         """;
-    final String reply = micro ? """
+    final String reply = privateEvidence ? """
         {"source":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
          "target":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
          "testingCommit":"cccccccccccccccccccccccccccccccccccccccc","outcome":"cosmetic",
@@ -982,9 +976,10 @@ class TicketRegistrationControllerTest {
         Optional.empty());
     final TicketMergeDbo checkpoint = new TicketMergeDbo(id, TicketMergeDbo.key(id),
         refs.source(), Optional.of(refs), Optional.of("c".repeat(40))).toBuilder()
-        .implementation(micro ? Optional.of(new ImplementationRevision(work.id(), refs.source()))
+        .implementation(privateEvidence
+            ? Optional.of(new ImplementationRevision(work.id(), refs.source()))
             : Optional.empty())
-        .reportExchange(micro ? Optional.empty() : Optional.of(work.id())).build();
+        .reportExchange(privateEvidence ? Optional.empty() : Optional.of(work.id())).build();
     ImageIO.write(new BufferedImage(20, 12, BufferedImage.TYPE_INT_RGB), "png",
         runtime.resolve("filters.png").toFile());
     final ReportScreenshot screenshot = ReportScreenshot.read(runtime,

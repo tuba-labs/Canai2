@@ -742,7 +742,6 @@ public final class TicketGitRepoStorage implements ProblemProvider {
           || leases.current(id).isPresent() || repairs.pending(id).isPresent()
           || ticket.ticketSubState().filter(step ->
           step == TicketStatus.RUNNING.substate().DESIGNING
-              || step == TicketStatus.RUNNING.substate().MICRO_IMPLEMENTATION
               || step == TicketStatus.RUNNING.substate().IMPLEMENTING
               || step == TicketStatus.RUNNING.substate().MERGING).isEmpty()) {
         throw new TicketOptimisticLockingException("Check the current ticket before refreshing.");
@@ -1077,7 +1076,6 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         if (!receipt.ticketId().equals(id) || !priority.isAvailable(ticket.metadata())
             || ticket.version() != receipt.version() || !before.revision().equals(childrenRevision)
             || ticket.type() != TicketType.IMPLEMENTATION
-            && ticket.type() != TicketType.MICRO_IMPLEMENTATION
             && ticket.type() != TicketType.TEST_FEATURE
             && ticket.type() != TicketType.MAINTENANCE) {
           throw new TicketOptimisticLockingException("The ticket changed after review.");

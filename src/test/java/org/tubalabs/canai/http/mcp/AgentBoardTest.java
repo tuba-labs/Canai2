@@ -75,7 +75,7 @@ class AgentBoardTest {
 
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
-  void managedPublicationChecksRegistrationAndWaitsForTheNextOwnerAtHandover(boolean micro) {
+  void managedPublicationChecksRegistrationAndWaitsForTheNextOwnerAtHandover(boolean legacy) {
     final BoardBaseDbo board = new BoardBaseDbo("demo", "Demo", "fixture", null);
     final UUID exchange = UUID.randomUUID();
     final RestartAdmission admission = new RestartAdmission();
@@ -84,8 +84,9 @@ class AgentBoardTest {
         mock(BoardTools.class), mock(McpUsage.class), testing);
     final Optional<String> source = Optional.of("a".repeat(40));
     final Optional<String> target = Optional.of("b".repeat(40));
-    final List<String> files = micro ? List.of("style.css") : List.of();
-    final List<?> goals = micro ? List.of() : List.of(Map.of("goalId", UUID.randomUUID().toString(),
+    final List<String> files = legacy ? List.of("style.css") : List.of();
+    final List<?> goals = legacy ? List.of() : List.of(Map.of(
+        "goalId", UUID.randomUUID().toString(),
         "verdict", "PASSED", "comment", "Opened settings", "observed", "Region visible"));
     final String request = AgentJson.encode(
         new TestingTools.Call(board, exchange, source, target, files, goals));

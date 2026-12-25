@@ -36,7 +36,7 @@ record WorkflowAccess(PromptType type, boolean boardTools) {
               + " to share CPU and memory capacity."));
     }
     if (type.usesResourceLeases()) {
-      if (boardTools && type.reportsTestTimings()) {
+      if (boardTools) {
         rows.add(new Permission("Test timings", "Report measured cases", CANAI,
             "The active run can submit case timings or import fresh Surefire reports from its"
                 + " workspace. Canai stores measurements locally for this board’s Dashboard."));

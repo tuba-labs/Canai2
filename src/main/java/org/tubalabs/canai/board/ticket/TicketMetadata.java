@@ -42,7 +42,7 @@ public record TicketMetadata(
   public TicketMetadata {
     branchName = TicketBranchName.validate(id, branchName);
     type = Objects.requireNonNullElse(type, TicketType.IMPLEMENTATION);
-    aiTests = type.standardImplementation() && aiTests;
+    aiTests = type.implementation() && aiTests;
     health = Objects.requireNonNullElse(health, Optional.empty());
     TicketFields.health(type, health, ticketSubState);
     subtype = Objects.requireNonNullElse(subtype, Optional.empty());

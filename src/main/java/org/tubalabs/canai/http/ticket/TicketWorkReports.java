@@ -17,7 +17,6 @@ import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.report.ImplementationReport;
 import org.tubalabs.canai.board.ticket.report.ReportImageDbo;
 import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
-import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.contract.InvalidPromptReplyException;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 
@@ -51,10 +50,8 @@ class TicketWorkReports {
             report(store, ticket, request, "Merge").ifPresent(reports::add);
           }
         }
-        case MICRO_IMPLEMENTATION, IMPLEMENTATION, IMPLEMENTATION_RESUME -> {
-          final String label = request.type() == PromptType.MICRO_IMPLEMENTATION
-              ? "Micro implementation" : "Implementation";
-          report(store, ticket, request, label).ifPresent(reports::addFirst);
+        case IMPLEMENTATION, IMPLEMENTATION_RESUME -> {
+          report(store, ticket, request, "Implementation").ifPresent(reports::addFirst);
           return List.copyOf(reports);
         }
         default -> { }
@@ -89,11 +86,9 @@ class TicketWorkReports {
                   .collect(Collectors.joining("\n\n"))));
           case PromptReply.YoloResult work -> Optional.of(new Report(label,
               work.summary() + "\n\nVerification\n" + work.verification()));
-          case PromptReply.MicroImplementation work -> Optional.of(new Report(label,
-              work.evidence(), screenshots(store, ticket, header.id(), work.images())));
           case PromptReply.Implementation work -> Optional.of(new Report(label, work.summary(),
               screenshots(store, ticket, header.id(),
-                  work.report().map(ImplementationReport::images).orElse(List.of()))));
+                  work.screenshots())));
           case PromptReply.GitChange git -> Optional.of(new Report(label, git.summary()));
           default -> Optional.empty();
         };

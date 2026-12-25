@@ -15,10 +15,8 @@ function updateScope() {
     list.querySelector("#subtasks").disabled = list.hidden;
   }
   const maintenance = selected === "MAINTENANCE";
-  const micro = selected === "MICRO_IMPLEMENTATION";
   const feature = selected === "TEST_FEATURE";
   document.querySelector("[data-feature-only]").hidden = !feature;
-  document.querySelector("[data-micro-only]").hidden = !micro;
   const yolo = selected === "YOLO";
   const warning = document.querySelector("[data-yolo-only]");
   if (warning) {
@@ -40,11 +38,8 @@ function updateScope() {
   scope.disabled = !maintenance;
   for (const row of document.querySelectorAll("[data-implementation-only]")) {
     const design = row.hasAttribute("data-skip-design");
-    row.hidden = maintenance || dreaming || yolo || (micro && design) || (feature && !design);
+    row.hidden = maintenance || dreaming || yolo || (feature && !design);
     row.querySelector("input").disabled = row.hidden;
-  }
-  for (const field of document.querySelectorAll('[name^="designEngine."]')) {
-    (field.closest(".segments") ?? field).disabled = micro;
   }
 }
 

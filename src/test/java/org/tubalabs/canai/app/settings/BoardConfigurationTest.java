@@ -10,19 +10,29 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.board.registration.WorkflowVerification;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.appearance.BoardTheme;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.configuration.ConfigurationFiles;
+import org.tubalabs.canai.board.configuration.ConfigurationReceiptDbo;
+import org.tubalabs.canai.board.configuration.RetiredPrompts;
+import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.template.TemplateSnapshot;
+import org.tubalabs.canai.board.ticket.template.TicketTemplate;
+import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptOverrideDbo;
 import org.tubalabs.canai.tools.CanaiDirectory;
+import org.tubalabs.canai.tools.RepositoryFiles;
 
 class BoardConfigurationTest {
   private static final String NAME = "category-check.md";
@@ -47,6 +57,68 @@ class BoardConfigurationTest {
 
   private BoardSettingsManager open() {
     return createSettings(runtime, registrations(runtime), new HarnessRegistry(List.of()));
+  }
+
+  @Test
+  void verifiesEveryRegistrationAndNamesAnUnreadableBoard() throws IOException {
+    final String[] args = {runtime.path().toString()};
+    final BoardBaseDbo other = register(boards, "other", "other-source");
+    WorkflowVerification.main(args);
+    final UUID id = UUID.randomUUID();
+    final Path root = boards.sourceCheckoutDirectory(other).resolveSibling("ticket-templates");
+    final TemplateSnapshot saved = new TemplateSnapshot(new RepositoryFiles(runtime.path()),
+        root.resolve(id.toString()));
+    final TicketTemplate expected = new TicketTemplate(TicketTemplateDbo.builder()
+        .id(id).revision(UUID.randomUUID()).name("Edit").ticketType(TicketType.IMPLEMENTATION)
+        .aiTests(false).skipDesign(true).goals(1).build(), List.of("Check title"), List.of());
+    saved.save(expected);
+    final String original = Files.readString(saved.header())
+        .replace("IMPLEMENTATION", "MICRO_IMPLEMENTATION");
+    assertThat(original).contains("MICRO_IMPLEMENTATION");
+    Files.writeString(saved.header(), original);
+    WorkflowVerification.main(args);
+    assertThat(saved.read()).isEqualTo(expected);
+    assertThat(Files.readString(saved.header())).isEqualTo(original);
+    final Path deleted = root.resolve(UUID.randomUUID().toString());
+    Files.createDirectories(deleted.resolve(".tmp"));
+    Files.writeString(deleted.resolve(".tmp/.gitignore"), "*");
+    WorkflowVerification.main(args);
+    Files.writeString(saved.header(), "invalid YAML [");
+    assertThatThrownBy(() -> WorkflowVerification.main(args))
+        .isInstanceOf(IOException.class).hasMessageContaining(other.id().toString());
+    Files.writeString(saved.header(), original);
+    WorkflowVerification.main(args);
+  }
+
+  @Test
+  void retiresOnlyObsoleteFilesAndResumesAfterInterruptedRemoval() throws IOException {
+    final String prompt = "prompts/micro-implementation.md";
+    final String baseline = "prompts/.baselines/micro-implementation.md";
+    final Path current = data.resolve(CanaiDirectory.NAME);
+    final Path original = source.resolve(CanaiDirectory.NAME);
+    for (final Path root : List.of(current, original, runtime.path())) {
+      Files.createDirectories(root.resolve("prompts/.baselines"));
+      Files.writeString(root.resolve(prompt), "Retired");
+      Files.writeString(root.resolve(baseline), "Old");
+      Files.writeString(root.resolve(PROMPT), "Keep exact text");
+      Files.writeString(root.resolve(BASELINE), "Keep baseline");
+    }
+    final ConfigurationFiles files = new ConfigurationFiles(data);
+    files.remember(new ConfigurationReceiptDbo(Map.of(prompt, "Retired", baseline, "Old",
+        PROMPT, "Keep exact text", BASELINE, "Keep baseline"), true, board.gitPath()));
+    Files.delete(current.resolve(prompt));
+    for (int i = 0; i < 2; i++) {
+      RetiredPrompts.remove(runtime.path());
+      open().configuration(board).requireCurrent();
+      assertThat(files.complete()).containsOnlyKeys(PROMPT, BASELINE);
+      assertThat(files.receipt().orElseThrow().disclosedTo()).isEqualTo(board.gitPath());
+      for (final Path root : List.of(current, original, runtime.path())) {
+        assertThat(root.resolve(prompt)).doesNotExist();
+        assertThat(root.resolve(baseline)).doesNotExist();
+        assertThat(root.resolve(PROMPT)).hasContent("Keep exact text");
+        assertThat(root.resolve(BASELINE)).hasContent("Keep baseline");
+      }
+    }
   }
 
   @Test

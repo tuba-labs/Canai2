@@ -82,10 +82,7 @@ class PromptSettingsControllerTest {
           .andExpect(content().string(containsString("tickets array of the final reply")))
           .andExpect(content().string(not(containsString("stage_ticket_drafts"))));
       mvc.perform(get(path).param("type", "MICRO_IMPLEMENTATION"))
-          .andExpect(status().isOk())
-          .andExpect(content().string(containsString("Placeholder help")))
-          .andExpect(content().string(containsString("micro-implementation-v4")))
-          .andExpect(content().string(containsString("browserVerification")));
+          .andExpect(status().isBadRequest());
     }
     final MvcResult appPage = mvc.perform(get(APP)).andExpect(status().isOk()).andReturn();
     mvc.perform(submit(APP, appPage, Choice.SAVE).param("text", "Draft ${missingVariable}"))
