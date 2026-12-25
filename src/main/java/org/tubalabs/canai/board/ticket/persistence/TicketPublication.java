@@ -1,70 +1,66 @@
 package org.tubalabs.canai.board.ticket.persistence;
 
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
+import kotlinx.collections.immutable.PersistentMap;
+import kotlinx.collections.immutable.PersistentSet;
 import org.tubalabs.canai.board.ticket.TicketId;
 
-/** Copy only indexes affected by this publication, at most once per scan. */
+/** Builders share untouched hash trie branches and reuse private branches throughout a scan. */
 final class TicketPublication {
   private final PublishedTickets current;
-  private Map<TicketId, CachedTicket> active;
-  private Map<TicketId, CachedTicket> archive;
-  private Set<TicketId> unavailable;
+  private final PersistentMap.Builder<TicketId, CachedTicket> active;
+  private final PersistentMap.Builder<TicketId, CachedTicket> archive;
+  private final PersistentMap.Builder<TicketId, UUID> activeRevisions;
+  private final PersistentSet.Builder<TicketId> unavailable;
 
   TicketPublication(PublishedTickets current) {
     this.current = current;
+    active = current.active().builder();
+    archive = current.archive().builder();
+    activeRevisions = current.activeRevisions().builder();
+    unavailable = current.unavailable().builder();
   }
 
   void change(TicketId id, CachedTicket next, boolean failed) {
-    if (failed && current.get(id) != null) {
-      return;
-    }
-    if (failed != current.unavailable().contains(id)) {
-      if (unavailable == null) {
-        unavailable = new HashSet<>(current.unavailable());
-      }
-      if (failed) {
+    if (failed) {
+      // Keep the last good record while reconciliation is pending.
+      if (!active.containsKey(id) && !archive.containsKey(id)) {
         unavailable.add(id);
-      } else {
-        unavailable.remove(id);
       }
-    }
-    if (next == current.get(id)) {
       return;
     }
-    if (current.active().containsKey(id) || next != null && !next.archived()) {
-      if (active == null) {
-        active = new HashMap<>(current.active());
+    unavailable.remove(id);
+    if (next == null) {
+      removeActive(id);
+      archive.remove(id);
+    } else if (next.archived()) {
+      if (archive.put(id, next) == null) {
+        removeActive(id);
       }
-      if (next != null && !next.archived()) {
-        active.put(id, next);
-      } else {
-        active.remove(id);
-      }
-    }
-    if (current.archive().containsKey(id) || next != null && next.archived()) {
-      if (archive == null) {
-        archive = new HashMap<>(current.archive());
-      }
-      if (next != null && next.archived()) {
-        archive.put(id, next);
-      } else {
+    } else {
+      if (active.put(id, next) == null) {
         archive.remove(id);
       }
+      activeRevisions.put(id, next.revision());
+    }
+  }
+
+  private void removeActive(TicketId id) {
+    if (active.remove(id) != null) {
+      activeRevisions.remove(id);
     }
   }
 
   PublishedTickets finish(TicketPointers pointers, boolean loaded) {
-    if (active == null && archive == null && unavailable == null
-        && current.pointers().equals(pointers) && current.loaded() == loaded) {
+    final PersistentMap<TicketId, CachedTicket> nextActive = active.build();
+    final PersistentMap<TicketId, CachedTicket> nextArchive = archive.build();
+    final PersistentSet<TicketId> nextUnavailable = unavailable.build();
+    if (nextActive == current.active() && nextArchive == current.archive()
+        && nextUnavailable == current.unavailable() && current.pointers().equals(pointers)
+        && current.loaded() == loaded) {
       return current;
     }
-    return new PublishedTickets(active == null ? current.active() : Map.copyOf(active),
-        archive == null ? current.archive() : Map.copyOf(archive),
-        unavailable == null ? current.unavailable() : Set.copyOf(unavailable),
+    return new PublishedTickets(nextActive, nextArchive, activeRevisions.build(), nextUnavailable,
         pointers, loaded, UUID.randomUUID());
   }
 }

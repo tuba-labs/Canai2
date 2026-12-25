@@ -12,7 +12,6 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
@@ -242,8 +241,7 @@ final class TicketBoard implements TicketRecordStore {
 
   Map<TicketId, UUID> activeRevisions() {
     final PublishedTickets current = view == null ? cache.view() : view;
-    return current.active().entrySet().stream().collect(Collectors.toUnmodifiableMap(
-        Map.Entry::getKey, entry -> entry.getValue().revision()));
+    return current.activeRevisions();
   }
 
   @Override

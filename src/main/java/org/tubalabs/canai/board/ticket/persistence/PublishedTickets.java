@@ -1,24 +1,31 @@
 package org.tubalabs.canai.board.ticket.persistence;
 
+import static kotlinx.collections.immutable.ExtensionsKt.persistentHashMapOf;
+import static kotlinx.collections.immutable.ExtensionsKt.persistentHashSetOf;
+
 import java.time.YearMonth;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
+import kotlinx.collections.immutable.PersistentMap;
+import kotlinx.collections.immutable.PersistentSet;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 
 /** One immutable publication. Only history queries need both indexes. */
-record PublishedTickets(Map<TicketId, CachedTicket> active, Map<TicketId, CachedTicket> archive,
-                        Set<TicketId> unavailable, TicketPointers pointers, boolean loaded,
-                        UUID revision) {
+record PublishedTickets(PersistentMap<TicketId, CachedTicket> active,
+                        PersistentMap<TicketId, CachedTicket> archive,
+                        PersistentMap<TicketId, UUID> activeRevisions,
+                        PersistentSet<TicketId> unavailable, TicketPointers pointers,
+                        boolean loaded, UUID revision) {
   private static final Comparator<TicketId> ORDER = Comparator.comparing(TicketId::value);
 
   static PublishedTickets empty() {
-    return new PublishedTickets(Map.of(), Map.of(), Set.of(), TicketPointers.EMPTY, false,
+    return new PublishedTickets(persistentHashMapOf(), persistentHashMapOf(),
+        persistentHashMapOf(), persistentHashSetOf(), TicketPointers.EMPTY, false,
         UUID.randomUUID());
   }
 
