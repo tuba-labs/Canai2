@@ -110,6 +110,26 @@ class EntryDecisionsTest extends TicketRepositoryFixture {
   }
 
   @Test
+  void chatDraftsCannotEditLessonsOrBypassIndividualReview() throws IOException {
+    final KnowledgeChange.Create create = new KnowledgeChange.Create("Alerts",
+        "Send alerts immediately.", List.of("Calendar"));
+    final KnowledgeChange.Create adviceDraft = new KnowledgeChange.Create("Timer",
+        "Use a fake clock.", List.of("Testing"));
+    reviews.propose(exchange, original.revisions(), List.of(create), List.of(adviceDraft));
+    final List<MemorySuggestionDbo> pending = reviews.pendingChat(exchange);
+    final MemoryReview.Edit draft = new MemoryReview.Edit(MemoryReview.Mode.NEW, "Edited", false);
+    assertThatThrownBy(() -> reviews.accept(pending.getFirst().id(), "", draft))
+        .isInstanceOf(MemoryReviewConflict.class);
+    final UUID advice = pending.getLast().id();
+    assertThatThrownBy(() -> reviews.preview(advice, Optional.empty(), "", draft))
+        .isInstanceOf(MemoryReviewConflict.class);
+    blocked(new EntryDecision(advice, Action.CREATE, "", Optional.empty(), Optional.of(exchange),
+        Optional.of(draft.body())), "changed");
+    assertThat(reviews.pendingChat(exchange)).containsExactlyElementsOf(pending);
+    assertThat(reviews.snapshot()).isEqualTo(original);
+  }
+
+  @Test
   void refreshesBothKindsAndRejectsForgedApprovals() throws IOException {
     reviews.propose(exchange, original.revisions(), List.of(remove(product.entryId())),
         List.of(remove(lesson.entryId())));

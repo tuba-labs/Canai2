@@ -57,8 +57,8 @@ public record EntryProposal(String filename, Optional<UUID> chatExchange,
     };
   }
 
-  KnowledgeRequest request(Kind kind) {
-    return new KnowledgeRequest(kind, summary(), category(), content());
+  KnowledgeRequest request(Kind kind, Optional<String> body) {
+    return new KnowledgeRequest(kind, summary(), category(), body.orElseGet(this::content));
   }
 
   public static EntryProposal resolve(KnowledgeSnapshot snapshot, Map<UUID, AuditEntry> entries,
@@ -75,7 +75,7 @@ public record EntryProposal(String filename, Optional<UUID> chatExchange,
     final EntryProposal proposal = new EntryProposal(filename, exchange,
         Optional.ofNullable(original), change, false);
     if (change instanceof Write) {
-      proposal.request(kind);
+      proposal.request(kind, Optional.empty());
     }
     return proposal;
   }

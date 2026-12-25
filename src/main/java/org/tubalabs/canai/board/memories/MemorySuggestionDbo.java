@@ -66,6 +66,11 @@ public record MemorySuggestionDbo(
         && entry.change() instanceof KnowledgeChange.Remove;
   }
 
+  boolean newChatProduct() {
+    return !lesson && proposal instanceof EntryProposal entry
+        && entry.change() instanceof KnowledgeChange.Create;
+  }
+
   public String displaySummary() {
     return summary.orElseGet(() -> MemoryFile.summary(proposal.content()));
   }

@@ -37,8 +37,8 @@ record EntryDecisions(RepositoryMemoryService products, LessonService lessons,
       } else {
         final Kind kind = item.lesson() ? Kind.LESSON : Kind.PRODUCT;
         new InvestigationKnowledge(products, lessons, products.suggestions(tickets.checkout()))
-            .save(item.id(), entry.request(kind), entry.original().map(AuditEntry::id),
-                entry.revision());
+            .save(item.id(), entry.request(kind, decision.body()),
+                entry.original().map(AuditEntry::id), entry.revision());
         finish(item, Outcome.ACCEPTED);
       }
       return true;

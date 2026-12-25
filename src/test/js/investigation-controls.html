@@ -19,7 +19,7 @@
   import { setupOrder } from "/investigation-creation.js";
   import { setupEngines } from "/engine-choices.js";
   import { categoryRequest } from "/investigation-category.js";
-  import { knowledgeRequest, syncKnowledgeReview } from "/investigation-knowledge.js";
+  import { entryReview, knowledgeRequest, syncKnowledgeReview } from "/investigation-knowledge.js";
   import { confirmInvestigationDeletion } from "/investigation-review.js";
   import { watchFields } from "/field-errors.js";
 
@@ -241,6 +241,30 @@
   modal().querySelector("section:not([hidden]) .primary-action").click();
   await until(() => !modal() && document.activeElement === knowledge);
   check(decisions[0].target === "id1" && decisions[0].expected === "revision1", "Reviewed revision");
+  const change = { operation: "create", summary: "Alerts", categories: ["Reports"],
+    content: "Send alerts immediately." };
+  const product = entryReview("turn", { id: "alerts", lesson: false, proposal: { change } },
+    async (action, data) => { decisions.push(data); return true; },
+    async (url, options) => {
+      check(url === "/knowledge/proposals/alerts/rewrite" && options.body.get("body") === change.content,
+        "Rewrite this proposal draft");
+      return Response.json({ fact: "Send now!🔔" });
+    });
+  page.append(product);
+  product.click();
+  const editor = q("[data-knowledge-body]");
+  const rewrite = q("[data-rewrite-fact]");
+  check(document.activeElement === editor && !rewrite.disabled && !q("[data-knowledge-reference]").hidden
+    && q("[data-knowledge-summary]").textContent === "Alerts", "Review reference");
+  rewrite.click();
+  await until(() => !q("[data-fact-suggestion]").hidden);
+  check(decisions.length === 1 && editor.value === change.content, "Preview before use");
+  q("[data-use-fact]").click();
+  check(q("[data-knowledge-count]").textContent === "10 characters" && !q("[data-knowledge-fact]").hidden
+    && rewrite.disabled && decisions.length === 1, "Fact at Unicode limit still needs approval");
+  modal().querySelector(".primary-action").click();
+  await until(() => !modal() && document.activeElement === product);
+  check(decisions[1].action === "CREATE" && decisions[1].body === "Send now!🔔", "Create reviewed fact");
   const remove = () => confirmInvestigationDeletion({ title: "Project plan", interview: true }, add);
   const decision = remove();
   check(document.activeElement.textContent === "Keep investigation" && modal().textContent.includes("Project plan")

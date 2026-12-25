@@ -566,9 +566,10 @@ class InvestigationController {
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void reviewEntry(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @RequestParam UUID exchange, @RequestParam UUID proposal,
-      @RequestParam EntryDecision.Action action, @RequestParam String expected) throws IOException {
+      @RequestParam EntryDecision.Action action, @RequestParam String expected,
+      @RequestParam Optional<String> body) throws IOException {
     final EntryDecision decision = new EntryDecision(proposal, action, expected,
-        Optional.empty(), Optional.of(exchange));
+        Optional.empty(), Optional.of(exchange), body);
     access.room(board, key).decide(decision, memories.investigation(board));
   }
 

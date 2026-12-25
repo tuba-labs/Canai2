@@ -83,8 +83,17 @@ function fixture(posts, file, width) {
   }
   if (file === "investigation-controls.html") {
     const view = boardTemplate("investigation");
+    const knowledge = boardTemplate("../fragments/knowledge");
+    const text = knowledge.slice(knowledge.indexOf('<div class="settings-row knowledge-editor"'),
+      knowledge.indexOf('<section th:fragment="categories"'))
+      .replace('th:attr="data-fact-limit=${factLimit}"', 'data-fact-limit="10"');
+    const rewrite = knowledge.slice(knowledge.indexOf('<div th:fragment="rewrite('),
+      knowledge.indexOf('<div class="settings-row knowledge-editor"'))
+      .replace('th:data-rewrite-url="${url}"', 'data-rewrite-url="/knowledge/proposals"');
     html = html.replace("<!-- dialogs -->", view.slice(view.indexOf('<dialog th:if="${canAddContext}"'),
-      view.indexOf('<template id="ticket-proposal"')));
+      view.indexOf('<template id="ticket-proposal"')))
+      .replace(/<div th:replace="~\{fragments\/knowledge :: text.*<\/div>/, text)
+      .replace(/<div th:replace="~\{fragments\/knowledge :: rewrite.*<\/div>/, rewrite);
   }
   const finished = Promise.withResolvers();
   if (file === "board-pause.html") {

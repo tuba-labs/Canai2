@@ -259,6 +259,10 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
       if (suggestion.publication().isPresent()) {
         throw new MemoryReviewConflict("Finish the saved decision for this suggestion.");
       }
+      if (suggestion.newChatProduct() && revision.isEmpty()) {
+        return new MemoryReview(suggestion, Optional.empty(), approved.cache().aliases())
+            .result(edit);
+      }
       return result(suggestion, revision, edit);
     }
   }

@@ -1318,6 +1318,7 @@ details .context-filters { margin-top: .65rem; }
 }
 #source-category { overflow-wrap: anywhere; font-weight: 600; padding-inline-start: 0; }
 .save-review h2 { font-size: 1.25rem; }
+.save-review .settings-row { grid-template-columns: minmax(0, 1fr); row-gap: .35rem; }
 .save-review h3 { font-size: 1.05rem; }
 .save-review :is(h2, h3, p, pre) { margin: 0; }
 .save-review pre {
