@@ -606,6 +606,11 @@ class PromptContractsTest {
         .isInstanceOf(IllegalArgumentException.class);
     assertThat(GoalContract.goals(prompt, ReplyKind.IMPLEMENTATION)).isEqualTo(goals);
     assertThat(saved.validate(reply)).isEqualTo(contract.validate(reply));
+    final ResponseContract identical = contracts.forGoals(ReplyKind.IMPLEMENTATION,
+        Map.of(first, "Open settings", second, "Open settings"));
+    assertThat(identical.validate(reply)).isInstanceOf(PromptReply.Implementation.class);
+    rejects(identical, reply.replace(second.toString(), first.toString()),
+        reply.substring(0, reply.lastIndexOf("},\n")) + "}]}");
     rejects(saved, reply.replace(second.toString(), first.toString()),
         reply.replace(first.toString(), UUID.randomUUID().toString()),
         reply.replace("Filter shown", " "), reply.replace("Verify filter on phone", ""),
