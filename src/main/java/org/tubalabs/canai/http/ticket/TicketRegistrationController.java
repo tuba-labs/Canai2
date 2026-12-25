@@ -44,6 +44,7 @@ import org.tubalabs.canai.board.prompts.TicketRewriteDraft;
 import org.tubalabs.canai.board.ticket.TicketBranchName;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
+import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketType;
@@ -58,6 +59,7 @@ import org.tubalabs.canai.board.ticket.recovery.RecoveryRequest;
 import org.tubalabs.canai.board.ticket.template.TemplateText;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
+import org.tubalabs.canai.http.FormError;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
@@ -177,9 +179,10 @@ class TicketRegistrationController {
   }
 
   @PostMapping("/new/template")
-  String fill(@RequestParam UUID template, @RequestParam UUID revision,
-      @RequestParam String ticketToken, @RequestParam Map<String, String> fields,
-      HttpSession session, RedirectAttributes redirect) {
+  ModelAndView fill(@PathVariable String id, @RequestParam UUID template,
+      @RequestParam UUID revision, @RequestParam(defaultValue = "") String ticketToken,
+      @RequestParam Map<String, String> fields, HttpSession session, Principal user,
+      RedirectAttributes redirect) throws IOException {
     FormToken.require(session, ticketToken, "Reopen the template.");
     final Map<String, String> values = new HashMap<>();
     fields.forEach((name, value) -> {
@@ -187,8 +190,61 @@ class TicketRegistrationController {
         values.put(name.substring("value.".length()), value);
       }
     });
-    redirect.addFlashAttribute("templateInput", new TemplateInput(revision, values));
-    return "redirect:/r/{id}/tickets/new?template=" + template + "&draft=" + UUID.randomUUID();
+    final TemplateInput input = new TemplateInput(revision, values);
+    if ("true".equals(fields.get("register"))) {
+      if (!startup.ready()) {
+        return new ModelAndView("redirect:/setup");
+      }
+      return registerTemplate(findBoard(id), template, input, user, redirect);
+    }
+    redirect.addFlashAttribute("templateInput", input);
+    return new ModelAndView("redirect:/r/{id}/tickets/new?template=" + template
+        + "&draft=" + UUID.randomUUID());
+  }
+
+  private ModelAndView registerTemplate(BoardBaseDbo board, UUID template, TemplateInput input,
+      Principal user, RedirectAttributes redirect) throws IOException {
+    final TicketTemplate saved;
+    try {
+      saved = templates.available(board, template);
+    } catch (final IllegalArgumentException unavailable) {
+      return FormError.fragment(HttpStatus.CONFLICT, unavailable.getMessage());
+    }
+    if (!saved.fields().revision().equals(input.revision())) {
+      return FormError.fragment(HttpStatus.CONFLICT,
+          "The template changed. Reopen it before registering.");
+    }
+    final Choices choices = page.choices(board);
+    if (choices.defaults().isEmpty()) {
+      return FormError.fragment(HttpStatus.SERVICE_UNAVAILABLE, "Could not load ticket defaults.");
+    }
+    final TemplateText patterns = TemplateText.from(saved);
+    final TemplateText text = patterns.fill(input.values());
+    final TicketRegistrationForm form = TemplateFields.apply(saved, text, choices);
+    final BindingResult binding = new BeanPropertyBindingResult(form, "form");
+    validateCategories(form, choices, binding);
+    final Optional<TicketDraft> draft = form.draft(binding, harnesses, choices.design(),
+        choices.implementation(), "", false);
+    if (binding.hasFieldErrors("title")) {
+      return patterns.firstTitleField().map(name -> FormError.fragment(HttpStatus.BAD_REQUEST,
+          "Enter values that give the ticket a one-line title of 1 to "
+              + TicketFields.TITLE_MAX_LENGTH + " characters.").addObject("field", "value." + name))
+          .orElseGet(() -> FormError.fragment(HttpStatus.BAD_REQUEST,
+              "Open the ticket editor to enter a title before registering."));
+    }
+    final TicketRegistrationChildren children = new TicketRegistrationChildren(
+        TicketRegistrationChildren.goals(text.goals().toArray(String[]::new), null),
+        List.of(), Set.of());
+    if (children.hasMissingReferences(form.description())) {
+      return FormError.fragment(HttpStatus.BAD_REQUEST,
+          "Open the ticket editor to attach the referenced files or remove their references.");
+    }
+    if (draft.isEmpty()) {
+      return FormError.fragment(HttpStatus.BAD_REQUEST,
+          "Open the ticket editor to complete the required fields before registering.");
+    }
+    return registerDirectly(board, draft.get(), form.categoryIds(), children.goalTexts(), user,
+        redirect);
   }
 
   private RecoveryDraft recoveryDraft(BoardBaseDbo board, String reference) throws IOException {
@@ -236,13 +292,18 @@ class TicketRegistrationController {
       return quickError(HttpStatus.BAD_REQUEST, binding.hasFieldErrors("ticketType")
           ? "Choose a ticket type." : "Use Create Ticket to choose compatible engines.");
     }
+    return registerDirectly(board, draft.get(), List.of(), List.of(), user, redirect);
+  }
+
+  private ModelAndView registerDirectly(BoardBaseDbo board, TicketDraft draft,
+      List<String> categories, List<String> goals, Principal user, RedirectAttributes redirect) {
     try {
-      final TicketDbo ticket = tickets.forBoard(board).register(draft.get(), List.of(), List.of(),
+      final TicketDbo ticket = tickets.forBoard(board).register(draft, categories, goals,
           List.of(), user == null ? "System" : user.getName());
       redirect.addFlashAttribute("registeredTicketId", ticket.id().value());
       return new ModelAndView("redirect:/r/{id}/");
     } catch (final IOException | TicketStorageException e) {
-      log.error("Could not register ticket on board {}", id, e);
+      log.error("Could not register ticket on board {}", board.id(), e);
       return quickError(HttpStatus.INTERNAL_SERVER_ERROR,
           "Could not register the ticket. Check the board before retrying.");
     }

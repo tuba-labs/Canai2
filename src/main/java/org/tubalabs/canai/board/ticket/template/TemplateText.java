@@ -3,6 +3,7 @@ package org.tubalabs.canai.board.ticket.template;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -17,9 +18,17 @@ public record TemplateText(String title, String description, List<String> goals)
   }
 
   public List<String> names() {
-    return Stream.concat(Stream.of(title, description), goals.stream())
-        .filter(Objects::nonNull).flatMap(value -> NAME.matcher(value).results())
-        .map(match -> match.group(1)).distinct().toList();
+    return namesIn(Stream.concat(Stream.of(title, description), goals.stream()))
+        .distinct().toList();
+  }
+
+  public Optional<String> firstTitleField() {
+    return namesIn(Stream.of(title)).findFirst();
+  }
+
+  private static Stream<String> namesIn(Stream<String> patterns) {
+    return patterns.filter(Objects::nonNull).flatMap(value -> NAME.matcher(value).results())
+        .map(match -> match.group(1));
   }
 
   public TemplateText fill(Map<String, String> values) {

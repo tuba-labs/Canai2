@@ -293,6 +293,62 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void registersFilledTemplateWithoutOpeningEditor(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager tickets,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    registerBoard("direct", "Direct", true);
+    final BoardBaseDbo board = boards.find("direct").orElseThrow();
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().skipDesignByDefault(true).build());
+    final String catalog = "/r/direct/ticket-templates";
+    final String create = "/r/direct/tickets/new";
+    final String location = mvc.perform(withToken(post(catalog))
+        .param("templateName", "View change")
+        .param("included", "title", "description", "goals", "priority")
+        .param("title", "${url}").param("description", "Change ${detail} at ${url}")
+        .param("goals", "Open ${url}", "${optional}").param("priority", "HIGH"))
+        .andExpect(status().is3xxRedirection()).andReturn().getResponse().getRedirectedUrl();
+    final Map<String, Object> data = mvc.perform(get(location)).andReturn()
+        .getModelAndView().getModel();
+    final String id = data.get("templateId").toString();
+    final String revision = data.get("revision").toString();
+    final MvcResult prompt = mvc.perform(get(create).param("template", id))
+        .andExpect(status().isOk()).andReturn();
+    assertThat(prompt.getResponse().getContentAsString()).containsSubsequence(
+        ">Open ticket editor</button>", "name=\"register\"", "value=\"true\">Register</button>");
+    final String path = create + "/template";
+    mvc.perform(post(path).param("register", "true").param("template", id)
+        .param("revision", revision).param("value.url", "/settings"))
+        .andExpect(status().isForbidden());
+    mvc.perform(withToken(post(path), prompt).param("register", "true").param("template", id)
+        .param("revision", UUID.randomUUID().toString()).param("value.url", "/settings"))
+        .andExpect(status().isConflict());
+    mvc.perform(withToken(post(path), prompt).param("register", "true").param("template", id)
+        .param("revision", revision).param("value.url", " "))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-error-for=\"value.url\"")));
+    mvc.perform(withToken(post(path), prompt).param("register", "true").param("template", id)
+        .param("revision", revision).param("value.url", "/settings")
+        .param("value.optional", "${attachment:" + UUID.randomUUID() + "}"))
+        .andExpect(status().isBadRequest());
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    assertThat(store.tickets().listActive()).isEmpty();
+    final MvcResult saved = mvc.perform(withToken(post(path), prompt).param("register", "true")
+        .param("template", id).param("revision", revision).param("value.url", "/settings")
+        .param("value.detail", "${url}").param("value.optional", "")
+        .param("priority", "LOW").param("title", "Ignored").param("goals", "Ignored"))
+        .andExpect(redirectedUrl("/r/direct/")).andReturn();
+    final TicketId key = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
+    assertThat(store.tickets().listActive()).hasSize(1);
+    final TicketDbo ticket = store.tickets().find(key).orElseThrow();
+    assertThat(ticket.title()).isEqualTo("/settings");
+    assertThat(ticket.text()).isEqualTo("Change ${url} at /settings");
+    assertThat(ticket.priority()).isEqualTo(TicketPriority.HIGH);
+    assertThat(ticket.skipDesign()).isTrue();
+    assertThat(store.children(key).goals()).extracting(TicketTestableGoalDbo::text)
+        .containsExactly("Open /settings");
+  }
+
+  @Test
   void quickRegistrationUsesOnlyTypeTitleAndBoardDefaults(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
       @Autowired BoardSettingsManager settings, @Autowired HarnessRegistry harnesses)

@@ -12,6 +12,8 @@ class TemplateTextTest {
     final TemplateText patterns = new TemplateText("${url} ${url}", "Change [${detail}]",
         List.of("Open ${url}", "${URL} ${view-id}", "${} ${attachment:id}"));
     assertThat(patterns.names()).containsExactly("url", "detail", "URL", "view-id");
+    assertThat(patterns.firstTitleField()).contains("url");
+    assertThat(new TemplateText(null, "${detail}", List.of()).firstTitleField()).isEmpty();
     final String value = "$1\\${detail}";
     final TemplateText filled = patterns.fill(Map.of("url", value, "view-id", "1"));
     assertThat(filled.title()).isEqualTo(value + " " + value);
