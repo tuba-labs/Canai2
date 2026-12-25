@@ -26,6 +26,7 @@ public record PreparationView(String group, String summary, List<Reading> readin
       case "MERGING", "MERGE_RESUME" -> "Merge";
       case "REVERTING", "REVERT_RESUME" -> "Revert";
       case "SINGLE" -> "Ticket suggestion";
+      case "SEQUENTIAL" -> "Sequential ticket";
       case "BREAKDOWN" -> "Ticket breakdown";
       case "COMPACT" -> "Context compaction";
       default -> timing.operation().substring(0, 1)

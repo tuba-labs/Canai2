@@ -309,7 +309,7 @@ public final class InvestigationStore {
       if (turn.kind() != Kind.COMPACT) {
         message = latest;
         review = exchange.status() == Status.COMPLETED && !turn.automatic()
-            && (turn.kind() == Kind.SINGLE || turn.kind() == Kind.BREAKDOWN
+            && (turn.kind().drafting()
                 || files.directory(files.attempt(turn, exchange).resolve("drafts")))
             ? Optional.of(turn) : Optional.empty();
       }

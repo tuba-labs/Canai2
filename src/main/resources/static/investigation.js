@@ -498,6 +498,7 @@ function show(next) {
     }
     const metrics = [turn.commit.slice(0, 8), turn.metrics].filter(Boolean).join(" · ");
     const labels = { SINGLE: "Suggest one ticket", BREAKDOWN: "Suggest a breakdown",
+      SEQUENTIAL: "Suggest a sequential ticket",
       PLAN: "Read-only planning", EXECUTE: "YOLO execution", REJECT: "Plan review" };
     const user = userMessage(turn, turn.input, turn.inputHtml, turn.interview
       ? "Ticket requirements" : labels[turn.kind]);

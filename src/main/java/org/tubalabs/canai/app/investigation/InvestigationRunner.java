@@ -127,7 +127,7 @@ public class InvestigationRunner {
     if (chat.header().yolo() || turn.kind().yolo()) {
       throw new InvestigationConflict("YOLO requires a separate authorization.");
     }
-    final boolean fork = turn.kind() == Kind.SINGLE || turn.kind() == Kind.BREAKDOWN;
+    final boolean fork = turn.kind().drafting();
     final boolean interview = turn.interview().isPresent();
     final Optional<InvestigationResume> resume = updates.resume();
     final Set<UUID> references = resume.isPresent() ? resume.get().references()
@@ -193,7 +193,7 @@ public class InvestigationRunner {
       Updates updates, Path checkout, EngineChoice choice, Optional<ExchangeDbo> previous,
       Optional<HarnessThread> thread, Harness harness, Set<UUID> references) throws IOException {
     final TurnDbo turn = chat.latest().orElseThrow().message();
-    final boolean fork = turn.kind() == Kind.SINGLE || turn.kind() == Kind.BREAKDOWN;
+    final boolean fork = turn.kind().drafting();
     final boolean interview = turn.interview().isPresent();
     final String branch = settings.loadBranches(board).testingBranch()
         .orElseThrow(() -> new AgentException("Choose a testing branch."));
@@ -206,7 +206,8 @@ public class InvestigationRunner {
     try (final Span ignored = updates.timer().measure(Phase.PROMPT)) {
       final Investigation input = new Investigation(branch, commit,
           previous.flatMap(ExchangeDbo::commit), store.references(chat, fork || interview),
-          guidance + InvestigationContext.message(chat, previous, service.fragments()), yolo);
+          guidance + InvestigationContext.message(chat, previous, service.fragments()), yolo,
+          turn.kind() == Kind.SEQUENTIAL);
       final Optional<String> revision = turn.sequence() == 1 && !memories.disabled(board)
           ? store.firstKnowledgeRevision(chat.header().id()) : Optional.empty();
       final List<String> included = turn.sequence() == 1
@@ -262,7 +263,7 @@ public class InvestigationRunner {
     final EngineChoice choice = original.choice();
     final Optional<HarnessThread> thread = original.thread();
     final TurnDbo turn = latest.message();
-    final boolean fork = turn.kind() == Kind.SINGLE || turn.kind() == Kind.BREAKDOWN;
+    final boolean fork = turn.kind().drafting();
     final boolean interview = turn.interview().isPresent();
     final Optional<KnowledgeVersion> knowledge = !interview
         && (harness.supportsBoardMcp() || fork || chat.discovering())
@@ -357,7 +358,8 @@ public class InvestigationRunner {
         plan.commit().orElseThrow(), Optional.empty(), store.references(context, true),
         InvestigationContext.ticketInstructions(context, settings.yolo(board).enabled(),
             service.fragments())
-            + InvestigationContext.transcript(context));
+            + InvestigationContext.transcript(context), false,
+        context.latest().orElseThrow().message().kind() == Kind.SEQUENTIAL);
     final RenderedPrompt prompt = service.creationBatch(input,
         new CreationContext(state, creation.maximum(), creation.plan(), session.registered(),
             session.edits()));

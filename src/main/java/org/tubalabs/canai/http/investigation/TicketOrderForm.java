@@ -3,6 +3,7 @@ package org.tubalabs.canai.http.investigation;
 import java.util.Optional;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.investigation.TicketOrder;
+import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
@@ -20,15 +21,21 @@ record TicketOrderForm(EngineChoiceForm designEngine, EngineChoiceForm implement
   }
 
   Optional<TicketOrder> selection(HarnessRegistry registry, TicketTemplate template,
-      boolean single) {
+      Kind output) {
     final boolean auto = Boolean.TRUE.equals(automatic);
     if (template == null && !auto && designEngine == null && implementationEngine == null) {
       return Optional.empty();
     }
     final Optional<TicketTemplateDbo> fields = Optional.ofNullable(template)
         .map(TicketTemplate::fields);
-    final boolean yolo = fields.map(TicketTemplateDbo::ticketType).orElse(null) == TicketType.YOLO;
-    final TicketOrder order = new TicketOrder(auto, single ? 1 : maximum == null ? 0 : maximum,
+    final Optional<TicketType> type = fields.map(TicketTemplateDbo::ticketType);
+    if (output == Kind.SEQUENTIAL && type.filter(t -> t != TicketType.SEQUENTIAL).isPresent()) {
+      throw new IllegalArgumentException(
+          "Choose a template that allows sequential tickets or select No template.");
+    }
+    final boolean yolo = type.orElse(null) == TicketType.YOLO;
+    final int limit = output.singleTicket() ? 1 : maximum == null ? 0 : maximum;
+    final TicketOrder order = new TicketOrder(auto, limit,
         !yolo && fields.map(TicketTemplateDbo::ready).orElse(Boolean.TRUE.equals(ready)),
         fields.map(TicketTemplateDbo::skipDesign).orElse(Boolean.TRUE.equals(skipDesign)),
         fields.map(TicketTemplateDbo::aiTests).orElse(Boolean.TRUE.equals(aiTests)),

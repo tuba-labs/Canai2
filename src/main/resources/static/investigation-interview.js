@@ -43,14 +43,14 @@ export function interviewComposer(composer, updateActions, post) {
     if (!next) return;
     byId("interview-usage").textContent = "Interview · " + next.usage;
     const automatic = next.order?.automatic;
-    const output = next.mode === "SINGLE" ? "One ticket" : "Breakdown";
-    const result = automatic ? "a plan for approval" : next.mode === "SINGLE"
-      ? "a draft for review" : "drafts for review";
+    const output = { SINGLE: "One ticket", SEQUENTIAL: "Sequential ticket", BREAKDOWN: "Breakdown" };
+    const result = automatic ? "a plan for approval" : next.mode === "BREAKDOWN"
+      ? "drafts for review" : "a draft for review";
     draft.hidden = !next.ready;
     draft.textContent = automatic ? "Resume planning" : "Resume drafting";
     end.textContent = steps.length ? "End interview" : "Cancel request";
     byId("interview-step").hidden = !steps.length;
-    byId("interview-help").textContent = output + " · " + (next.ready
+    byId("interview-help").textContent = output[next.mode] + " · " + (next.ready
       ? "Requirements checked. Resume to get " + result + "."
       : steps.length ? "Finish to get " + result + "."
       : busy ? "Checking requirements…" : "Retry or cancel the request.");

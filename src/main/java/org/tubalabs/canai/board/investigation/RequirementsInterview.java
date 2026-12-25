@@ -22,11 +22,10 @@ public record RequirementsInterview(Kind mode, String instructions, boolean read
     }
     final Turn request = rounds.getFirst();
     final InterviewStep step = request.message().interview().orElseThrow();
-    final Kind mode = step == InterviewStep.SINGLE ? Kind.SINGLE : Kind.BREAKDOWN;
     final Turn last = rounds.getLast();
     final List<InputQuestion> questions = last.assessment().map(reply -> reply.questions())
         .orElse(List.of());
-    return Optional.of(new RequirementsInterview(mode, request.text(),
+    return Optional.of(new RequirementsInterview(step.output(), request.text(),
         last.assessment().isPresent() && questions.isEmpty(), request.message().order(),
         last.message().id(), questions,
         InvestigationUsage.from(rounds.stream().flatMap(turn -> turn.attempts().stream()))));

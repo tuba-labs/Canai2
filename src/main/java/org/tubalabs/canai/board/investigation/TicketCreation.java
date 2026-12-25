@@ -40,7 +40,7 @@ public final class TicketCreation {
   }
 
   public int maximum() {
-    return turn.message().kind() == TurnDbo.Kind.SINGLE ? 1 : order.maximum();
+    return turn.message().kind().singleTicket() ? 1 : order.maximum();
   }
 
   Path directory() {

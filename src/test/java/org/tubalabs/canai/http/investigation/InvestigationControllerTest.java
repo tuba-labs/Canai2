@@ -3272,6 +3272,90 @@ class InvestigationControllerTest {
   }
 
   @Test
+  void sequentialInterviewKeepsOutputThroughFollowUpAndRetry(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService bases, @Autowired BoardTicketManager boards) throws Exception {
+    final Conversation chat = completedChat("Check the units.");
+    assertThat(body(mvc.perform(get(path)).andExpect(status().isOk()).andReturn()))
+        .contains("name=\"interview\" value=\"SEQUENTIAL\"");
+    final Pending check = interview(mvc, "SEQUENTIAL", "Record results.");
+    assertThat(check.request().prompt()).contains("One sequential ticket", "Record results.");
+    check.complete("""
+        {"answer":"Check each unit.","questions":["Which units, in what order?"]}
+        """, thread);
+    finished();
+    final InvestigationStore reopened =
+        new InvestigationStore(bases.sourceCheckoutDirectory(board));
+    assertThat(reopened.read(chat.header().id()).interview().orElseThrow().mode())
+        .isEqualTo(Kind.SEQUENTIAL);
+    mvc.perform(get(path + "/snapshot"))
+        .andExpect(jsonPath("$.interview.mode").value("SEQUENTIAL"));
+    final Pending reply = interview(mvc, "REPLY", "West then East then West");
+    assertThat(reply.request().prompt()).contains("One sequential ticket", "West then East");
+    reply.complete("""
+        {"answer":"Confirmed.","questions":[]}
+        """, thread);
+    final Pending draft = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(draft.request().thread()).contains(new HarnessThread(thread, true));
+    assertThat(draft.request().prompt()).contains("Create exactly one ticket", "Record results.",
+        "West then East then West", "## Ordered subtasks", "ticket-drafts-sequential-v1");
+    final String text = "Check units\n## Ordered subtasks\nWest\nEast\nWest";
+    final ObjectNode wrong = sequentialDraft(text);
+    wrong.withObject("/tickets/0/work").put("type", "IMPLEMENTATION");
+    submitDrafts(draft, wrong.toString());
+    final Conversation failed = finished();
+    assertThat(failed.latest().orElseThrow().attempt().status()).isEqualTo(Status.FAILED);
+    assertThat(failed.latest().orElseThrow().proposals()).isEmpty();
+    room.retry(failed.revision());
+    submitDrafts(pending.poll(5, TimeUnit.SECONDS), sequentialDraft(text).toString());
+    final Conversation.Turn saved = finished().latest().orElseThrow();
+    assertThat(saved.message().kind()).isEqualTo(Kind.SEQUENTIAL);
+    assertThat(saved.proposals()).singleElement().satisfies(proposal -> {
+      assertThat(proposal.work().type()).isEqualTo(TicketType.SEQUENTIAL);
+      assertThat(SubtaskList.parse(proposal.text()).ordered())
+          .containsExactly("West", "East", "West");
+    });
+    assertThat(boards.forBoard(board).tickets().listActive()).isEmpty();
+  }
+
+  @Test
+  void skippedSequentialInterviewPlansAndRegistersOneParentAfterApproval(@Autowired MockMvc mvc,
+      @Autowired BoardTicketManager boards) throws Exception {
+    final Conversation chat = completedChat("Check West then East.");
+    mvc.perform(local("messages", chat.revision()).param("kind", "SEQUENTIAL")
+        .param("automatic", "on").param("maximum", "20")
+        .param("designEngine.harness", "fixture").param("implementationEngine.harness", "fixture"))
+        .andExpect(status().isAccepted());
+    final Pending plan = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(plan.request().prompt())
+        .contains("backlog-plan-sequential-v1", "Maximum tickets: 1");
+    plan.complete(planReply("""
+        {"objective":"Check units","consequences":"One ticket","maximum":1,
+         "create":["SEQUENTIAL"],"targets":[],"priorities":[],"categories":[],
+         "dependencies":[],"assignments":[]}
+        """, "Check West then East.", 1), UUID.randomUUID());
+    final UUID turn = finished().latest().orElseThrow().message().id();
+    final TicketGitRepoStorage store = boards.forBoard(board);
+    assertThat(store.tickets().listActive()).isEmpty();
+    control(mvc, turn, "APPROVE");
+    final Pending batch = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(batch.request().prompt()).contains("creation-batch-sequential-v1",
+        "## Ordered subtasks");
+    batch.complete("""
+        {"batch":{"tickets":[{"number":1,"title":"Check units",
+         "text":"Check each unit\\n## Ordered subtasks\\nWest\\nEast",
+         "work":{"type":"SEQUENTIAL","scope":"","resource":""},
+         "goals":["Units checked"],"categories":[],"attachmentIds":[],
+         "dependsOn":[],"dependsOnTicketIds":[],"templateValues":{}}],
+         "remaining":"","complete":true}}
+        """, UUID.randomUUID());
+    awaitStatus(turn, "COMPLETE");
+    assertThat(store.tickets().listActive()).singleElement().satisfies(ticket -> {
+      assertThat(ticket.type()).isEqualTo(TicketType.SEQUENTIAL);
+      assertThat(store.subtasks().names(ticket.id())).isEqualTo("West\nEast");
+    });
+  }
+
+  @Test
   void clearRequestAutomaticallyForksOnceWithoutWaitingForAnAnswer(@Autowired MockMvc mvc,
       @Autowired BoardTicketManager tickets) throws Exception {
     final TicketAttachmentUpload file = new TicketAttachmentUpload("report.csv", "text/csv",

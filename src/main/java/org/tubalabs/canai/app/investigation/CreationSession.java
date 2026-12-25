@@ -20,6 +20,7 @@ import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.PlanOperationDbo;
 import org.tubalabs.canai.board.investigation.PlanTargetDbo;
+import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply;
 
@@ -70,7 +71,8 @@ public final class CreationSession implements AutoCloseable {
     }
     final List<Selection> originals = ledger.stagedSelections();
     final List<DraftText> text = originals.stream().map(item -> new DraftText(item.number(),
-        item.title(), item.text(), item.goals(), item.templateValues())).toList();
+        item.title(), item.text(), item.goals(), item.templateValues(),
+        item.work() != null && item.work().type() == TicketType.SEQUENTIAL)).toList();
     final DraftEditing.Result reviewed = editing.investigation(board, store, chat, engine,
         investigator, response, text, originals);
     if (reviewed.failed() || !active.getAsBoolean() || Thread.currentThread().isInterrupted()) {

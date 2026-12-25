@@ -111,7 +111,7 @@
   const update = () => { send.disabled = false; interview.controls(false); };
   const interview = interviewComposer(composer, update, () => {});
   const data = {
-    round: "one", questionsHtml: ["Enabled?", "Which format?", "Any details?"],
+    mode: "SEQUENTIAL", round: "one", questionsHtml: ["Enabled?", "Which format?", "Any details?"],
     usage: "", fields: [
       { type: "BOOLEAN", options: [], other: "Other", recommendation: "Yes" },
       { type: "CHOICE", options: ["CSV", "JSON", "XML", "PDF", "TSV", "HTML"], other: "Other" },
@@ -121,6 +121,8 @@
   const show = () => { interview.show(data, false); update(); };
   const next = () => interview.submit(new FormData(composer));
   show();
+  check(byId("interview-help").textContent === "Sequential ticket · Finish to get a draft for review.",
+    "Keep sequential output visible");
   const choices = byId("interview-answer");
   check(send.disabled && choices.matches("select") && choices.options.length === 4
     && !choices.value && choices.validity.valueMissing

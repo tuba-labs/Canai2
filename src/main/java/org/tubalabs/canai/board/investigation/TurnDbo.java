@@ -39,8 +39,7 @@ public record TurnDbo(@NonNull UUID investigationId, @NonNull UUID id, int seque
   }
 
   public boolean automatic() {
-    return (kind == Kind.SINGLE || kind == Kind.BREAKDOWN
-        || kind == Kind.CHAT && interview.isEmpty())
+    return (kind.drafting() || kind == Kind.CHAT && interview.isEmpty())
         && order.filter(TicketOrder::automatic).isPresent();
   }
 
@@ -49,7 +48,15 @@ public record TurnDbo(@NonNull UUID investigationId, @NonNull UUID id, int seque
   }
 
   public enum Kind {
-    CHAT, SINGLE, BREAKDOWN, COMPACT, PLAN, EXECUTE, REJECT;
+    CHAT, SINGLE, SEQUENTIAL, BREAKDOWN, COMPACT, PLAN, EXECUTE, REJECT;
+
+    public boolean singleTicket() {
+      return this == SINGLE || this == SEQUENTIAL;
+    }
+
+    public boolean drafting() {
+      return singleTicket() || this == BREAKDOWN;
+    }
 
     public boolean yolo() {
       return this == PLAN || this == EXECUTE || this == REJECT;
