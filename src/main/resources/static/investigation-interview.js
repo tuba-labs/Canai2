@@ -1,4 +1,5 @@
 import { answerField, requireComment } from "./answer-field.js";
+import { investigationImage } from "./image-viewer.js";
 
 export function interviewComposer(composer, updateActions, post) {
   const byId = id => document.getElementById(id);
@@ -63,6 +64,7 @@ export function interviewComposer(composer, updateActions, post) {
     // Questions use the same escaped, URL-filtered Markdown renderer as the transcript.
     const question = byId("interview-question");
     question.innerHTML = step.html;
+    question.querySelectorAll("img").forEach(investigationImage);
     question.scrollTop = 0;
     const recommendation = byId("interview-recommendation");
     recommendation.hidden = !step.field.recommendation;

@@ -4,7 +4,7 @@ import { onFilePaste } from "./attachment-paste.js";
 
 const byId = id => document.getElementById(id);
 
-export function conversationHistory(history, filesUrl, error) {
+export function conversationHistory(history, filesUrl, error, previewImage) {
   function copy(label, source) {
     const control = button(label, async () => {
       try {
@@ -30,6 +30,7 @@ export function conversationHistory(history, filesUrl, error) {
   function markdown(content, html) {
     // Only the server's escaped, URL-filtered CommonMark output is inserted as HTML.
     content.innerHTML = html;
+    if (previewImage) content.querySelectorAll("img").forEach(previewImage);
     for (const code of content.querySelectorAll("pre > code")) {
       code.parentNode.after(copy("Copy code", code.textContent));
     }
@@ -75,6 +76,7 @@ export function conversationHistory(history, filesUrl, error) {
         image.alt = file.name;
         image.src = link.href + "?inline=true";
         message.append(image);
+        previewImage?.(image);
       } else if (label && file.mediaType === "video/webm") {
         const video = document.createElement("video");
         video.controls = true;

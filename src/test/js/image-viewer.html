@@ -1,0 +1,63 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="/app.css">
+<img hidden src="/wait-for-dialogs" alt="">
+<section id="transcript" tabindex="0"><div id="history"></div></section>
+<div class="ticket-report-images">
+  <a href="/files/report"><img src="/files/report" alt="Report"></a>
+  <a href="/files/task"><img src="/files/task?thumbnail=true" alt="Task"></a>
+</div>
+<output></output>
+<script type="module">
+  import { conversationHistory } from "/conversation.js";
+  import { investigationImage } from "/image-viewer.js";
+
+  const q = selector => document.querySelector(selector);
+  const history = q("#history");
+  const chat = conversationHistory(history, "/files/", null, investigationImage);
+  const upload = { id: "upload", name: "Draft.png", mediaType: "image/png" };
+  function refresh() {
+    history.replaceChildren();
+    chat.userMessage({ id: "one", attachments: [upload] }, "Review this", "");
+    const reply = chat.reply("Assistant", "Here", '<img src="/files/upload?inline=true" alt="Inline">');
+    chat.appendFiles(reply, [{ ...upload, id: "answer" }], "Download ");
+  }
+  function check(ok, message) {
+    q("output").textContent = message;
+    if (!ok) throw Error(message);
+  }
+  async function verify(selector, url) {
+    const preview = q(selector);
+    preview.click();
+    const viewer = q("dialog:modal");
+    check(viewer && document.activeElement === viewer.querySelector("button"), "Initial focus");
+    const image = viewer.querySelector("img");
+    await image.decode();
+    check(image.src === location.origin + url && image.naturalWidth === 1600 &&
+      viewer.querySelector("a[target=_blank]").href === image.src &&
+      viewer.querySelector("a[download]").href === image.src, "Original image and actions");
+    check(viewer.scrollWidth === viewer.clientWidth && viewer.scrollHeight === viewer.clientHeight &&
+      image.width && image.height && getComputedStyle(image).objectFit === "contain", "Fit");
+    refresh();
+    check(viewer.open && image.src === location.origin + url, "Refresh changed image");
+    const closed = new Promise(resolve => viewer.addEventListener("close", resolve));
+    viewer.querySelector("button").click();
+    await closed;
+    check(document.activeElement === q(selector), "Lost focus on " + selector);
+  }
+  try {
+    refresh();
+    check(q(".file-link").pathname === "/files/upload" && !q(".file-link").search, "Direct download");
+    for (const theme of ["light", "dark"]) {
+      document.documentElement.dataset.theme = theme;
+      await verify(".chat-user .image-preview", "/files/upload?inline=true");
+      await verify(".chat-content .image-preview", "/files/upload?inline=true");
+      await verify(".chat-answer > .image-preview", "/files/answer?inline=true");
+      await verify(".ticket-report-images a:first-child", "/files/report");
+      await verify(".ticket-report-images a:last-child", "/files/task");
+    }
+    q("output").textContent = "Passed";
+  } finally {
+    await fetch("/dialogs-finished");
+  }
+</script>

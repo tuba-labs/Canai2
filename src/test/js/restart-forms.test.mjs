@@ -109,6 +109,10 @@ function fixture(posts, file, width) {
       await finished.promise;
       clearTimeout(timeout);
       response.writeHead(204).end();
+    } else if (url.startsWith("/files/")) {
+      const width = url.includes("thumbnail") ? 480 : 1600;
+      response.writeHead(200, { "Content-Type": "image/svg+xml" }).end(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="900"/>`);
     } else if (url === "/dialogs-finished") {
       finished.resolve();
       response.writeHead(204).end();
@@ -289,6 +293,11 @@ test("validation restores field focus and retains help and draft values", option
 });
 
 for (const width of [390, 1200]) {
+  test("Image viewer keeps the original through refresh at " + width, options, async t => {
+    const stdout = await runBrowser(t, "image-viewer.html", [], width);
+    assert.match(stdout, /<output>Passed<\/output>/);
+  });
+
   test("Ticket conversation at " + width, options, async t => {
     const stdout = await runBrowser(t, "ticket-conversation.html", [], width);
     assert.match(stdout, new RegExp('data-width="' + width + '"'));
