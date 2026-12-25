@@ -20,10 +20,9 @@ function bindQueue(queue) {
     categories[index + 1].dataset.category ??= "";
   });
   const toggle = find("#toggle-matching");
-  const groupActions = groups.map(group => ({
+  const groupToggles = groups.map(group => ({
     category: group.dataset.category,
-    all: group.querySelector(".select-group"),
-    none: group.querySelector(".clear-group")
+    box: group.querySelector(".toggle-group")
   }));
   const notice = find("#proposal-notice");
   const decisions = new Map();
@@ -81,19 +80,22 @@ function bindQueue(queue) {
 
   const selectable = () => matches.filter(row => !row.individual);
   const selected = () => selectable().filter(row => row.box.checked);
+  function updateToggle(box, items) {
+    const count = items.filter(row => row.box.checked).length;
+    box.disabled = !items.length;
+    box.checked = count > 0 && count === items.length;
+    box.indeterminate = count > 0 && count < items.length;
+    return count;
+  }
+
   function selection() {
     if (!writable) return;
     const available = selectable();
-    const count = available.filter(row => row.box.checked).length;
+    const count = updateToggle(toggle, available);
     const byCategory = Map.groupBy(available, row => row.category);
-    for (const { category, all, none } of groupActions) {
-      const items = byCategory.get(category) ?? [];
-      all.disabled = !items.some(row => !row.box.checked);
-      none.disabled = !items.some(row => row.box.checked);
+    for (const { category, box } of groupToggles) {
+      updateToggle(box, byCategory.get(category) ?? []);
     }
-    toggle.disabled = !available.length;
-    toggle.checked = count > 0 && count === available.length;
-    toggle.indeterminate = count > 0 && count < available.length;
     find("#selection-count").textContent = count + " selected";
     for (const action of ["accept", "rewrite", "reject", "clear"]) {
       find("#" + action + "-selection").disabled = !count;
@@ -211,9 +213,8 @@ function bindQueue(queue) {
   filter();
   if (!writable) return;
   totals();
-  for (const { category, all, none } of groupActions) {
-    all.onclick = () => select(() => true, category);
-    none.onclick = () => select(() => false, category);
+  for (const { category, box } of groupToggles) {
+    box.onchange = () => select(() => box.checked, category);
   }
   toggle.onchange = () => select(() => toggle.checked);
   find("#select-matching").onclick = () => select(() => true);
