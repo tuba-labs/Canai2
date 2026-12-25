@@ -1368,6 +1368,8 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("Application test deployments")))
         .andExpect(model().attribute("showDeployNow", true))
         .andExpect(content().string(containsString("With manual button"))).andReturn();
+    assertSaveButtons(page.getResponse().getContentAsString(), "action=\"" + path + "\"",
+        "Save deployments and hooks");
     mvc.perform(submit(page, path).param("deploymentCommand", "sh deploy.sh")
             .param("deploymentTimeout", "23")).andExpect(redirectedUrl(path));
     assertThat(hooks.load(board).deployment()).isEqualTo(

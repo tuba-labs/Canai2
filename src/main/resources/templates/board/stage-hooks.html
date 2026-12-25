@@ -15,6 +15,9 @@
         <p class="board-form-error" role="alert" th:if="${hookError}"
            th:data-error-for="${hookField}" th:text="${hookError}"></p>
         <input type="hidden" name="settingsToken" th:value="${settingsToken}">
+        <div class="settings-actions settings-actions-top">
+          <button th:replace="~{board/stage-hooks :: saveHooks}"></button>
+        </div>
         <section class="settings-group" aria-labelledby="project-deployment-title">
           <h2 id="project-deployment-title">Application test deployments</h2>
           <div class="settings-row">
@@ -143,7 +146,7 @@
           </div>
         </section>
         <div class="settings-actions">
-          <button class="primary-action" type="submit">Save deployments and hooks</button>
+          <button th:fragment="saveHooks" class="primary-action" type="submit">Save deployments and hooks</button>
         </div>
       </form>
     </div>
