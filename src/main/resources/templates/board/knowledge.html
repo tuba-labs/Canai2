@@ -6,7 +6,8 @@
 <main class="settings-page knowledge-page">
   <a th:replace="~{layout :: boardBackLink}"></a>
   <h1>Knowledge</h1>
-  <p th:if="${knowledgeDisabled}" role="status">Knowledge is disabled. Products, Lessons and review
+  <p class="board-form-error" role="alert" th:if="${runError}" th:text="${runError}"></p>
+  <p th:if="${knowledgeDisabled}" role="status">Knowledge is disabled. Dreaming is paused. Products, Lessons and review
     history are read-only. Category instructions and skills remain available.
     <a th:href="@{/r/{id}/settings#jobs(id=${board.id})}">Board jobs</a></p>
   <div class="settings-shell" th:with="advice=${tab == 'lessons'},products=${tab == 'browse' or tab == 'entries' or tab == 'proposals' or tab == 'history'}">
@@ -23,7 +24,7 @@
          th:attr="aria-current=${tab == 'categories' or tab == 'removal' ? 'page' : null}">Categories</a>
       <a th:href="@{/r/{id}/knowledge/merges(id=${board.id})}"
          th:attr="aria-current=${tab == 'merges' ? 'page' : null}">Category merges</a>
-      <a th:href="@{/r/{id}/dreams(id=${board.id})}">Dreaming</a>
+      <a th:href="@{/r/{id}/settings#dreaming(id=${board.id})}">Dreaming settings</a>
     </nav>
     <div class="settings-pane">
       <p class="settings-note" th:if="${advice}">
@@ -104,19 +105,15 @@
           <section th:replace="~{fragments/proposal-queue :: queue}"></section>
           <div class="dream-history" th:if="${dreamCount > 0}">
             <h2>Dreaming</h2>
-            <section th:replace="~{board/dreams :: runs}"></section>
+            <section th:replace="~{fragments/dream-reviews :: runs}"></section>
           </div>
         </th:block>
         <th:block th:case="'history'">
-          <p class="settings-note" role="status" th:if="${history.isEmpty() and dreamDecisions.isEmpty()}">No reviewed proposals.</p>
-          <section class="settings-group" th:unless="${dreamDecisions.isEmpty()}">
+          <p class="settings-note" role="status" th:if="${history.isEmpty() and !hasDreams}">No reviewed proposals.</p>
+          <div class="dream-history" th:if="${hasDreams}">
             <h2>Dreaming decisions</h2>
-            <p th:each="decision : ${dreamDecisions}">
-              <a th:href="@{/r/{id}/dreams(id=${board.id})} + '#review-' + ${decision.id}"
-                 th:text="|${decision.label()} · ${decision.finding.action} · ${decision.finding.summary}|"></a>
-              <span class="settings-note" th:text="${decision.decided.get()}"></span>
-            </p>
-          </section>
+            <section th:replace="~{fragments/dream-reviews :: runs}"></section>
+          </div>
           <th:block th:each="item : ${history}">
             <section th:replace="~{fragments/knowledge-review :: history(${item})}"></section>
           </th:block>
@@ -149,6 +146,6 @@
 <script type="module" th:if="${tab == 'skills'}"
         th:src="@{/instruction-assistant.js}"></script>
 <script type="module" th:if="${tab == 'skills'}" th:src="@{/skill-editor.js}"></script>
-<script type="module" th:if="${tab == 'proposals' and dreamCount > 0}" th:src="@{/dreams.js}"></script>
+<script type="module" th:if="${tab == 'proposals' or tab == 'history'}" th:src="@{/dreams.js}"></script>
 </body>
 </html>

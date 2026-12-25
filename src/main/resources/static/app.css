@@ -857,6 +857,7 @@ h1 {
 #chat-menu button:hover, .chat-text-button:hover { background: var(--selected); }
 #chat-menu #trash { color: var(--error); }
 .chat-scroll { flex: 1; min-height: 0; position: relative; }
+.chat-scroll:has(#regression-context) { min-height: 12rem; }
 #transcript {
   height: 100%;
   overflow: auto;
@@ -2812,7 +2813,14 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
   color: var(--ink);
   font: inherit;
 }
-#dreaming input[type=checkbox] { width: 1.1rem; margin: 0; accent-color: var(--green); }
+#dreaming { scroll-margin-block-start: 5rem; }
+#dreaming :is(#dream-run, [action$="/settings/dreaming"]) .settings-control > .settings-toggle {
+  margin-inline-end: .85rem;
+}
+#dream-categories { max-height: 12rem; overflow-y: auto; overflow-wrap: anywhere; }
+#dream-categories .settings-toggle { display: flex; align-items: baseline; }
+#dream-range { max-width: 100%; }
+#dreaming input[type=checkbox] { flex-shrink: 0; width: 1.1rem; margin: 0; accent-color: var(--green); }
 .knowledge-page details summary { cursor: pointer; font-weight: 600; }
 .lesson-delete summary, .lesson-delete button, .knowledge-page .category-delete { color: var(--error); }
 .knowledge-review .settings-control > button { margin-top: .55rem; }

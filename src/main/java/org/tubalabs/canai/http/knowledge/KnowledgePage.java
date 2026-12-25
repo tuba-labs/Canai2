@@ -102,18 +102,20 @@ class KnowledgePage {
   private void findings(ModelAndView page, BoardBaseDbo board, String tab) throws IOException {
     final List<Report> reports = dreams.history(board);
     final List<DreamReviewDbo> decisions = reports.stream().flatMap(run -> run.history().stream())
+        .filter(row -> row.decided().isPresent())
         .filter(item -> item.state() == State.AUTOMATIC || item.state() == State.ACCEPTED
             || item.result().filter(value -> value == DreamReviewDbo.Result.SAVED).isPresent())
         .sorted(Comparator.comparing((DreamReviewDbo row) -> row.decided().orElseThrow())
             .reversed()).toList();
     final Map<UUID, DreamReviewDbo> approvals = new LinkedHashMap<>();
     decisions.forEach(row -> approvals.putIfAbsent(row.entry(), row));
-    page.addObject("approvals", approvals).addObject("dreamDecisions", decisions)
+    page.addObject("approvals", approvals).addObject("hasDreams", !reports.isEmpty())
         .addObject("dreamCount", reports.stream().flatMap(run -> run.reviews().stream())
             .filter(DreamReviewDbo::open).count());
-    if (tab.equals("proposals")) {
+    if (tab.equals("proposals") || tab.equals("history")) {
       final List<String> categories = knowledge.forBoard(board).listCategories();
-      page.addObject("reports", reports.stream().filter(run -> !run.groups().isEmpty()).toList())
+      page.addObject("reports", tab.equals("history") ? reports
+          : reports.stream().filter(run -> !run.groups().isEmpty()).toList())
           .addObject("categories", categories)
           .addObject("settingsToken", page.getModel().get("token"))
           .addObject("instructions", knowledge.forBoard(board).categoryInstructions(categories)

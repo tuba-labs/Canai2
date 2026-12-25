@@ -89,6 +89,12 @@ public final class DreamReports {
     return reports;
   }
 
+  public Report report(BoardBaseDbo board, UUID run) throws IOException {
+    final DreamJournal journal = new DreamJournal(directory(board));
+    return new Report(journal.run(run), journal.checks(run), journal.reviews(run),
+        journal.complete(run));
+  }
+
   public DreamInvestigation investigation(BoardBaseDbo board, UUID run, UUID review)
       throws IOException {
     memories.requireEnabled(board);

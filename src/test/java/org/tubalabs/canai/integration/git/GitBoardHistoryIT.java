@@ -9,6 +9,7 @@ import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -182,6 +183,11 @@ class GitBoardHistoryIT {
     }
     commit(root);
     final String initial = evidence.head(root);
+    assertThat(evidence.before(root, initial, Instant.EPOCH)).isEmpty();
+    final Instant committed = Instant.ofEpochSecond(Long.parseLong(
+        run(root, "show", "-s", "--format=%ct", initial).require("Read commit time")));
+    assertThat(evidence.before(root, initial, committed)).isEmpty();
+    assertThat(evidence.before(root, initial, committed.plusSeconds(1))).isEqualTo(initial);
     Files.createDirectories(root.resolve(next));
     Files.writeString(root.resolve(next).resolve("ticket.yml"), "next");
     Files.writeString(root.resolve(next).resolve("feedback.md"), "feedback");
@@ -192,6 +198,8 @@ class GitBoardHistoryIT {
     Files.createDirectories(dream);
     Files.writeString(dream.resolve("ticket.yml"), "type: \"DREAMING\"\n");
     commit(root);
+    assertThat(evidence.changedPaths(root, initial, evidence.head(root)))
+        .contains(next + "/ticket.yml").doesNotContain(first + "/ticket.yml");
     assertThat(evidence.archives(root, "", initial)).containsExactly(first);
     assertThat(evidence.archives(root, "", evidence.head(root))).containsExactly(first, next);
     assertThat(evidence.archives(root, initial, evidence.head(root))).containsExactly(next);

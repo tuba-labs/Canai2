@@ -244,9 +244,14 @@ public class BoardSettingsManager {
 
   public void saveDreaming(BoardBaseDbo board, boolean enabled, String start, String end,
       DreamApprovalDbo approval) throws IOException {
+    saveDreaming(board, enabled, start, end, approval, dreaming(board).jobs());
+  }
+
+  public void saveDreaming(BoardBaseDbo board, boolean enabled, String start, String end,
+      DreamApprovalDbo approval, DreamJobsDbo jobs) throws IOException {
     synchronized (branchLock(board)) {
       store.saveDreaming(board,
-          new DreamSettingsDbo(board.gitPath(), enabled, start, end, false, approval));
+          new DreamSettingsDbo(board.gitPath(), enabled, start, end, false, approval, jobs));
     }
   }
 

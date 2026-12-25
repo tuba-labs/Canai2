@@ -3786,6 +3786,37 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void retainsPricedDreamingExchangesAfterArchival(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired ModelPricingService pricing) throws Exception {
+    registerBoard("nightly", "Dreaming costs", true);
+    pricing.save(new ModelPricingDbo("codex", "gpt-6.3-astra", "8", "0.40", "40"));
+    final TicketGitRepoStorage store = all.forBoard(boards.find("nightly").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", new AIModel("gpt-6.3-astra"),
+        AIEffort.HIGH);
+    final TicketDbo ticket = store.registerDream(new TicketDraft("Discover", "All data",
+        TicketPriority.LOW, true, engine, engine).toBuilder().type(TicketType.DREAMING).build(),
+        key -> {});
+    final TicketId id = ticket.id();
+    final TicketPromptRequestDbo request = store.prompts().create(id, PromptType.DREAMING,
+        engine, "Pinned files", Optional.empty());
+    store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true,
+        "Reviewed files", request.timestamp(), Optional.of(engine),
+        Optional.of(new TokenUsage(1_000_000, OptionalLong.of(800_000), 100_000)),
+        Optional.empty()));
+    store.tickets().saveTicket(ticket.toBuilder().status(TicketStatus.DONE)
+        .ticketSubState(Optional.empty()).ready(false).build());
+    final String path = "/r/nightly/tickets/" + id + "/ai-history";
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Dreaming")))
+        .andExpect(content().string(containsString("1,100,000 tokens")))
+        .andExpect(content().string(containsString("Saved pricing")))
+        .andExpect(content().string(containsString("$5.92")));
+    mvc.perform(get(path + "/" + request.id())).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Reviewed files")));
+  }
+
+  @Test
   void loadsOnlyExpandedMessagesAcrossRetriesAndArchive(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
     registerBoard("exchanges", "History", true);

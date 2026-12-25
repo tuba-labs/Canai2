@@ -20,10 +20,11 @@
     Category: ["First", "Second"], "Work type": ["IMPLEMENTATION", "TEST_FEATURE"],
     Harness: ["Local"], Model: ["Example"], Effort: ["HIGH"]
   };
+  const dream = {start: hour, end: hour + 1000, priced: 1, samples: 1, knownCache: 1, usd: 1.25};
   const snapshot = {
     from: 0, to: 7 * hour, at: 7 * hour, executions: [0, hour], choices,
-    groups: {Category: {First: totals}, Model: {Second: totals}}, totals,
-    dreaming: [], resources: {}, trend: {}, tools: {}, internal: {}, skills: {}
+    groups: {Category: {First: totals}, Model: {Second: totals}, "Work type": {DREAMING: dream}}, totals,
+    dreaming: [dream], resources: {}, trend: {}, tools: {}, internal: {}, skills: {}
   };
   const calls = [];
   let rejectPeriod = false;
@@ -39,6 +40,11 @@
   };
   await import("/dashboard.js");
   await tick();
+  check(!$("#dreaming").hidden && $("#dream-count").textContent === "1 run"
+    && $("#dream-cost").textContent.includes("$1.25")
+    && $("#dream-history").textContent.includes("Completed")
+    && $("#dream-history").textContent.includes("$1.25"), "Dreaming usage and costs");
+  snapshot.dreaming = [];
   check($("#group input:checked").value === "Category"
       && $("#group").querySelectorAll("label > input[name=group]").length === 5, "Group defaults");
   $('#group [value="Model"]').click();

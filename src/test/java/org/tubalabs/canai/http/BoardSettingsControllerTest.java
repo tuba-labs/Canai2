@@ -22,6 +22,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
@@ -85,6 +86,7 @@ import org.tubalabs.canai.app.report.video.YouTubeSettings;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
+import org.tubalabs.canai.app.settings.DreamSettingsDbo;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.settings.appearance.BoardTheme;
 import org.tubalabs.canai.app.startup.StartupChecks;
@@ -531,7 +533,7 @@ class BoardSettingsControllerTest {
     final String save = path + "/dreaming";
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
     assertThat(page.getResponse().getContentAsString()).contains("02:00", "05:00",
-        "Require manual approval", "Automatic deletions and category merges",
+        "Require manual approval", "Allow automatic deletion and category merges",
         "data-settings-panel=\"dreaming\"", "Run Dreaming now",
         "/r/night/settings/prompts?type=DREAMING");
     mvc.perform(get(path + "/prompts").param("type", "DREAMING")).andExpect(status().isOk())
@@ -579,9 +581,28 @@ class BoardSettingsControllerTest {
     assertThat(settings.dreaming(board).start()).isEqualTo("23:00");
     assertThat(settings.dreaming(board.toBuilder().gitPath("different").build()).enabled())
         .isFalse();
-    mvc.perform(get("/r/night/dreams")).andExpect(status().isOk())
-        .andExpect(content().string(containsString("No dreams recorded")))
-        .andExpect(content().string(containsString("Run Dreaming now")));
+    mvc.perform(get("/r/night/dreams")).andExpect(redirectedUrl("/r/night/knowledge/proposals"));
+    assertThat(html).contains("Scheduled jobs", "Changes only", "name=\"allCategories\"",
+        "type=\"date\"", "name=\"jobs\"")
+        .doesNotContain("class=\"dream-history\"", "data-rewrite");
+    mvc.perform(submit(page, save).param("start", "22:00").param("end", "03:00")
+        .param("enabled", "true").param("scheduleChoices", "true")
+        .param("scheduledJobs", "DISCOVER", "ORGANIZE")
+        .param("approvalChoices", "true").param("manualLessons", "true")
+        .param("deletions", "true")).andExpect(redirectedUrl(path + "#dreaming"));
+    final DreamSettingsDbo saved = settings.dreaming(board);
+    assertThat(saved.jobs().discover()).isTrue();
+    assertThat(saved.jobs().cleanUp()).isFalse();
+    assertThat(saved.jobs().organize()).isTrue();
+    assertThat(saved.jobs().changesOnly()).isFalse();
+    assertThat(saved.approval().lessons()).isFalse();
+    assertThat(saved.approval().products()).isTrue();
+    assertThat(saved.approval().deletions()).isTrue();
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("22:00")));
+    mvc.perform(submit(page, run).param("range", "DATE").param("jobs", "DISCOVER")
+        .param("allCategories", "on")).andExpect(redirectedUrl(path + "#dreaming"))
+        .andExpect(flash().attribute("runField", "since"));
     settings.saveDreaming(board, false, "02:00", "05:00", false);
     settings.saveBoardSettings(board, BoardSettingsDbo.builder()
         .testingBranch(Optional.of("test")).suggestedInvestigationEngine(
@@ -589,7 +610,12 @@ class BoardSettingsControllerTest {
     doReturn(true).when(harness).enabled();
     when(source.refresh(any(), any(), eq("test"))).thenReturn("a".repeat(40));
     when(evidence.head(any())).thenReturn("b".repeat(40));
-    final String ticket = mvc.perform(submit(page, run)).andExpect(status().is3xxRedirection())
+    mvc.perform(submit(page, run).param("jobs", "CLEAN_UP").param("range", "CHANGES")
+        .param("allCategories", "on")).andExpect(redirectedUrl(path + "#dreaming"))
+        .andExpect(flash().attributeExists("runNotice"));
+    final String ticket = mvc.perform(submit(page, run).param("jobs", "DISCOVER", "ORGANIZE")
+        .param("range", "ALL").param("allCategories", "on"))
+        .andExpect(status().is3xxRedirection())
         .andReturn().getResponse().getRedirectedUrl();
     assertThat(ticket).startsWith("/r/night/tickets/CA-");
     mvc.perform(submit(page, run)).andExpect(redirectedUrl(ticket));

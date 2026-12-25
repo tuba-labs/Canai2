@@ -49,6 +49,7 @@ let latestReview;
 let creationUpdates = new AbortController();
 
 function follow() {
+  if (byId("regression-context")) return;
   if (pinned && !document.querySelector(".image-viewer:modal")) {
     transcript.scrollTop = transcript.scrollHeight;
   }
@@ -56,6 +57,7 @@ function follow() {
 }
 
 transcript.addEventListener("scroll", () => {
+  if (byId("regression-context")) return;
   pinned = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 65;
   jump.hidden = pinned;
 });
@@ -621,7 +623,8 @@ if (page.dataset.draft === "true") {
     text.dispatchEvent(new Event("input", { bubbles: true }));
   }
   history.append(element("p", "Send your first message to save this investigation.", "chat-info"));
-  text.focus();
+  if (byId("regression-context")) transcript.focus({ preventScroll: true });
+  else text.focus();
 } else {
   connect();
 }

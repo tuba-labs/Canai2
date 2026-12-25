@@ -42,9 +42,27 @@ final class DreamJournal {
 
   void pin(TicketId ticket, DreamScope scope, boolean automatic,
       Map<String, List<String>> alternateNames) throws IOException {
+    if (scope.task().flatMap(DreamTaskDbo::range).isPresent()) {
+      final DreamInputs inputs = new DreamInputs(scope.id(), scope.fromTesting(), scope.base(),
+          scope.archives(), scope.checks(), scope.files());
+      files.writeText(inputPath(scope.id()), new ObjectMapper().writeValueAsString(inputs));
+    }
     write(planPath(ticket), new DreamPlanDbo(ticket, scope.id(), scope.at(), scope.testing(),
         scope.history(), scope.catalog().revision(), automatic, scope.discovery(), alternateNames,
         scope.task()));
+  }
+
+  private Path inputPath(UUID id) {
+    return root.resolve(".tickets").resolve(id + ".inputs.json");
+  }
+
+  DreamInputs inputs(UUID id) throws IOException {
+    final DreamInputs inputs = new ObjectMapper().readValue(files.text(inputPath(id)),
+        DreamInputs.class);
+    if (!inputs.run().equals(id)) {
+      throw new IOException("Dreaming scope mismatch.");
+    }
+    return inputs;
   }
 
   DreamPlanDbo plan(TicketId ticket) throws IOException {

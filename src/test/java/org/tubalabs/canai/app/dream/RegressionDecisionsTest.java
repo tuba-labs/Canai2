@@ -146,8 +146,8 @@ class RegressionDecisionsTest {
         "", products.current().revision(), "Testing branch", "Checked board filters.", true),
         List.of(), List.of(item));
     journal.finish(run);
-    history = "/r/" + id + "/dreams";
-    action = history + "/" + run + "/" + review;
+    history = "/r/" + id + "/knowledge/";
+    action = "/r/" + id + "/dreams/" + run + "/" + review;
   }
 
   private DreamReviewDbo saved() throws IOException {
@@ -155,7 +155,8 @@ class RegressionDecisionsTest {
   }
 
   private String page() throws Exception {
-    return mvc.perform(get(history).session(session)).andExpect(status().isOk()).andReturn()
+    final String tab = saved().open() ? "proposals" : "history";
+    return mvc.perform(get(history + tab).session(session)).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString(StandardCharsets.UTF_8);
   }
 
@@ -183,6 +184,10 @@ class RegressionDecisionsTest {
     final String chat = mvc.perform(get(draft).session(session)).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
     assertThat(chat).contains("Dreaming · " + saved().finding().summary(), "#review-" + review)
+        .containsSubsequence("id=\"regression-context\"", "Approved requirement", REQUIREMENT,
+            "Evidence", EVIDENCE, "src/Board.java", "id=\"composer\"")
+        .containsPattern("id=\"chat-message\"[^>]*></textarea>");
+    assertThat(chat.substring(chat.indexOf("id=\"composer\"")))
         .doesNotContain(REQUIREMENT, EVIDENCE, "src/Board.java");
     assertThat(reports.investigation(board, run, review).snapshot().evidence())
         .contains(REQUIREMENT, EVIDENCE, "src/Board.java");

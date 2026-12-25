@@ -41,7 +41,9 @@
          th:remove="${editorTicket == null ? 'tag' : 'none'}">
   <p class="ticket-notice" th:if="${editorTicket != null && editorTicket.type.name() == 'DREAMING'}">
     Dreaming reviews board knowledge with the investigation engine.
-    <a th:href="@{/r/{id}/dreams(id=${board.id})}">Review dreams</a>
+    <a th:href="@{/r/{id}/knowledge/proposals(id=${board.id})}">Proposed findings</a>
+    <a th:href="@{/r/{id}/knowledge/history(id=${board.id})}">Decision history</a>
+    <a th:href="@{/r/{id}/settings#dreaming(id=${board.id})}">Dreaming settings</a>
   </p>
   <p class="ticket-notice" th:if="${editorTicket != null && editorTicket.health.isPresent()}">
     <span th:text="${editorTicket.health.get().progress()}"></span>
