@@ -4,16 +4,18 @@ import test from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { runInNewContext } from "node:vm";
 import { watchInvestigation } from "../../main/resources/static/investigation-events.js";
+import { watchView } from "../../main/resources/static/live-view.js";
 
 const script = new URL("../../main/resources/static/investigation-worker.js", import.meta.url);
 
-function browser() {
-  const self = { location: { href: "http://canai.test/investigation-worker.js" } };
+function browser(name = "fixture") {
+  const self = { name, location: { href: "http://canai.test/investigation-worker.js" } };
   const streams = [];
   const timers = new Set();
   class EventSource {
     handlers = {};
     constructor(url) {
+      assert.equal(url.searchParams.get("scope"), name);
       this.keys = url.searchParams.getAll("watch");
       streams.push(this);
     }
@@ -107,7 +109,49 @@ test("a joiner sees cached history as interrupted until the fresh snapshot arriv
   assert.deepEqual(joining.messages.at(-1), { type: "conversation", data: current });
 });
 
+function displayScope(t) {
+  const dataset = { displayScope: "fixture" };
+  globalThis.document = { getElementById: () => ({ dataset }) };
+  t.after(() => { delete globalThis.document; });
+  return dataset;
+}
+
+test("renewal separates both live and cached views from the previous display scope", async t => {
+  const dataset = displayScope(t);
+  const page = globalThis.window = new EventTarget();
+  const ports = [];
+  globalThis.SharedWorker = class {
+    constructor(url, { name }) {
+      this.port = { name, addEventListener() {}, postMessage() {}, close() { this.closed = true; } };
+      ports.push(this.port);
+    }
+  };
+  const snapshot = { revision: "new", history: [], preview: {}, progress: {} };
+  t.mock.method(globalThis, "fetch", async () => Response.json(snapshot));
+  const received = [];
+  const live = watchView("board:a", data => received.push(data));
+  const chat = watchInvestigation("a", "chat", (_, data) => received.push(data.revision));
+  t.after(() => {
+    page.dispatchEvent(new Event("pagehide"));
+    chat.close();
+    delete globalThis.window;
+    delete globalThis.SharedWorker;
+  });
+  const pending = live.fallback();
+  dataset.displayScope = "renewed";
+  page.dispatchEvent(new Event("canai-connected"));
+  await setImmediate();
+  assert.deepEqual(ports.map(p => p.name), ["fixture", "fixture", "renewed", "renewed"]);
+  assert.ok(ports[0].closed && ports[1].closed);
+  ports[0].onmessage({ data: { type: "init", data: "stale" } });
+  ports[1].onmessage({ data: { type: "conversation", data: { revision: "stale" } } });
+  ports[2].onmessage({ data: { type: "init", data: "current" } });
+  assert.equal(pending(), false);
+  assert.deepEqual(received, ["new", "current"]);
+});
+
 test("recovery cannot reopen hidden or permanently closed worker subscriptions", t => {
+  displayScope(t);
   const page = globalThis.window = new EventTarget();
   const ports = [];
   globalThis.SharedWorker = class {
@@ -147,6 +191,7 @@ test("a fresh subscription skips the cache and retires queued stream events for 
 });
 
 test("acknowledged writes keep a responsive stream and read once if the stream stalls", async t => {
+  displayScope(t);
   globalThis.window = new EventTarget();
   const ports = [];
   globalThis.SharedWorker = class {
@@ -263,18 +308,54 @@ test("all live views share a stream and require an ordered init on reconnect", (
   const keys = ["nav:all", "board:a", "progress:a", "repair:a:id", "review:a", "a/chat"];
   const tabs = keys.map(tab);
   const source = flush();
-  assert.deepEqual(source.keys, keys);
-  keys.forEach(key => source.send("init", key, "initial", 1));
-  source.send("update", "board:a", "new", 2);
-  source.send("update", "board:a", "stale", 2);
+  assert.deepEqual(source.keys, ["1!nav:all", "2!board:a", "3!progress:a", "4!repair:a:id",
+    "5!review:a", "a/chat"]);
+  const board = source.keys[1];
+  source.keys.forEach(key => source.send("init", key, "initial", 1));
+  source.send("update", board, "new", 2);
+  source.send("update", board, "stale", 2);
   assert.deepEqual(tabs[1].messages.map(m => m.data), ["initial", "new"]);
   assert.equal(tabs[5].messages[0].type, "conversation");
-  source.send("update", "board:a", "gap", 4);
+  source.send("update", board, "gap", 4);
   const next = flush();
   assert.ok(source.closed);
-  next.send("init", "board:a", "restored", 1);
-  source.send("update", "board:a", "old", 3);
+  next.send("init", board, "restored", 1);
+  source.send("update", board, "old", 3);
   assert.deepEqual(tabs[1].messages.map(m => m.data), ["initial", "new", undefined, "restored"]);
+});
+
+test("same-board tabs keep independent bases across connection loss and a single reload", () => {
+  const { tab, flush } = browser();
+  const open = () => tab({ key: "board:a", fresh: true });
+  const first = open();
+  const second = open();
+  const old = flush();
+  const [left, right] = old.keys;
+  assert.notEqual(left, right);
+  old.send("init", left, "first", 1);
+  old.send("init", right, "second", 1);
+  old.send("update", right, "only second", 2);
+  old.onerror();
+  const restored = flush();
+  restored.send("init", left, "first restored", 1);
+  restored.send("init", right, "second restored", 1);
+  second.leave();
+  const reload = open();
+  restored.send("update", right, "stale", 2);
+  const current = flush();
+  const replacement = current.keys[1];
+  assert.notEqual(replacement, right);
+  current.send("init", left, "still open", 1);
+  current.send("init", replacement, "reloaded", 1);
+  current.send("update", left, "live", 2);
+  assert.deepEqual(first.messages.map(m => m.data),
+    ["first", undefined, "first restored", "still open", "live"]);
+  assert.deepEqual(second.messages.map(m => m.data),
+    ["second", "only second", undefined, "second restored"]);
+  assert.deepEqual(reload.messages.map(m => m.data), ["reloaded"]);
+  first.disconnect();
+  reload.leave();
+  assert.ok(flush().closed);
 });
 
 test("a transcript delta preserves the prefix and replaces revised turns for late joiners", () => {

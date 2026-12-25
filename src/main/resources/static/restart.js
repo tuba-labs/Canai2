@@ -160,7 +160,8 @@ async function read(url) {
       !["NORMAL", "TICKETS", "AI", "RESTARTING"].includes(notice.status.phase)) {
     throw new Error("Invalid availability response");
   }
-  return { notice, token: response.headers.get("X-Canai-Token") };
+  return { notice, token: response.headers.get("X-Canai-Token"),
+    display: response.headers.get("X-Canai-Display") };
 }
 
 async function session() {
@@ -170,6 +171,10 @@ async function session() {
   const renew = () => read(state.session);
   const next = await (navigator.locks ? navigator.locks.request("canai-session", renew) : renew());
   installToken(next.token);
+  if (next.display && next.display !== state.displayScope) {
+    state.displayScope = next.display;
+    next.displayChanged = true;
+  }
   renewSession = false;
   return next;
 }
@@ -226,7 +231,8 @@ async function check(forWrite, shared) {
     }
     if (generation !== restartGeneration) return;
     const { status, heading, detail } = next.notice;
-    const reconnect = failures > 0 || status.instance !== state.instance || frozen();
+    const reconnect = next.displayChanged || failures > 0 ||
+      status.instance !== state.instance || frozen();
     failures = 0;
     diagnostics.recovered();
     unavailable = null;

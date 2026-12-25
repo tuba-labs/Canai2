@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
@@ -12,7 +13,6 @@ import org.springframework.ui.ExtendedModelMap;
 import org.springframework.web.servlet.ModelAndView;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
-import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress.Estimate;
@@ -26,7 +26,7 @@ import org.tubalabs.canai.http.ticket.ReleaseCandidatePage;
 @RequiredArgsConstructor
 public final class LiveViews {
   private final NavigationCounts navigation;
-  private final BoardBaseService boards;
+  private final DisplaySession display;
   private final BoardTicketManager tickets;
   private final BoardOverviewCache overviews;
   private final BoardController controller;
@@ -36,12 +36,12 @@ public final class LiveViews {
 
   public LiveView subscribe(String key, String path) throws IOException {
     if (key.equals("nav:all")) {
-      return navigation.subscribe();
+      return navigation.subscribe(display.navigation());
     }
     final String[] parts = key.split(":", 3);
-    final BoardBaseDbo board = boards.find(parts[1]).orElseThrow();
+    final BoardBaseDbo board = display.board(parts[1]);
     final String value = parts.length > 2 ? parts[2] : "";
-    return switch (parts[0]) {
+    final LiveView.Reader reader = switch (parts[0]) {
       case "board" -> board(board, path, value.isEmpty()
           ? Optional.empty() : Optional.of(UUID.fromString(value)));
       case "progress" -> estimates(board);
@@ -62,11 +62,12 @@ public final class LiveViews {
       });
       default -> throw new IllegalArgumentException("Unknown subscription");
     };
+    return new LiveView(Set.of(board.id()), reader);
   }
 
-  private LiveView fragment(BoardBaseDbo board, boolean review,
+  private LiveView.Reader fragment(BoardBaseDbo board, boolean review,
       Function<TicketGitRepoStorage, String> render) {
-    return new LiveView() {
+    return new LiveView.Reader() {
       private UUID revision;
       private String last;
       private boolean aiOnly;
@@ -92,8 +93,8 @@ public final class LiveViews {
     };
   }
 
-  private LiveView estimates(BoardBaseDbo board) {
-    return new LiveView() {
+  private LiveView.Reader estimates(BoardBaseDbo board) {
+    return new LiveView.Reader() {
       private Map<String, Estimate> previous;
 
       @Override
@@ -117,8 +118,8 @@ public final class LiveViews {
   private record BoardUpdate(UUID instance, String html) {
   }
 
-  private LiveView board(BoardBaseDbo board, String path, Optional<UUID> creation) {
-    return new LiveView() {
+  private LiveView.Reader board(BoardBaseDbo board, String path, Optional<UUID> creation) {
+    return new LiveView.Reader() {
       private BoardController.Inputs inputs;
       private BoardPoll.View previous;
 

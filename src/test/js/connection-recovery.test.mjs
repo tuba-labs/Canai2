@@ -59,7 +59,8 @@ test("board reads continue offline, stop during restart and discard outdated res
     if (offline) throw new TypeError("private-cause");
     if (url === state.session) sessions++;
     return Response.json({ status: { phase, instance }, heading: phase === "NORMAL" ? "" : phase,
-      detail: "" }, { headers: { "X-Canai-Token": "private-session" } });
+      detail: "" }, { headers: { "X-Canai-Token": "private-session",
+        "X-Canai-Display": "renewed-partition" } });
   });
   await import("../../main/resources/static/board-poll.js");
   const { mutate } = await import("../../main/resources/static/restart.js");
@@ -119,6 +120,7 @@ test("board reads continue offline, stop during restart and discard outdated res
   assert.equal(sessions, 1);
   assert.equal(reads, 12);
   assert.equal(state.instance, "two");
+  assert.equal(state.displayScope, "renewed-partition");
   now += 60000;
   prior.reject(new Error("private-outdated"));
   await old;

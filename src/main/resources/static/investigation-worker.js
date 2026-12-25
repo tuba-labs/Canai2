@@ -1,5 +1,6 @@
-// One connection for this browser origin. A tab owns a port, never the stream.
+// One connection per server-issued display scope. Each display port has its own delta base.
 const topics = new Map();
+let nextPort = 0;
 let source;
 let timer;
 
@@ -26,6 +27,7 @@ function connect() {
   source?.close();
   const url = new URL("./investigation-events", self.location.href);
   url.searchParams.set("live", "1");
+  url.searchParams.set("scope", self.name);
   for (const [key, topic] of topics) {
     topic.revision = 0;
     url.searchParams.append("watch", key);
@@ -87,7 +89,8 @@ self.onconnect = ({ ports: [port] }) => {
       if (!source) schedule();
       return;
     }
-    key = data.key ?? data;
+    const requested = data.key ?? data;
+    key = requested.includes("/") ? requested : ++nextPort + "!" + requested;
     let topic = topics.get(key);
     if (!topic) {
       // Keep the subscription URL within HTTP request header limits.

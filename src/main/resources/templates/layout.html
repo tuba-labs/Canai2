@@ -118,7 +118,7 @@
   <div id="restart-notice" role="status" aria-live="polite" aria-atomic="true"
        th:hidden="${restart.heading.isEmpty()}"
        th:attr="data-phase=${restart.status.phase.name()},data-instance=${restart.status.instance},
-                data-ai-paused=${restart.status.aiPaused},
+                data-ai-paused=${restart.status.aiPaused},data-display-scope=${displayScope},
                 data-status=@{/restart/status},data-session=@{/restart/session}">
     <strong th:text="${restart.heading}"></strong>
     <span th:text="${restart.detail}"></span>

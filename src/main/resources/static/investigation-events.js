@@ -1,4 +1,5 @@
 import { connectionDiagnostics } from "./connection-diagnostics.js";
+import { displayWorker } from "./display-worker.js";
 
 // The fallback also avoids holding one HTTP/1.1 connection per tab.
 function pollSnapshot(board, chat, receive, observeRestart) {
@@ -87,8 +88,7 @@ export function watchInvestigation(board, chat, receive, options = {}) {
     if (!useWorker) return fallback();
     disconnect();
     try {
-      // Older workers only understand a string subscription and can replay stale history.
-      const channel = new SharedWorker(new URL("./investigation-worker.js?v=3", import.meta.url));
+      const channel = displayWorker();
       worker = channel;
       channel.port.onmessage = ({ data }) => {
         if (worker !== channel) return;
@@ -134,6 +134,7 @@ export function watchInvestigation(board, chat, receive, options = {}) {
 
   function recover() {
     restarting = false;
+    useWorker = typeof SharedWorker === "function";
     refresh();
   }
 

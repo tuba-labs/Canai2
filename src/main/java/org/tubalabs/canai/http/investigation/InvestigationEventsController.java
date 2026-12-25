@@ -23,10 +23,10 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
-import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.investigation.InvestigationRoom.Signal;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.http.DisplaySession;
 import org.tubalabs.canai.http.LiveViews;
 
 @RestController
@@ -34,12 +34,12 @@ import org.tubalabs.canai.http.LiveViews;
 @Slf4j
 class InvestigationEventsController {
   private final StartupChecks startup;
-  private final BoardBaseService boards;
   private final InvestigationAccess investigations;
   private final InvestigationStream stream;
   private final InvestigationView view;
   private final RestartAdmission admission;
   private final LiveViews views;
+  private final DisplaySession display;
   private final BoardTicketManager tickets;
 
   /** A short read for browsers that cannot share a worker. */
@@ -50,7 +50,7 @@ class InvestigationEventsController {
       throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
     }
     try {
-      final BoardBaseDbo board = boards.find(id).orElseThrow();
+      final BoardBaseDbo board = display.board(id);
       final Signal update = investigations.room(board, key).await(-1, -1);
       return ResponseEntity.ok().cacheControl(CacheControl.noStore())
           .body(view.snapshot(board, update));
@@ -68,6 +68,11 @@ class InvestigationEventsController {
     if (watch.isEmpty() || watch.size() > 64) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
     }
+    // A surviving worker may reconnect after a session change. Never send it the new view.
+    final String scope = request.getParameter("scope");
+    if (scope != null && !scope.equals(display.partition())) {
+      return stream.open(Map.of(), watch);
+    }
     final boolean live = "1".equals(request.getParameter("live"));
     final Map<String, StreamFeed> feeds = new LinkedHashMap<>();
     final List<String> missing = new ArrayList<>();
@@ -75,8 +80,10 @@ class InvestigationEventsController {
       final int split = key.indexOf('/');
       if (live && split < 0 && key.indexOf(':') > 0 && !key.endsWith(":")) {
         try {
+          // The optional port number routes replies only. Resolve access from the request.
+          final String topic = key.replaceFirst("^[0-9]+!", "");
           feeds.put(key, new DisplayFeed(tickets.changes(), admission,
-              views.subscribe(key, request.getContextPath())));
+              views.subscribe(topic, request.getContextPath())));
         } catch (final IOException | IllegalArgumentException | NoSuchElementException e) {
           missing.add(key);
         }
@@ -87,7 +94,7 @@ class InvestigationEventsController {
       }
       try {
         final UUID chat = UUID.fromString(key.substring(split + 1));
-        final BoardBaseDbo board = boards.find(key.substring(0, split)).orElseThrow();
+        final BoardBaseDbo board = display.board(key.substring(0, split));
         if (investigations.exists(board, chat)) {
           feeds.put(key, stream.conversation(investigations.feed(board, chat), live));
         } else {

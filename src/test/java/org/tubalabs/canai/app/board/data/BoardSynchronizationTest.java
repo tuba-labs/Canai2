@@ -26,6 +26,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
@@ -263,7 +264,7 @@ class BoardSynchronizationTest {
   }
 
   @Test
-  void publishesBothIndexesAfterIncomingAdvance(@TempDir Path home) throws IOException {
+  void publishesBothIndexesAfterIncomingAdvance(@TempDir Path home) throws Exception {
     final BoardBaseService boards = registrations(new CanaiRuntimeDirectory(home.toString(), ""));
     final BoardBaseDbo board = register(boards, "one", "source");
     final BoardMemoryManager knowledge = new BoardMemoryManager(boards);
@@ -283,22 +284,23 @@ class BoardSynchronizationTest {
     final TicketDbo move = store.tickets().createTicket(draft);
     final TicketDbo remove = store.tickets().createTicket(draft);
     final TicketGitRepoStorage previous = store.display();
-    final long revision = tickets.changes().revision();
     final String local = remote.history.checkpoint(data, board.gitPath());
     final String head = remote.remoteChange();
-    doAnswer(call -> {
-      remote.history.advance(data, local, head);
-      final TicketGitRepoStorage incoming = new TicketGitRepoStorage(data, new IdGenerator(),
-          Clock.systemUTC(), () -> null);
-      incoming.tickets().saveTicket(move.toBuilder().status(TicketStatus.DONE).build());
-      incoming.deletion().delete(remove.id(), remove.version(), ignored -> {});
-      incoming.tickets().createTicket(draft.toBuilder().title("Incoming").build());
-      assertThat(store.display().tickets().listActive()).hasSize(2);
-      assertThat(tickets.changes().revision()).isEqualTo(revision);
-      return null;
-    }).when(history).advance(data, local, head);
-    sync.synchronize(board);
-    assertThat(tickets.changes().revision()).isGreaterThan(revision);
+    try (final DisplayChanges.Subscription watch = tickets.changes().subscribe(Set.of(board.id()))) {
+      doAnswer(call -> {
+        remote.history.advance(data, local, head);
+        final TicketGitRepoStorage incoming = new TicketGitRepoStorage(data, new IdGenerator(),
+            Clock.systemUTC(), () -> null);
+        incoming.tickets().saveTicket(move.toBuilder().status(TicketStatus.DONE).build());
+        incoming.deletion().delete(remove.id(), remove.version(), ignored -> {});
+        incoming.tickets().createTicket(draft.toBuilder().title("Incoming").build());
+        assertThat(store.display().tickets().listActive()).hasSize(2);
+        assertThat(watch.await(0)).isFalse();
+        return null;
+      }).when(history).advance(data, local, head);
+      sync.synchronize(board);
+      assertThat(watch.await(0)).isTrue();
+    }
     verify(history).checkpoint(data, board.gitPath());
     verify(history).synchronize(eq(data), any(), eq(local));
     assertThat(sync.problem(board)).isEmpty();

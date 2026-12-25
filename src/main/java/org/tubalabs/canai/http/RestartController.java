@@ -12,6 +12,7 @@ import org.tubalabs.canai.app.restart.RestartAdmission;
 @RequiredArgsConstructor
 class RestartController {
   private final RestartAdmission admission;
+  private final DisplaySession display;
 
   @GetMapping("/restart/status")
   ResponseEntity<RestartNotice> status() {
@@ -23,6 +24,7 @@ class RestartController {
   ResponseEntity<RestartNotice> session(HttpSession session) {
     return ResponseEntity.ok().cacheControl(CacheControl.noStore())
         .header("X-Canai-Token", FormToken.forSession(session))
+        .header("X-Canai-Display", display.partition())
         .body(RestartNotice.from(admission.status()));
   }
 }

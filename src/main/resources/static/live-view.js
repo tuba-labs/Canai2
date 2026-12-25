@@ -1,3 +1,5 @@
+import { displayWorker } from "./display-worker.js";
+
 // Retire old ports and in-flight HTTP responses before accepting a new snapshot.
 export function watchView(key, receive) {
   let worker;
@@ -22,7 +24,7 @@ export function watchView(key, receive) {
     retire();
     if (paused || hidden || typeof SharedWorker !== "function") return;
     try {
-      const channel = new SharedWorker(new URL("./investigation-worker.js?v=3", import.meta.url));
+      const channel = displayWorker();
       worker = channel;
       const fail = () => {
         if (worker !== channel) return;
