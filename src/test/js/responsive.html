@@ -53,6 +53,20 @@
     </div>
   </main>
 </template>
+<template id="knowledge">
+  <main class="settings-page knowledge-page">
+    <a class="board-back-link" href="/">Demo board</a>
+    <h1>Knowledge</h1>
+    <div class="settings-shell">
+      <nav class="settings-tabs knowledge-tabs">
+        <a href="/entries">Product knowledge</a>
+        <a href="/lessons">Lessons</a>
+        <a href="/categories">Categories</a>
+      </nav>
+      <div class="settings-pane" style="height: 150vh">Entries</div>
+    </div>
+  </main>
+</template>
 <output></output>
 <script type="module">
   import { renderAdaptiveChoice } from "/single-choice.js";
@@ -146,6 +160,23 @@
         check(width === 320 ? tabs.top < menu.bottom : tabs.top === menu.bottom,
           page + " tabs scroll on phones and stick below the menu on desktop");
       }
+    }
+  }
+  ticket.replaceWith(document.querySelector("#knowledge").content.cloneNode(true));
+  const knowledge = q("main");
+  for (const theme of ["dark", "light"]) {
+    root.dataset.theme = theme;
+    for (const width of [320, 1440]) {
+      frame.width = width;
+      knowledge.scrollTop = 250;
+      const menu = q(".top").getBoundingClientRect();
+      check(knowledge.scrollTop === 250 && root.scrollHeight === root.clientHeight
+        && menu.top === 0 && menu.bottom === knowledge.getBoundingClientRect().top,
+        "Knowledge scrolls below the app menu");
+      check(knowledge.offsetWidth === root.clientWidth && knowledge.scrollWidth === knowledge.clientWidth,
+        "Knowledge scroll area spans the viewport without horizontal overflow");
+      check(q(".knowledge-tabs").getBoundingClientRect().bottom <= menu.bottom,
+        "Knowledge tabs scroll out of view");
     }
   }
   result.textContent = "Passed";
