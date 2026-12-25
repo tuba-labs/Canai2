@@ -2,13 +2,21 @@ package org.tubalabs.canai.board.knowledge;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import org.tubalabs.canai.board.knowledge.KnowledgeChange.Create;
+import org.tubalabs.canai.board.knowledge.KnowledgeChange.Remove;
 import org.tubalabs.canai.board.knowledge.KnowledgeChange.Update;
+import org.tubalabs.canai.board.knowledge.KnowledgeChange.Write;
+import org.tubalabs.canai.board.knowledge.KnowledgeRequest.Kind;
+import org.tubalabs.canai.board.knowledge.audit.AuditEntry;
+import org.tubalabs.canai.board.memories.EntryProposal;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryProposal;
@@ -17,24 +25,26 @@ import org.tubalabs.canai.board.memories.MemoryProposal;
 public final class KnowledgePlan {
   private final KnowledgeBatch batch;
   private final KnowledgeSnapshot snapshot;
+  private final List<EntryProposal> removals = new ArrayList<>();
+  private final Set<UUID> targets = new HashSet<>();
 
   KnowledgePlan(KnowledgeBatch batch, KnowledgeSnapshot snapshot) {
     this.batch = batch;
     this.snapshot = snapshot;
-    validateTargets(batch.products(), snapshot.products(), MemoryDbo::category);
-    validateTargets(batch.lessons(), snapshot.lessons(), LessonDbo::categories);
+    validateTargets(Kind.PRODUCT, batch.products(), snapshot.products(), MemoryDbo::category);
+    validateTargets(Kind.LESSON, batch.lessons(), snapshot.lessons(), LessonDbo::categories);
   }
 
   public List<Product> products() {
     if (!batch.legacy().isEmpty()) {
       return batch.legacy().stream().map(item -> new Product(item, Optional.empty())).toList();
     }
-    return batch.products().stream().map(change ->
-        new Product(proposal(change), Optional.of(change.summary()),
+    return batch.products().stream().filter(Write.class::isInstance).map(Write.class::cast)
+        .map(change -> new Product(proposal(change), Optional.of(change.summary()),
             change instanceof Update update ? update.entryId() : null)).toList();
   }
 
-  private MemoryProposal proposal(KnowledgeChange change) {
+  private MemoryProposal proposal(Write change) {
     return switch (change) {
       case Create create -> new MemoryProposal.Create(allocate("product", create) + ".md",
           create.categories(), create.content());
@@ -49,12 +59,13 @@ public final class KnowledgePlan {
   }
 
   public List<LessonDbo> lessons(KnowledgeOrigin origin) {
-    return batch.lessons().stream().filter(change -> !(change instanceof Create create)
-        || !snapshot.lessons().containsKey(allocate("lesson", create)))
+    return batch.lessons().stream().filter(Write.class::isInstance).map(Write.class::cast)
+        .filter(change -> !(change instanceof Create create)
+            || !snapshot.lessons().containsKey(allocate("lesson", create)))
         .map(change -> lesson(change, origin)).toList();
   }
 
-  private LessonDbo lesson(KnowledgeChange change, KnowledgeOrigin origin) {
+  private LessonDbo lesson(Write change, KnowledgeOrigin origin) {
     return switch (change) {
       case Create create -> new LessonDbo(allocate("lesson", create), create.summary(),
           create.content(), create.categories(), origin);
@@ -66,10 +77,30 @@ public final class KnowledgePlan {
     };
   }
 
-  private static <T> void validateTargets(List<KnowledgeChange> changes, Map<UUID, T> entries,
-      Function<T, List<String>> categories) {
+  public List<EntryProposal> removals() {
+    return List.copyOf(removals);
+  }
+
+  public Set<UUID> targets() {
+    return Set.copyOf(targets);
+  }
+
+  private <T> void validateTargets(Kind kind, List<KnowledgeChange> changes,
+      Map<UUID, T> entries, Function<T, List<String>> categories) {
     for (final KnowledgeChange change : changes) {
-      if (change instanceof Create create) {
+      final UUID id = switch (change) {
+        case Create create -> kind == Kind.PRODUCT
+            ? MemoryDbo.entryId(allocate("product", create) + ".md") : allocate("lesson", create);
+        case Update update -> update.entryId();
+        case Remove removal -> removal.entryId();
+      };
+      if (!targets.add(id)) {
+        throw new KnowledgeConflict("Duplicate knowledge target " + id);
+      }
+      if (change instanceof Remove) {
+        removals.add(EntryProposal.resolve(snapshot, AuditEntry.entries(snapshot), Optional.empty(),
+            id, kind, change, batch.revisions()));
+      } else if (change instanceof Create create) {
         MemoryCategoryName.single(create.categories());
       } else if (change instanceof Update update) {
         final T target = entries.get(update.entryId());

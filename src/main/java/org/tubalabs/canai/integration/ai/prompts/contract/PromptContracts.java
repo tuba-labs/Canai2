@@ -30,6 +30,7 @@ public final class PromptContracts {
   private final ResponseContract sequentialV1;
   private final ResponseContract sequentialV2;
   private final ReplySchema implementationV12;
+  private final ReplySchema implementationV15;
   private final ResponseContract microV3;
   private final ReplySchema categoryChange;
   private final ReplySchema knowledgeRequest;
@@ -42,6 +43,8 @@ public final class PromptContracts {
     final ReplySchema typed = questions.withQuestionItems(ReplySchema.read("question-v2"));
     final ReplySchema items = ReplySchema.read("question-v3");
     final ReplySchema recommended = questions.withQuestionItems(items);
+    implementationV15 = ReplySchema.read("implementation-v15")
+        .withWorkflowOutcomes(recommended, failure).withUsage();
     implementationV12 = ReplySchema.read("implementation-v12")
         .withWorkflowOutcomes(recommended, failure).withUsage();
     microV3 = new ResponseContract(ReplyKind.MICRO_IMPLEMENTATION, "micro-implementation-v3",
@@ -67,6 +70,8 @@ public final class PromptContracts {
     implementationV9 = ReplySchema.read("implementation-v9")
         .withWorkflowOutcomes(questions, failure);
     previousImplementations = List.of(
+        new ResponseContract(ReplyKind.IMPLEMENTATION, "implementation-v15",
+            implementationV15.json()),
         new ResponseContract(ReplyKind.IMPLEMENTATION, "implementation-v9",
             implementationV9.json()),
         previousImplementation("implementation-v8", questions, failure),
@@ -186,8 +191,22 @@ public final class PromptContracts {
     schema.withObject("/$defs").setAll(plan.withObject("/$defs"));
     schema.withObject("/properties").set("plan", plan.at("/properties/plan"));
     schema.putObject("not").putArray("required").add("tickets").add("plan");
+    if (knowledge) {
+      for (final String field : List.of("proposedProductKnowledge", "lessons")) {
+        final ObjectNode exclusive = schema.withArray("allOf").addObject();
+        exclusive.putObject("if").putArray("required").add("saveRequest");
+        exclusive.putObject("then").putObject("properties").putObject(field).put("maxItems", 0);
+      }
+      final ObjectNode changes = schemas.get(ReplyKind.IMPLEMENTATION).json();
+      final ObjectNode definitions = changes.withObject("/$defs").deepCopy();
+      definitions.remove("report");
+      schema.withObject("/$defs").setAll(definitions);
+      for (final String field : List.of("proposedProductKnowledge", "lessons")) {
+        schema.withObject("/properties").set(field, changes.at("/oneOf/0/properties/" + field));
+      }
+    }
     final String version = schema.at("/properties").has("categoryChange")
-        ? "category-discussion-v7" : "investigation-chat-v7";
+        ? "category-discussion-v8" : "investigation-chat-v8";
     return new ResponseContract(ReplyKind.INVESTIGATION_CHAT, version, schema);
   }
 
@@ -291,6 +310,11 @@ public final class PromptContracts {
         return contract;
       }
       if (kind == ReplyKind.IMPLEMENTATION && !legacy) {
+        final ResponseContract direct = GoalContract.build(kind,
+            implementationV15.json().deepCopy(), goals);
+        if (matches(prompt, direct)) {
+          return direct;
+        }
         final ResponseContract reviewed = GoalContract.review(implementationV12.json().deepCopy(),
             goals);
         if (matches(prompt, reviewed)) {
@@ -383,7 +407,7 @@ public final class PromptContracts {
       case INVESTIGATION_CHAT -> "-v6";
       case MICRO_IMPLEMENTATION -> "-v4";
       case DREAMING -> "-v4";
-      case IMPLEMENTATION -> "-v15";
+      case IMPLEMENTATION -> "-v17";
       default -> "-v1";
     };
     return kind.name().toLowerCase(Locale.ROOT).replace('_', '-') + suffix;

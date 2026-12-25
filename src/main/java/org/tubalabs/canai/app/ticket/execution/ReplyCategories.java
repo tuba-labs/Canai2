@@ -25,6 +25,7 @@ record ReplyCategories(KnowledgeVersion previous, KnowledgeVersion current,
 
   private KnowledgeChange assign(KnowledgeChange change) {
     return switch (change) {
+      case KnowledgeChange.Remove removal -> removal;
       case Create create -> new Create(create.summary(), create.content(),
           create.categories().stream().map(this::destination).toList());
       case Update update -> update.category() == null ? update : new Update(update.entryId(),

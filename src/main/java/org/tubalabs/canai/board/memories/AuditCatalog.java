@@ -2,6 +2,7 @@ package org.tubalabs.canai.board.memories;
 
 import java.io.IOException;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.board.knowledge.audit.AuditDecision;
@@ -51,19 +52,24 @@ public final class AuditCatalog {
         || !destination.revision().equals(change.targetRevision()))) {
       throw new MemoryReviewConflict("Choose a different, current merge destination.");
     }
-    if (original.product() && change.removesOriginal()) {
-      requireRemovable(products.find(original.id()).orElseThrow());
+    if (change.removesOriginal()) {
+      requireRemovable(original, Optional.empty());
     }
     publish(original, destination, change);
   }
 
-  private void requireRemovable(MemoryDbo source) {
+  void requireRemovable(AuditEntry original, Optional<UUID> ownReview) {
+    final Optional<MemoryDbo> product = original.product()
+        ? products.find(original.id()) : Optional.empty();
     if (products.cache().reviews().pending().stream()
-        .anyMatch(review -> review.entryId().equals(source.entryId())
-            || review.proposal().filename().equals(source.memoryId()))) {
-      throw new MemoryReviewConflict("Review pending proposals for this product first.");
+        .filter(review -> !ownReview.equals(Optional.of(review.id())))
+        .anyMatch(review -> review.entryId().equals(original.id())
+            || product.map(MemoryDbo::memoryId).filter(review.proposal().filename()::equals)
+                .isPresent())) {
+      throw new MemoryReviewConflict("Review pending proposals for this entry first.");
     }
-    if (tickets.referencesMemory(source.entryId(), source.memoryId())) {
+    if (original.product() && tickets.referencesMemory(original.id(),
+        product.orElseThrow().memoryId())) {
       throw new MemoryReviewConflict("This product is still linked to a ticket.");
     }
   }

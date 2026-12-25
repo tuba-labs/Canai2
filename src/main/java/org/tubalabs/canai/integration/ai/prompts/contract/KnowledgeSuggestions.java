@@ -16,6 +16,15 @@ final class KnowledgeSuggestions {
     switch (version) {
       case "product-discovery-v1" -> discard(reply.path("findings"),
           item -> !supported(Kind.PRODUCT, item));
+      case "implementation-v17", "implementation-v18" -> {
+        // A missing citation must never hide a contradictory operation from batch validation.
+        if (hasRemoval(reply.path("proposedProductKnowledge"))
+            || hasRemoval(reply.path("lessons"))) {
+          return;
+        }
+        discard(reply.path("proposedProductKnowledge"), item -> !supported(Kind.PRODUCT, item));
+        discard(reply.path("lessons"), item -> !supported(Kind.LESSON, item));
+      }
       case "implementation-v12", "implementation-v13", "implementation-v14",
           "implementation-v15", "implementation-v16" -> {
         discard(reply.path("proposedProductKnowledge"), item -> !supported(Kind.PRODUCT, item));
@@ -51,16 +60,21 @@ final class KnowledgeSuggestions {
         && !supported(Kind.LESSON, item);
   }
 
+  private static boolean hasRemoval(JsonNode changes) {
+    for (final JsonNode item : changes) {
+      if (item.path("operation").asText().equals("remove")) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private static boolean supported(Kind kind, JsonNode item) {
     return kind.supported(name -> item.path(name).textValue());
   }
 
   // The saved exchange retains the evidence. Keep it out of catalog and publication text.
   static void stripEvidence(JsonNode reply) {
-    reply.path("proposedProductKnowledge").forEach(item ->
-        ((ObjectNode) item).remove(Kind.PRODUCT.evidenceFields()));
-    reply.path("lessons").forEach(item ->
-        ((ObjectNode) item).remove(Kind.LESSON.evidenceFields()));
     reply.path("findings").forEach(item ->
         ((ObjectNode) item).remove(List.of("quote", "source", "justification",
             "repositoryRelevance")));

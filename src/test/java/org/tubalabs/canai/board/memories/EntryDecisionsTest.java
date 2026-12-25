@@ -1,0 +1,141 @@
+package org.tubalabs.canai.board.memories;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.board.knowledge.KnowledgeBatch;
+import org.tubalabs.canai.board.knowledge.KnowledgeChange;
+import org.tubalabs.canai.board.knowledge.KnowledgeChange.Remove;
+import org.tubalabs.canai.board.knowledge.KnowledgeConflict;
+import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
+import org.tubalabs.canai.board.knowledge.LessonDbo;
+import org.tubalabs.canai.board.memories.EntryDecision.Action;
+import org.tubalabs.canai.board.ticket.TicketDbo;
+import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
+
+class EntryDecisionsTest extends TicketRepositoryFixture {
+  private final UUID exchange = UUID.randomUUID();
+  private MemoryService products;
+  private LessonService lessons;
+  private MemorySuggestionService reviews;
+  private MemoryDbo product;
+  private LessonDbo lesson;
+  private KnowledgeSnapshot original;
+
+  @BeforeEach
+  void prepare() throws IOException {
+    products = MemoryService.products(checkout);
+    lessons = new LessonService(checkout, products);
+    reviews = products.suggestions(checkout);
+    product = products.createProduct("Friday", List.of("Calendar"), "Deliver on Friday.");
+    lesson = lessons.create("Timer", "Force a scheduled run.", List.of("Testing"),
+        Optional.empty());
+    original = reviews.snapshot();
+  }
+
+  private Remove remove(UUID id) {
+    return new Remove(id, "Immediate delivery", "No timer remains.", "Brief section 4");
+  }
+
+  private EntryDecision pendingRemoval() throws IOException {
+    reviews.propose(exchange, original.revisions(), List.of(remove(product.entryId())), List.of());
+    return new EntryDecision(reviews.pendingChat(exchange).getFirst().id(), Action.REMOVE,
+        product.revision(), Optional.empty(), Optional.of(exchange));
+  }
+
+  @Test
+  void protectsCurrentAndArchivedLinksIncludingFilenames() throws IOException {
+    final TicketDbo ticket = create();
+    final EntryDecision choice = pendingRemoval();
+    store.memories().connect(ticket.id(), product.memoryId(), "Tester");
+    blocked(choice, "linked");
+    store.memories().disconnect(ticket.id(), product.memoryId());
+    store.memories().connect(ticket.id(), product.entryId().toString(), "Tester");
+    store.tickets().saveTicket(ticket.toBuilder()
+        .status(TicketStatus.DONE).build());
+    assertThat(archived(ticket.id())).exists();
+    blocked(choice, "linked");
+    assertThat(reviews.snapshot()).isEqualTo(original);
+  }
+
+  @Test
+  void rejectsMixedWrongKindStaleAndConflictingBatchesBeforeQueuingAnything() throws IOException {
+    final Remove removal = remove(product.entryId());
+    final Remove advice = remove(lesson.entryId());
+    final Map<UUID, String> versions = original.revisions();
+    assertThatThrownBy(() -> reviews.propose(exchange, versions, List.of(advice), List.of(removal)))
+        .isInstanceOf(KnowledgeConflict.class);
+    assertThatThrownBy(() -> reviews.propose(exchange,
+        Map.of(product.entryId(), product.revision()), List.of(removal), List.of(advice)))
+        .isInstanceOf(KnowledgeConflict.class);
+    final KnowledgeChange.Update update = new KnowledgeChange.Update(product.entryId(), "Title",
+        "Content", "Calendar", List.of(), List.of());
+    for (final KnowledgeChange other : List.of(removal, update)) {
+      assertThatThrownBy(() -> reviews.propose(exchange, versions,
+          List.of(removal, other), List.of(advice))).isInstanceOf(KnowledgeConflict.class);
+      assertThatThrownBy(() -> new KnowledgeBatch(create().id(), exchange, versions,
+          List.of(other), List.of(removal), List.of())).isInstanceOf(KnowledgeConflict.class);
+    }
+    assertThat(reviews.queue().size()).isZero();
+    assertThat(reviews.snapshot()).isEqualTo(original);
+  }
+
+  @Test
+  void blocksEarlierAndLaterPendingProposalsAcrossReopen() throws IOException {
+    final EntryDecision choice = pendingRemoval();
+    final MemoryService other = MemoryService.products(checkout);
+    final MemorySuggestionService reopened = other.suggestions(checkout);
+    final UUID ticketExchange = UUID.randomUUID();
+    final KnowledgeBatch batch = new KnowledgeBatch(create().id(), ticketExchange,
+        original.revisions(), List.of(remove(product.entryId())),
+        List.of(new KnowledgeChange.Create("New", "Advice", List.of("Testing"))), List.of());
+    assertThatThrownBy(() -> reopened.validate(batch)).isInstanceOf(KnowledgeConflict.class);
+    assertThatThrownBy(() -> reopened.propose(UUID.randomUUID(), original.revisions(),
+        List.of(remove(product.entryId())), List.of())).isInstanceOf(KnowledgeConflict.class);
+    reopened.submit(new MemoryProposal.Update(product.memoryId(), List.of(), List.of(),
+        "Change Friday."), Optional.empty());
+    blocked(choice, "pending");
+    reviews.reject(choice.id());
+    assertThatThrownBy(() -> reviews.validate(batch)).isInstanceOf(KnowledgeConflict.class);
+    assertThat(reviews.snapshot()).isEqualTo(original);
+    assertThat(reviews.pendingChat(exchange)).isEmpty();
+  }
+
+  @Test
+  void refreshesBothKindsAndRejectsForgedApprovals() throws IOException {
+    reviews.propose(exchange, original.revisions(), List.of(remove(product.entryId())),
+        List.of(remove(lesson.entryId())));
+    final List<MemorySuggestionDbo> pending = reviews.pendingChat(exchange);
+    final UUID first = pending.getFirst().id();
+    assertThatThrownBy(() -> reviews.accept(first, product.revision(),
+        new MemoryReview.Edit(MemoryReview.Mode.REPLACE, "", false)))
+        .isInstanceOf(MemoryReviewConflict.class);
+    blocked(new EntryDecision(first, Action.REPLACE, product.revision(),
+        Optional.empty(), Optional.of(exchange)), "changed");
+    final MemoryService external = MemoryService.products(checkout);
+    external.saveReviewed(product.toBuilder().memory("Now Saturday.").build(), product.revision());
+    new LessonService(checkout, external).update(lesson.entryId(), "Timer",
+        "Use a new clock.", lesson.categories());
+    final KnowledgeSnapshot edited = external.current().snapshot();
+    blocked(new EntryDecision(first, Action.REMOVE, product.revision(), Optional.empty(),
+        Optional.of(exchange)), "changed");
+    blocked(new EntryDecision(pending.getLast().id(), Action.REMOVE, lesson.revision().toString(),
+        Optional.empty(), Optional.of(exchange)), "changed");
+    assertThat(reviews.snapshot()).isEqualTo(edited);
+    assertThat(reviews.pendingChat(exchange)).containsExactlyElementsOf(pending);
+  }
+
+  private void blocked(EntryDecision choice, String message) throws IOException {
+    assertThatThrownBy(() -> reviews.decide(choice, store))
+        .isInstanceOf(MemoryReviewConflict.class).hasMessageContaining(message);
+    assertThat(reviews.history()).isEmpty();
+  }
+}

@@ -1,0 +1,81 @@
+package org.tubalabs.canai.board.memories;
+
+import java.io.IOException;
+import java.time.Instant;
+import java.util.Optional;
+import org.tubalabs.canai.board.knowledge.KnowledgeRequest.Kind;
+import org.tubalabs.canai.board.knowledge.audit.AuditEntry;
+import org.tubalabs.canai.board.memories.EntryDecision.Action;
+import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Decision;
+import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Outcome;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+
+/** Acquire the ticket checkpoint before the catalog monitor, as in Knowledge Audit. */
+record EntryDecisions(RepositoryMemoryService products, LessonService lessons,
+                      MemorySuggestionFiles files, TicketGitRepoStorage tickets) {
+  void decide(EntryDecision decision) throws IOException {
+    RepositoryMemoryService.forCheckout(products, tickets.checkout());
+    if (decision.action() != Action.REMOVE) {
+      apply(decision);
+    } else if (!tickets.withStableMemoryLinks(() -> apply(decision))) {
+      throw new MemoryReviewConflict("Tickets are being edited. Try again.");
+    }
+  }
+
+  private boolean apply(EntryDecision decision) throws IOException {
+    synchronized (products) {
+      products.requireWritable();
+      products.refresh();
+      final MemorySuggestionDbo item = products.cache().reviews().pending().stream()
+          .filter(decision::matches).findFirst().orElseThrow(() ->
+              new MemoryReviewConflict("This proposal changed. Refresh the review."));
+      final EntryProposal entry = (EntryProposal) item.proposal();
+      if (decision.action() == Action.REJECT) {
+        finish(item, Outcome.REJECTED);
+      } else if (decision.action() == Action.REMOVE) {
+        remove(item, entry);
+      } else {
+        final Kind kind = item.lesson() ? Kind.LESSON : Kind.PRODUCT;
+        new InvestigationKnowledge(products, lessons, products.suggestions(tickets.checkout()))
+            .save(item.id(), entry.request(kind), entry.original().map(AuditEntry::id),
+                entry.revision());
+        finish(item, Outcome.ACCEPTED);
+      }
+      return true;
+    }
+  }
+
+  private void remove(MemorySuggestionDbo item, EntryProposal entry) throws IOException {
+    final AuditEntry original = entry.original().orElseThrow();
+    final MemoryCache cache = products.cache();
+    final AuditEntry current = AuditEntry.entries(cache.snapshot()).get(item.entryId());
+    if (entry.confirmed() && current == null) {
+      finish(item, Outcome.ACCEPTED);
+      return;
+    }
+    if (!original.equals(current)) {
+      throw new MemoryReviewConflict("The entry changed. Reject this proposal and review again.");
+    }
+    new AuditCatalog(products, lessons, tickets).requireRemovable(original, Optional.of(item.id()));
+    // If the final receipt fails, only this confirmed decision can be completed on retry.
+    final MemorySuggestionDbo confirmed = item.toBuilder()
+        .proposal(entry.toBuilder().confirmed(true).build()).build();
+    save(confirmed);
+    if (original.product()) {
+      products.deleteMemory(products.find(item.entryId()).orElseThrow());
+    } else {
+      lessons.delete(item.entryId());
+    }
+    finish(confirmed, Outcome.ACCEPTED);
+  }
+
+  private void finish(MemorySuggestionDbo item, Outcome outcome) throws IOException {
+    save(item.toBuilder().decision(Optional.of(new Decision(outcome, Instant.now()))).build());
+  }
+
+  private void save(MemorySuggestionDbo item) throws IOException {
+    files.save(item);
+    final MemoryCache cache = products.cache();
+    products.publish(cache.toBuilder().reviews(cache.reviews().with(item)).build());
+  }
+}

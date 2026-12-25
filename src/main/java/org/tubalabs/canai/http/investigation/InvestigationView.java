@@ -25,6 +25,7 @@ import org.tubalabs.canai.board.investigation.InvestigationPromotion.Selection;
 import org.tubalabs.canai.board.investigation.PromotionDbo;
 import org.tubalabs.canai.board.investigation.TicketOrder;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
+import org.tubalabs.canai.board.memories.EntryProposal;
 import org.tubalabs.canai.board.ticket.input.InputQuestion;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
@@ -86,6 +87,8 @@ class InvestigationView {
           turn.message().order().orElse(null), turn.message().order().map(TicketOrder::template)
               .map(TicketTemplate::fields).orElse(null), exchange.id(),
           chat.header().privateChat() ? null : turn.saveRequest().orElse(null),
+          chat.header().privateChat() || !turn.knowledgeProposals() ? List.of()
+              : proposals(board, exchange.id()),
           chat.header().privateChat() ? null : turn.backlogPlan().orElse(null),
           chat.header().sourceCategory().isPresent() ? turn.categoryChange().orElse(null) : null);
     }).toList();
@@ -107,6 +110,22 @@ class InvestigationView {
                       .map(AnswerField::new).toList(),
               new InvestigationMetrics(pricing).interview(item.usage()));
         }).orElse(null));
+  }
+
+  private List<Review> proposals(BoardBaseDbo board, UUID exchange) {
+    try {
+      if (!memories.disabled(board)) {
+        return memories.suggestionsForBoard(board).pendingChat(exchange).stream()
+            .map(item -> new Review(item.id(), item.lesson(), (EntryProposal) item.proposal()))
+            .toList();
+      }
+    } catch (final IOException unavailable) {
+      // Keep the transcript readable while the board catalog is unavailable.
+    }
+    return List.of();
+  }
+
+  record Review(UUID id, boolean lesson, EntryProposal proposal) {
   }
 
   private String metrics(ExchangeDbo exchange) {
@@ -178,7 +197,7 @@ class InvestigationView {
                  String metrics,
                  List<Attempt> attempts, ContextUsage context, ContextUsage beforeContext,
                  boolean interview, TicketOrder order, TicketTemplateDbo preset, UUID exchange,
-                 KnowledgeRequest saveRequest, BacklogPlan backlogPlan,
-                 CategoryChange categoryChange) {
+                 KnowledgeRequest saveRequest, List<Review> knowledgeReviews,
+                 BacklogPlan backlogPlan, CategoryChange categoryChange) {
   }
 }

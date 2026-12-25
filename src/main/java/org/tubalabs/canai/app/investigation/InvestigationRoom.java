@@ -39,6 +39,7 @@ import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.memories.CategoryApplication;
 import org.tubalabs.canai.board.memories.CategoryDecisionDbo;
+import org.tubalabs.canai.board.memories.EntryDecision;
 import org.tubalabs.canai.board.memories.InvestigationKnowledge;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
@@ -483,6 +484,19 @@ public final class InvestigationRoom {
     final Conversation chat = read();
     store.requireIdle(chat);
     store.apply(chat, choice, catalog);
+    save(chat.header());
+  }
+
+  public synchronized void decide(EntryDecision decision, InvestigationKnowledge catalog)
+      throws IOException {
+    final Conversation chat = read();
+    store.requireIdle(chat);
+    if (chat.header().privateChat() || chat.header().archived()
+        || chat.turns().stream().noneMatch(turn -> turn.knowledgeProposals()
+            && decision.chatExchange().filter(turn.attempt().id()::equals).isPresent())) {
+      throw new InvestigationConflict("Review changes in an open board investigation.");
+    }
+    catalog.reviews().decide(decision, tickets.forBoard(board));
     save(chat.header());
   }
 

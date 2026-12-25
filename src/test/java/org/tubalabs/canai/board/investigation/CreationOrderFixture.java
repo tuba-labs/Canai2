@@ -38,7 +38,7 @@ abstract class CreationOrderFixture extends TicketRepositoryFixture {
     chat = new Conversation(header, List.of(new Conversation.Turn(message, "", List.of(), plan,
         "Plant trees", List.of(), List.of(), List.of(), List.of(plan), List.of(),
         Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
-        List.of(assignments), List.of(), List.of(), 1000)));
+        List.of(assignments), List.of(), List.of(), 1000, false)));
     final TicketCreation creation = investigations.creation(chat, turn);
     creation.save(creation.read().toBuilder().status(Status.RUNNING).user("Reviewer").build());
     return creation;

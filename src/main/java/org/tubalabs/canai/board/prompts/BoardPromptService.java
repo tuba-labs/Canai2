@@ -160,7 +160,8 @@ public final class BoardPromptService implements PromptGeneratorService {
       """;
 
   private static final String KNOWLEDGE_SUGGESTIONS = """
-      Optionally include one saveRequest for human review.
+      Optionally propose knowledge changes for human review. Use the arrays for multiple
+      suggestions or targeted edits. For a single new entry you can instead use saveRequest.
       %s
 
       Lessons (LESSON) are advisory.
@@ -179,8 +180,9 @@ public final class BoardPromptService implements PromptGeneratorService {
       Skip incidental implementation choices and ticket summaries.
       Never infer a broader requirement from a specific decision without supporting evidence.
       Removing a redundant Title field alone cannot justify a rule for all persisted fields.
-      Omit saveRequest when neither kind qualifies. Each request needs a short summary,
+      Omit saveRequest when neither kind qualifies. Each creation or update needs a summary,
       one category and complete standalone content.
+      %s
       Avoid duplicates and private data. Never write or claim it was saved. The user decides.
       """;
 
@@ -212,7 +214,8 @@ public final class BoardPromptService implements PromptGeneratorService {
       case NONE -> NO_DOWNLOADS;
       case DOWNLOADS_ONLY -> DOWNLOADS;
       case BOARD -> DOWNLOADS + TOOLS + TicketDraftSchema.GUIDANCE
-          + (disabled ? "" : KNOWLEDGE_SUGGESTIONS.formatted(catalog.productProposalCriteria()));
+          + (disabled ? "" : KNOWLEDGE_SUGGESTIONS.formatted(catalog.productProposalCriteria(),
+              catalog.knowledgeRemovals()));
     };
     if (!resume) {
       final PromptTemplate original = templates.get(PromptType.INVESTIGATION);

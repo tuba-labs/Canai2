@@ -343,7 +343,7 @@
       </span>
       <a th:if="${reviewCounts != null}" th:with="counts=${reviewCounts.get(ticket.id)}"
          th:href="@{/r/{id}/tickets/{key}#memory-proposals(id=${board.id},key=${ticket.id.value})}"
-         th:text="|Product knowledge reviewed ${counts?.reviewed ?: 0}/${counts?.total ?: 0}|"></a>
+         th:text="|Knowledge reviewed ${counts?.reviewed ?: 0}/${counts?.total ?: 0}|"></a>
     </div>
     <footer class="ticket-card-footer" th:if="${manual or stage == 'TODO'}">
       <th:block th:unless="${frozen}">

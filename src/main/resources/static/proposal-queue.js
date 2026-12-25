@@ -25,6 +25,7 @@ function bindQueue(queue) {
   const rows = [...queue.querySelectorAll("tr[data-id]")].map(element => ({
     element, box: element.querySelector("input"), category: element.parentElement.dataset.category,
     original: element.querySelector(".proposal-text").textContent,
+    individual: element.dataset.individual === "true",
     id: element.dataset.id, revision: element.dataset.revision || "",
     missing: element.dataset.missing === "true", finish: element.dataset.finish === "true"
   }));
@@ -72,23 +73,26 @@ function bindQueue(queue) {
   };
   search.oninput = filter;
 
-  const selected = () => matches.filter(row => row.box.checked);
+  const selectable = () => matches.filter(row => !row.individual);
+  const selected = () => selectable().filter(row => row.box.checked);
   function selection() {
     if (!writable) return;
     const count = selected().length;
-    toggle.checked = count > 0 && count === matches.length;
-    toggle.indeterminate = count > 0 && count < matches.length;
+    const available = selectable();
+    toggle.disabled = !available.length;
+    toggle.checked = count > 0 && count === available.length;
+    toggle.indeterminate = count > 0 && count < available.length;
     find("#selection-count").textContent = count + " selected";
     for (const action of ["accept", "rewrite", "reject", "clear"]) {
       find("#" + action + "-selection").disabled = !count;
     }
-    find("#select-matching").disabled = !matches.length;
-    find("#select-remaining").disabled = !matches.some(row => !decisions.has(row) && !row.finish);
+    find("#select-matching").disabled = !available.length;
+    find("#select-remaining").disabled = !available.some(row => !decisions.has(row) && !row.finish);
   }
 
   function select(predicate) {
     anchor = null;
-    matches.forEach(row => row.box.checked = predicate(row));
+    selectable().forEach(row => row.box.checked = predicate(row));
     selection();
   }
 
@@ -98,7 +102,7 @@ function bindQueue(queue) {
         const start = matches.indexOf(anchor);
         const end = matches.indexOf(row);
         for (const item of matches.slice(Math.min(start, end), Math.max(start, end) + 1)) {
-          item.box.checked = row.box.checked;
+          if (!item.individual) item.box.checked = row.box.checked;
         }
       }
       anchor = row;
@@ -106,8 +110,35 @@ function bindQueue(queue) {
     };
     row.element.querySelector(".proposal-edit").onclick = event => {
       editProposal(find("#proposal-detail"), event.currentTarget, row, decisions.get(row),
-        decision => stage([[row, decision]]));
+        decision => stage([[row, decision]]), (action, revision, trigger) =>
+          decideIndividually(row, action, revision, trigger));
     };
+  }
+
+  async function decideIndividually(row, action, revision, trigger) {
+    let result;
+    try {
+      const response = await mutate(base + "/" + row.id + "/decision", {
+        method: "POST", trigger, progress: "Saving decision…",
+        headers: { "X-Canai-Token": token },
+        body: new URLSearchParams({ action, revision })
+      });
+      if (response.ok) result = await response.json();
+    } catch {
+      // An interrupted write may already have succeeded.
+    }
+    if (result?.applied && result.id === row.id) {
+      rows.splice(rows.indexOf(row), 1);
+      row.element.remove();
+      refreshCounts();
+      notice.textContent = action === "REJECT" ? "Suggestion rejected."
+        : action === "REMOVE" ? "Entry removed." : "Entry saved.";
+      notice.tabIndex = -1;
+      notice.focus();
+    } else {
+      row.element.querySelector(".proposal-error").textContent =
+        result?.error || "Could not confirm this decision. Check History before retrying.";
+    }
   }
 
   function render(row) {
@@ -117,7 +148,7 @@ function bindQueue(queue) {
     const edit = decision?.edit;
     state.dataset.action = decision?.action || "";
     state.textContent = { ACCEPT: "✓ Accept", REJECT: "× Reject", REVIEW: "Review", REWRITE: "Rewrite" }
-      [decision?.action] || (row.finish ? "Finish saving" : row.missing ? "Missing entry" : "—");
+      [decision?.action] || (row.individual ? "Review individually" : row.finish ? "Finish saving" : row.missing ? "Missing entry" : "—");
     draft.hidden = !edit || (edit.body === row.original && !row.revision);
     draft.textContent = draft.hidden ? "" : (edit.mode === "NEW" ? "Draft" : edit.mode) + " · " + edit.body
       + (edit.applyCategories ? " · Change category" : "");
@@ -237,10 +268,14 @@ async function applyBatch(base, token, batch, trigger) {
   return new Map();
 }
 
-function editProposal(dialog, opener, row, decision, stage) {
+function editProposal(dialog, opener, row, decision, stage, decide) {
   const fields = dialog.querySelector("fieldset");
   fields.replaceChildren(row.element.querySelector("template").content.cloneNode(true));
   const form = fields.querySelector("form");
+  const staging = dialog.querySelector("[data-staging]");
+  if (staging) staging.textContent = row.individual
+    ? "This decision takes effect immediately. Other staged decisions stay unchanged."
+    : "Decisions are staged until you apply them.";
   const { mode, body, applyCategories } = form.elements;
   if (body) {
     if (decision?.edit) {
@@ -254,7 +289,15 @@ function editProposal(dialog, opener, row, decision, stage) {
   form.onsubmit = event => {
     event.preventDefault();
     if (fields.disabled || !event.submitter || event.submitter.hidden) return;
-    if (event.submitter.classList.contains("review-reject")) {
+    const reject = event.submitter.classList.contains("review-reject");
+    if (row.individual) {
+      const action = reject ? "REJECT" : form.dataset.operation.toUpperCase();
+      const revision = form.elements.revision.value;
+      dialog.close();
+      decide(action, revision, opener);
+      return;
+    }
+    if (reject) {
       stage({ action: "REJECT" });
     } else {
       if (body && !body.value.trim()) {

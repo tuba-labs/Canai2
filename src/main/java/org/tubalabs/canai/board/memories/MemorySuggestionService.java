@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.tubalabs.canai.board.knowledge.KnowledgeBatch;
+import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
 import org.tubalabs.canai.board.knowledge.ProductFinding;
@@ -30,6 +31,13 @@ public interface MemorySuggestionService {
       throws IOException;
 
   void propose(UUID exchange, KnowledgeRequest request) throws IOException;
+
+  void propose(UUID exchange, Map<UUID, String> revisions, List<KnowledgeChange> products,
+      List<KnowledgeChange> lessons) throws IOException;
+
+  List<MemorySuggestionDbo> pendingChat(UUID exchange);
+
+  void decide(EntryDecision decision, TicketGitRepoStorage store) throws IOException;
 
   ProductScope scope(String category, UUID id);
 

@@ -43,20 +43,24 @@
         <th colspan="4" scope="rowgroup" th:text="${group.key.isEmpty() ? 'Uncategorized' : group.key}"></th>
       </tr>
       <tr th:each="review : ${group.value}" th:with="item=${review.suggestion()}"
-          th:data-id="${item.id()}" th:data-revision="${review.revision()}"
+          th:data-individual="${review.individual()}" th:data-id="${item.id()}" th:data-revision="${review.revision()}"
           th:data-missing="${review.missingTarget()}" th:data-finish="${item.publication().isPresent()}">
-        <td><input type="checkbox" th:disabled="${knowledgeDisabled}"
+        <td><input type="checkbox" th:disabled="${knowledgeDisabled or review.individual()}"
                    th:aria-label="|Select proposal ${item.sequence()}|"></td>
         <td>
-          <strong th:if="${item.lesson()}">Lesson · </strong>
-          <strong th:if="${review.saved().isPresent()}">Update · </strong>
+          <strong th:if="${review.individual()}"
+                  th:text="|${#strings.capitalize(item.proposal().operation())} ${item.lesson() ? 'Lesson' : 'Product knowledge'} · |"></strong>
+          <th:block th:unless="${review.individual()}">
+            <strong th:if="${item.lesson()}">Lesson · </strong>
+            <strong th:if="${review.saved().isPresent()}">Update · </strong>
+          </th:block>
           <span class="proposal-text" th:text="${item.proposal().content()}"></span>
           <div class="proposal-draft" hidden></div>
           <div class="proposal-error" role="alert"></div>
         </td>
         <td class="proposal-state">—</td>
         <td>
-          <button class="proposal-edit" th:aria-label="|Review proposal ${item.sequence()}|" title="Review and edit">
+          <button class="proposal-edit" th:aria-label="|Review proposal ${item.sequence()}|" th:title="${review.individual() ? 'Review individually' : 'Review and edit'}">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
                  stroke-width="2" aria-hidden="true"><path d="M4 16 17 3l4 4-13 13-5 1zM14 6l4 4"/></svg>
           </button>
@@ -75,7 +79,7 @@
   <dialog id="proposal-detail">
     <button class="proposal-close" aria-label="Close">×</button>
     <fieldset class="read-only-knowledge" th:disabled="${knowledgeDisabled}"></fieldset>
-    <p class="settings-note" th:unless="${knowledgeDisabled}">Decisions are staged until you apply them.</p>
+    <p class="settings-note" data-staging th:unless="${knowledgeDisabled}">Decisions are staged until you apply them.</p>
   </dialog>
   <dialog id="proposal-rewrite" th:unless="${knowledgeDisabled}">
     <button class="proposal-close" aria-label="Close">×</button>

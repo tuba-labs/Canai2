@@ -3,7 +3,7 @@ import { beginRequest } from "./request-progress.js";
 import { openDialog } from "./dialogs.js";
 import { choiceInput, choiceValue, renderAdaptiveChoice } from "./single-choice.js";
 
-export function openReview(dialog, line) {
+export function openReview(dialog, line, focus = "heading") {
   dialog.dataset.request = line.id;
   line.closest(".investigation").append(dialog);
   line.setAttribute("aria-expanded", "true");
@@ -11,7 +11,7 @@ export function openReview(dialog, line) {
     document.getElementById(line.id)?.setAttribute("aria-expanded", "false");
     dialog.remove();
   };
-  openDialog(dialog, { focus: "heading", opener: line, fallback: () => {
+  openDialog(dialog, { focus, opener: line, fallback: () => {
     const replacement = document.getElementById(line.id);
     return replacement && !replacement.disabled ? replacement : document.getElementById("transcript");
   } });
@@ -25,6 +25,64 @@ export function syncKnowledgeReview(page) {
   const request = document.getElementById(dialog.dataset.request);
   if (request) request.setAttribute("aria-expanded", "true");
   else dialog.close();
+}
+
+export function entryReview(exchange, { id, lesson, proposal }, post) {
+  const { original, change, confirmed } = proposal;
+  const removal = change.operation === "remove";
+  const verb = removal ? "Remove" : original ? "Replace" : "Create";
+  const title = verb + (lesson ? " Lesson" : " Product knowledge");
+  const line = button(title + " · " + (original?.summary ?? change.summary), open);
+  line.id = "knowledge-review-" + id;
+  line.classList.add("save-request");
+  line.setAttribute("aria-haspopup", "dialog");
+  line.setAttribute("aria-expanded", "false");
+
+  function open() {
+    const dialog = element("dialog", "", "save-review");
+    const close = button("Close", () => dialog.close());
+    const header = element("header", "", "chat-heading");
+    header.append(element("h2", title), close);
+    dialog.append(header);
+    if (original) {
+      dialog.append(element("h3", original.summary), element("p", original.category, "chat-info"),
+        element("pre", original.body));
+    }
+    if (removal) {
+      dialog.append(element("h3", "What changed"), element("p", change.change),
+        element("h3", "Reason for removal"), element("p", change.reason),
+        element("h3", "Evidence"), element("pre", change.evidence),
+        element("p", "Removal takes this entry out of future lookups. Review history is preserved.",
+          "knowledge-warning"));
+    } else {
+      dialog.append(element("h3", "Proposed text · " + change.summary),
+        element("p", change.category ?? change.categories[0], "chat-info"),
+        element("pre", change.content));
+    }
+    const alert = element("p", "", "board-form-error");
+    alert.setAttribute("role", "alert");
+    const actions = element("div", "", "chat-actions");
+    if (!confirmed) actions.append(button("Reject", () => decide("REJECT"), "secondary-action"));
+    actions.append(button(removal ? (confirmed ? "Finish removal" : "Confirm removal") : verb + " entry",
+      () => decide(verb.toUpperCase()), removal ? "primary-action ticket-delete-submit" : "primary-action"));
+    dialog.append(alert, actions);
+    openReview(dialog, line, removal ? close : "heading");
+
+    async function decide(action) {
+      const trigger = document.activeElement;
+      dialog.inert = true;
+      try {
+        const accepted = await post("knowledge/decision", {
+          exchange, proposal: id, action, expected: original?.revision ?? ""
+        }, message => { alert.textContent = message; });
+        if (accepted || !alert.textContent) dialog.close();
+      } finally {
+        dialog.inert = false;
+        if (dialog.open) trigger.focus({ preventScroll: true });
+      }
+    }
+  }
+  return line;
 }
 
 export function knowledgeRequest({ exchange, saveRequest }, post) {

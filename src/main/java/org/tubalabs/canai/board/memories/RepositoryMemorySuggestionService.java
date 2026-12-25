@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.knowledge.KnowledgeBatch;
+import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
 import org.tubalabs.canai.board.knowledge.ProductFinding;
@@ -42,6 +43,31 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
           Optional.empty(), Optional.empty(), Optional.of(request.summary()), exchange,
           request.kind() == KnowledgeRequest.Kind.LESSON, Optional.empty()));
     }
+  }
+
+  @Override
+  public synchronized void propose(UUID exchange, Map<UUID, String> revisions,
+      List<KnowledgeChange> products, List<KnowledgeChange> lessons) throws IOException {
+    synchronized (approved) {
+      approved.requireWritable();
+      approved.refresh();
+      final ChatProposals batch = new ChatProposals(exchange, revisions, approved.cache());
+      for (final MemorySuggestionDbo item : batch.resolve(products, lessons)) {
+        save(item);
+      }
+    }
+  }
+
+  @Override
+  public List<MemorySuggestionDbo> pendingChat(UUID exchange) {
+    return approved.cache().reviews().pending().stream()
+        .filter(item -> item.proposal() instanceof EntryProposal entry
+            && entry.chatExchange().filter(exchange::equals).isPresent()).toList();
+  }
+
+  @Override
+  public void decide(EntryDecision decision, TicketGitRepoStorage store) throws IOException {
+    new EntryDecisions(approved, lessons, files, store).decide(decision);
   }
 
   @Override
@@ -90,6 +116,7 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
   @Override
   public synchronized void validate(KnowledgeBatch batch) throws IOException {
     synchronized (approved) {
+      refreshRemovals(batch);
       final KnowledgePublisher publisher = new KnowledgePublisher(files, approved);
       publisher.validate(batch, publisher.history());
     }
@@ -99,7 +126,16 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
   public synchronized TicketDbo beginManualTest(TicketGitRepoStorage store, TicketDbo ticket,
       KnowledgeBatch batch) throws IOException {
     synchronized (approved) {
+      refreshRemovals(batch);
       return new KnowledgePublisher(files, approved).beginManualTest(store, ticket, batch);
+    }
+  }
+
+  private void refreshRemovals(KnowledgeBatch batch) throws IOException {
+    if (batch.products().stream().anyMatch(KnowledgeChange.Remove.class::isInstance)
+        || batch.lessons().stream().anyMatch(KnowledgeChange.Remove.class::isInstance)) {
+      approved.requireWritable();
+      approved.refresh();
     }
   }
 
@@ -207,7 +243,8 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
   public synchronized void reject(UUID id, Optional<TicketId> ticket) throws IOException {
     synchronized (approved) {
       final MemorySuggestionDbo suggestion = requirePending(id, ticket);
-      if (suggestion.publication().isPresent()) {
+      if (suggestion.publication().isPresent()
+          || suggestion.proposal() instanceof EntryProposal entry && entry.confirmed()) {
         throw new MemoryReviewConflict("Finish the saved decision for this suggestion.");
       }
       save(decided(suggestion, Outcome.REJECTED));
@@ -228,6 +265,9 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
 
   private MemoryDbo result(MemorySuggestionDbo suggestion, String revision,
       MemoryReview.Edit edit) {
+    if (suggestion.proposal() instanceof EntryProposal) {
+      throw new MemoryReviewConflict("Confirm the specific proposed action.");
+    }
     final MemoryReview review = review(approved.cache(), suggestion);
     if (!review.revision().equals(revision)) {
       throw new MemoryReviewConflict("The saved entry changed. Review the current version.");

@@ -25,7 +25,9 @@ import org.tubalabs.canai.board.investigation.InvestigationFileDbo;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.investigation.PlanScope;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
+import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
+import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.TicketWork;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentReferences;
@@ -40,7 +42,7 @@ import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.CreationPl
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposals;
 
-/** A turn may stage one ticket selection or plan, plus one independently reviewed finding. */
+/** A turn may stage one ticket selection or plan, alongside individual knowledge decisions. */
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public final class ProposalSession implements AutoCloseable {
   public enum Tool {
@@ -56,10 +58,17 @@ public final class ProposalSession implements AutoCloseable {
   private final InvestigationStore store;
   private final Set<UUID> references;
   private final AttemptExports outputs;
+  private final Optional<KnowledgeVersion> version;
+  private List<KnowledgeChange> products = List.of();
+  private List<KnowledgeChange> lessons = List.of();
   private Optional<Proposals> drafts = Optional.empty();
   private Optional<KnowledgeRequest> knowledge = Optional.empty();
   private Optional<BacklogPlan> plan = Optional.empty();
   private boolean closed;
+
+  Optional<String> revision() {
+    return version.map(KnowledgeVersion::revision);
+  }
 
   public boolean downloadsOnly() {
     return store.local() || chat.header().privateChat();
@@ -126,11 +135,14 @@ public final class ProposalSession implements AutoCloseable {
     final boolean discussion = turn.message().kind() == Kind.CHAT;
     final boolean restricted = downloadsOnly() || chat.header().yolo()
         || turn.message().interview().isPresent();
-    if (answer.saveRequest() != null) {
-      if (restricted || !discussion || memories.disabled(board)) {
+    if (answer.saveRequest() != null || !answer.proposedProductKnowledge().isEmpty()
+        || !answer.lessons().isEmpty()) {
+      if (restricted || !discussion || version.isEmpty() || memories.disabled(board)) {
         throw new InvestigationConflict("Knowledge proposals unavailable.");
       }
-      knowledge = Optional.of(answer.saveRequest());
+      knowledge = Optional.ofNullable(answer.saveRequest());
+      products = answer.proposedProductKnowledge();
+      lessons = answer.lessons();
     }
     if (answer.plan() != null) {
       if (restricted || !discussion && !turn.message().automatic()) {
@@ -244,6 +256,10 @@ public final class ProposalSession implements AutoCloseable {
             originals.get(copy.number() - 1).toBuilder().title(copy.title()).text(copy.text())
                 .proposedTestableGoals(copy.goals()).build()).toList()));
       }
+    }
+    if (!products.isEmpty() || !lessons.isEmpty()) {
+      memories.investigation(board).reviews().propose(turn.attempt().id(),
+          version.orElseThrow().snapshot().revisions(), products, lessons);
     }
   }
 

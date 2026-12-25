@@ -6,8 +6,59 @@
   <summary>Submitted draft</summary>
   <pre th:text="${draftEdit.body()}"></pre>
 </details>
-<section class="settings-group knowledge-review" th:attr="data-summary=${summary}" th:fragment="review"
-         th:if="${review != null}"
+<th:block th:fragment="review" th:if="${review != null}" th:with="item=${review.suggestion()}">
+  <section th:if="${item.proposal() instanceof T(org.tubalabs.canai.board.memories.EntryProposal)}"
+           class="settings-group knowledge-review" th:with="entry=${item.proposal()}">
+    <th:block th:replace="~{fragments/knowledge-review :: request(${item}, ${entry})}"></th:block>
+    <p class="settings-note" th:if="${returnTicket == null and item.ticket().isPresent()}">
+      From ticket
+      <th:block th:replace="~{fragments/knowledge :: ticket(${item.ticket().orElseThrow()})}"></th:block>
+    </p>
+    <p th:if="${item.removal()}" class="knowledge-warning">
+      Removal takes this entry out of future lookups. Review history is preserved.
+    </p>
+    <form method="post" class="settings-actions knowledge-review-actions"
+          th:data-operation="${entry.operation()}"
+          th:action="@{/r/{id}/knowledge/proposals/{key}/{action}(id=${board.id},key=${item.id()},action=${entry.operation()})}">
+      <input type="hidden" name="token" th:value="${token}">
+      <input type="hidden" name="ticket" th:if="${returnTicket != null}" th:value="${returnTicket}">
+      <input type="hidden" name="revision" th:value="${entry.revision()}">
+      <button th:replace="~{layout :: explicitDecision}"></button>
+      <button th:unless="${entry.confirmed()}" class="secondary-action review-reject" type="submit"
+              th:formaction="@{/r/{id}/knowledge/proposals/{key}/reject(id=${board.id},key=${item.id()})}">Reject</button>
+      <button class="primary-action" type="submit" th:classappend="${item.removal()} ? 'ticket-delete-submit'"
+              th:text="${item.removal() ? (entry.confirmed() ? 'Finish removal' : 'Confirm removal')
+                  : (entry.original().isPresent() ? 'Replace entry' : 'Create entry')}"></button>
+    </form>
+  </section>
+  <th:block th:unless="${item.proposal() instanceof T(org.tubalabs.canai.board.memories.EntryProposal)}">
+    <section th:replace="~{fragments/knowledge-review :: editProposal}"></section>
+  </th:block>
+</th:block>
+<th:block th:fragment="request(item, entry)" th:with="original=${entry.original().orElse(null)}">
+  <h2 th:text="|${#strings.capitalize(entry.operation())} ${item.lesson() ? 'Lesson' : 'Product knowledge'}|"></h2>
+  <div class="knowledge-sources">
+    <section th:if="${original != null}">
+      <h3 th:text="${original.summary()}"></h3>
+      <p class="settings-note" th:text="${original.category()}"></p>
+      <pre th:text="${original.body()}"></pre>
+    </section>
+    <section th:if="${item.removal()}">
+      <h3>What changed</h3>
+      <p th:text="${entry.change().change()}"></p>
+      <h3>Reason for removal</h3>
+      <p th:text="${entry.change().reason()}"></p>
+      <h3>Evidence</h3>
+      <pre th:text="${entry.change().evidence()}"></pre>
+    </section>
+    <section th:unless="${item.removal()}">
+      <h3 th:text="|Proposed text · ${entry.summary()}|"></h3>
+      <p class="settings-note" th:text="${entry.category()}"></p>
+      <pre th:text="${entry.content()}"></pre>
+    </section>
+  </div>
+</th:block>
+<section class="settings-group knowledge-review" th:attr="data-summary=${summary}" th:fragment="editProposal"
          th:with="suggestion=${review.suggestion()}, proposal=${suggestion.proposal()},
                   publication=${suggestion.publication().orElse(null)},
                   saved=${review.saved().orElse(null)}, categoryChange=${review.categoryRequest().orElse(null)},
@@ -132,7 +183,10 @@
       <th:block th:replace="~{fragments/knowledge :: ticket(${ticket})}"></th:block>
     </th:block>
   </p>
-  <div class="knowledge-sources">
+  <th:block th:if="${proposal instanceof T(org.tubalabs.canai.board.memories.EntryProposal)}">
+    <th:block th:replace="~{fragments/knowledge-review :: request(${item}, ${proposal})}"></th:block>
+  </th:block>
+  <div class="knowledge-sources" th:unless="${proposal instanceof T(org.tubalabs.canai.board.memories.EntryProposal)}">
     <section>
       <h3>Original proposal</h3>
       <p th:if="${item.summary().isPresent()}" th:text="${item.summary().orElseThrow()}"></p>

@@ -565,7 +565,7 @@ class PromptContractsTest {
          {"goalId":"%s","verdict":"UNABLE_TO_TEST","comment":"Missing phone",
           "manualCheck":"Verify filter on phone"}]}""".formatted(first, second);
     final ResponseContract saved = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, prompt);
-    assertThat(saved.version()).isEqualTo("implementation-v16");
+    assertThat(saved.version()).isEqualTo("implementation-v18");
     rejects(saved, reviewed);
     final String reply = reviewed.replace("{\"outcome\":", "{\"testingCommit\":\""
         + "a".repeat(40) + "\",\"outcome\":");
@@ -648,7 +648,7 @@ class PromptContractsTest {
     assertThat(contract(ReplyKind.DESIGN).validate(design))
         .isEqualTo(new PromptReply.Design("designed", "# Plan"));
     final ResponseContract current = contract(ReplyKind.IMPLEMENTATION);
-    assertThat(current.version()).isEqualTo("implementation-v15");
+    assertThat(current.version()).isEqualTo("implementation-v17");
     final PromptReply.Implementation result =
         (PromptReply.Implementation) current.validate(implementation);
     assertThat(result.summary()).isEqualTo("Verified layout");
@@ -726,10 +726,47 @@ class PromptContractsTest {
   }
 
   @Test
+  void removalsRequireEvidenceAndIndependentIdentitiesAcrossKinds() {
+    final ResponseContract chat = contracts.withProposals(contracts.discussion(true, false, true),
+        List.of(ENGINE), true);
+    final ResponseContract ticket = contract(ReplyKind.IMPLEMENTATION);
+    final String entry = UUID.randomUUID().toString();
+    final String removal = """
+        {"operation":"remove","entryId":"%s","change":"Timer retired.",
+         "reason":"No scheduled delivery.","evidence":"Revised brief, section 2"}""".formatted(entry);
+    for (final ResponseContract contract : List.of(ticket, chat)) {
+      final String prefix = contract == chat ? "{\"answer\":\"Review\""
+          : "{\"outcome\":\"no_changes\",\"summary\":\"Review\"";
+      final String reply = prefix + ",\"proposedProductKnowledge\":[" + removal
+          + "],\"lessons\":[]}";
+      contract.validate(reply);
+      rejects(contract, reply.replace(entry, "123"), reply.replace("Timer retired.", " "),
+          reply.replace("No scheduled delivery.", " "), reply.replace("evidence", "source"),
+          reply.replace("\"remove\"", "\"remove\",\"content\":\"Replacement\""),
+          reply.replace("\"lessons\":[]", "\"lessons\":[" + removal + "]"));
+    }
+  }
+
+  @Test
+  void restoresDirectPublicationContractsBeforeRemovals() throws IOException {
+    final ResponseContract fixed = SavedImplementation.prior("implementation-v15");
+    final ResponseContract goals = GoalContract.build(ReplyKind.IMPLEMENTATION,
+        fixed.definition(), Map.of());
+    assertThat(goals.version()).isEqualTo("implementation-v16");
+    for (final ResponseContract original : List.of(fixed, goals)) {
+      final ResponseContract saved = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION,
+          "## Final reply (" + original.version() + ")\n" + original.schema());
+      final String reply = SavedImplementation.example("implementation-v15");
+      assertThat(saved.schema()).isEqualTo(original.schema());
+      saved.validate(original == goals ? reply.replaceFirst("\\{", "{\"goalResults\":[],") : reply);
+    }
+  }
+
+  @Test
   void dropsOnlyTheSuggestionMissingItsEvidence() throws IOException {
     final ResponseContract contract = contract(ReplyKind.IMPLEMENTATION);
     final ObjectNode example = ResponseContract.JSON.readValue(
-        ReplySchema.read("implementation-v15").examples().getFirst(), ObjectNode.class);
+        ReplySchema.read("implementation-v17").examples().getFirst(), ObjectNode.class);
     for (final String field : List.of("evidence", "repositoryRelevance", "quote", "source",
         "justification")) {
       final boolean lesson = field.equals("evidence") || field.equals("repositoryRelevance");

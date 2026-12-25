@@ -581,7 +581,7 @@ class MemoryControllerTest {
     final String token = FormToken.forSession(session);
     final String html = mvc.perform(get(detail).session(session)).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
-    assertThat(html).contains("Product knowledge reviewed 0/2", "One-off note.", "Existing text.",
+    assertThat(html).contains("Knowledge reviewed 0/2", "One-off note.", "Existing text.",
         "Proposed &lt;filter&gt; rule.", "Change category to UX", "knowledge-body-" + reject,
         "knowledge-body-" + accept, "value=\"REPLACE\" selected=\"selected\"",
         "action=\"" + actions + accept + "/accept\"", "name=\"ticket\"",
@@ -610,12 +610,12 @@ class MemoryControllerTest {
         .andExpect(redirectedUrl(detail + "#memory-proposals"));
     mvc.perform(get("/r/review/")).andExpect(status().isOk())
         .andExpect(content().string(containsString(">Knowledge (1)</a>")))
-        .andExpect(content().string(containsString("Product knowledge reviewed 1/2")));
+        .andExpect(content().string(containsString("Knowledge reviewed 1/2")));
     mvc.perform(post(actions + reject + "/reject").session(session)
         .param("token", token).param("ticket", test.id().value()))
         .andExpect(redirectedUrl(detail + "#memory-proposals"));
     mvc.perform(get(detail))
-        .andExpect(content().string(containsString("Product knowledge reviewed 2/2")));
+        .andExpect(content().string(containsString("Knowledge reviewed 2/2")));
     assertThat(memories.forBoard(board).find("notes.md")).isEmpty();
     assertThat(memories.forBoard(board).find("filters.md").orElseThrow().memory())
         .isEqualTo("Edited rule.");

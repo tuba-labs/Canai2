@@ -4,15 +4,23 @@ import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
+import org.tubalabs.canai.app.board.data.BoardTicketManager;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.board.memories.EntryDecision;
+import org.tubalabs.canai.board.memories.MemoryReview;
 import org.tubalabs.canai.board.memories.MemoryReview.Edit;
 import org.tubalabs.canai.board.memories.MemoryReviewConflict;
 import org.tubalabs.canai.board.memories.MemorySuggestionService;
@@ -24,12 +32,38 @@ import org.tubalabs.canai.http.FormToken;
 class BulkReviewController {
   private final KnowledgePage page;
   private final BoardMemoryManager knowledge;
+  private final BoardTicketManager tickets;
+
+  @PostMapping("/r/{id}/knowledge/proposals/{proposal}/decision")
+  Result decide(@PathVariable String id, @PathVariable UUID proposal,
+      @RequestHeader("X-Canai-Token") String token, @RequestParam EntryDecision.Action action,
+      @RequestParam String revision, HttpSession session) throws IOException {
+    FormToken.require(session, token, "Reopen the Knowledge suggestion.");
+    final BoardBaseDbo board = page.board(id);
+    try {
+      knowledge.requireEnabled(board);
+      knowledge.suggestionsForBoard(board).decide(new EntryDecision(proposal, action, revision,
+          Optional.empty(), Optional.empty()), tickets.forBoard(board));
+      return new Result(proposal, true, "");
+    } catch (final MemoryReviewConflict | IllegalArgumentException e) {
+      return new Result(proposal, false, e.getMessage());
+    }
+  }
 
   @PostMapping("/r/{id}/knowledge/proposals/apply")
   List<Result> apply(@PathVariable String id, @RequestHeader("X-Canai-Token") String token,
       @RequestBody List<Decision> decisions, HttpSession session) throws IOException {
     FormToken.require(session, token, "Reopen the Product knowledge suggestions.");
-    final MemorySuggestionService reviews = knowledge.suggestionsForBoard(page.board(id));
+    final BoardBaseDbo board = page.board(id);
+    knowledge.requireEnabled(board);
+    final MemorySuggestionService reviews = knowledge.suggestionsForBoard(board);
+    final Set<UUID> individual = reviews.pending().stream().filter(MemoryReview::individual)
+        .map(review -> review.suggestion().id()).collect(Collectors.toSet());
+    if (decisions.stream().anyMatch(decision -> decision != null
+        && decision.id() != null && individual.contains(decision.id()))) {
+      return decisions.stream().map(decision -> new Result(decision == null ? null : decision.id(),
+          false, "Review individual proposals separately from batch decisions.")).toList();
+    }
     return decisions.stream().map(decision -> apply(reviews, decision)).toList();
   }
 

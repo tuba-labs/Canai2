@@ -178,13 +178,13 @@ public record Conversation(InvestigationDbo header, List<Turn> turns, List<Strin
                      Optional<BacklogPlan> backlogPlan, Optional<CategoryChange> categoryChange,
                      List<CreationPlan.Assignment> assignments,
                      List<InvestigationFileDbo> answerFiles, List<Integer> rejected,
-                     int estimate) {
+                     int estimate, boolean knowledgeProposals) {
     public Turn(TurnDbo message, String text, List<InvestigationFileDbo> attachments,
         ExchangeDbo attempt, String answer, List<Proposal> proposals,
         List<PromotionDbo> promotions, List<InvestigationPromotion.Selection> pending) {
       this(message, text, attachments, attempt, answer, proposals, promotions, pending,
           List.of(attempt), List.of(), Optional.empty(), Optional.empty(), List.of(),
-          Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), 0);
+          Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), 0, false);
     }
 
     public Proposal proposal(int number) {

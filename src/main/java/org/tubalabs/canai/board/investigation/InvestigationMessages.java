@@ -145,6 +145,7 @@ final class InvestigationMessages {
     final ExchangeDbo current = history.getLast();
     String answer = "";
     int estimate = 0;
+    boolean knowledgeProposals = false;
     List<InvestigationFileDbo> answerFiles = List.of();
     Optional<CategoryChange> change = Optional.empty();
     Optional<KnowledgeRequest> request = Optional.empty();
@@ -176,6 +177,8 @@ final class InvestigationMessages {
         if (!legacyDrafts) {
           final PromptReply.Answer reply = JSON.readValue(raw, PromptReply.Answer.class);
           answer = reply.answer();
+          knowledgeProposals = message.kind() == Kind.CHAT && !message.automatic()
+              && (!reply.proposedProductKnowledge().isEmpty() || !reply.lessons().isEmpty());
           if (reply.plan() != null) {
             estimate = reply.plan().estimate();
           }
@@ -205,6 +208,7 @@ final class InvestigationMessages {
             .flatMap(batch -> batch.items().stream())
             .map(PromotionAttempt.Item::selection).toList(), history, categories.list(message),
         assessment, request, live.list(message, history), plan, change, assignments, answerFiles,
-        drafts.isEmpty() ? List.of() : rejections.list(message, current), estimate);
+        drafts.isEmpty() ? List.of() : rejections.list(message, current), estimate,
+        knowledgeProposals);
   }
 }

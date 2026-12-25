@@ -11,6 +11,7 @@ public record KnowledgeBatch(TicketId ticketId, UUID exchange, Map<UUID, String>
                              List<KnowledgeChange> products, List<KnowledgeChange> lessons,
                              List<MemoryProposal> legacy) {
   public KnowledgeBatch {
+    KnowledgeChange.validateBatch(products, lessons);
     revisions = Map.copyOf(revisions);
     products = List.copyOf(products);
     lessons = List.copyOf(lessons);

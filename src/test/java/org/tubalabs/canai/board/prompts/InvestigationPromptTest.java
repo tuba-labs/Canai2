@@ -91,7 +91,10 @@ class InvestigationPromptTest extends BoardPromptFixture {
     assertThat(List.of(first, resumed)).allSatisfy(text -> assertThat(text)
         .contains("Product knowledge (PRODUCT)", "Lessons (LESSON) are advisory",
             "Default to no Lesson", "Keep useful explanations in answer",
-            "Omit saveRequest when neither kind qualifies", "The user decides."));
+            "Omit saveRequest when neither kind qualifies", "The user decides.",
+            "only when the entire entry is obsolete", "intentional requirements change",
+            "Code disagreement alone may be a regression", "individual human confirmation",
+            "why the conditions that made the advice useful no longer apply"));
   }
 
   @Test
@@ -128,6 +131,7 @@ class InvestigationPromptTest extends BoardPromptFixture {
           .contains("DISCUSSION", "fileId", prompt.contract().schema())
           .doesNotContain("base64", "inline files");
       assertThat(prompt.text()).doesNotContain("saveRequest", "stage_knowledge",
+          "proposedProductKnowledge", "Reason for removal",
           "Product knowledge (PRODUCT)", "Default to no Lesson");
       assertThatThrownBy(() -> prompt.validateReply(request))
           .isInstanceOf(InvalidPromptReplyException.class);
@@ -151,7 +155,8 @@ class InvestigationPromptTest extends BoardPromptFixture {
   @Test
   void uncertainChangesCannotBeReusedOrLeftActive() throws IOException {
     startCategoryChat();
-    assertThat(ask(Status.COMPLETED)).doesNotContain("guidance", "allCategories");
+    assertThat(ask(Status.COMPLETED)).doesNotContain("category guidance",
+        "First guidance.", "allCategories");
     assertThat(ask(Status.FAILED, "UI")).contains("First guidance.");
     assertThat(ask(Status.COMPLETED)).contains("Discard all earlier category guidance");
     assertThat(ask(Status.COMPLETED, "UI")).contains("First guidance.");

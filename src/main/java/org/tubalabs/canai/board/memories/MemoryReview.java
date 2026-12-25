@@ -9,6 +9,10 @@ import org.tubalabs.canai.board.InvalidSetting;
 
 public record MemoryReview(MemorySuggestionDbo suggestion, Optional<MemoryDbo> saved,
                            CategoryAliases aliases) {
+  public boolean individual() {
+    return suggestion.proposal() instanceof EntryProposal;
+  }
+
   public String revision() {
     return saved.map(MemoryDbo::revision).orElse("");
   }
@@ -66,6 +70,9 @@ public record MemoryReview(MemorySuggestionDbo suggestion, Optional<MemoryDbo> s
   }
 
   public List<String> categories(boolean applyChanges) {
+    if (suggestion.proposal() instanceof EntryProposal entry) {
+      return List.of(entry.category());
+    }
     if (saved.isEmpty()) {
       return suggestion.proposal() instanceof MemoryProposal.Create create
           ? create.categories().stream().map(aliases::canonical).toList() : List.of();
