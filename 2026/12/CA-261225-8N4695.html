@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Make all shared prompt fragments editable with warnings and a Restore default button</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-25T18:59:46.712336500Z">25 Dec 2026 · 18:59 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Make all shared prompt fragments editable with warnings and a Restore default button</h1>
+    <div class="meta">
+      <span>CA-261225-8N4695</span>
+      <a href="CA-261225-8N4695-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>App prompts and Board prompts now let you edit 60 shared instruction fragments. Choose a fragment by purpose to see which prompts use it and make one change across those workflows.</p>
+      <p>Open a standalone prompt and expand Show effective shared instructions to inspect the guidance that applies to your settings. Board knowledge and Knowledge suggestions have separate editors.</p>
+      <p>Every shared fragment includes a warning and a Restore default button, even when your draft is invalid. On a board, choose Use app fragment to resume inheriting the app version.</p>
+      
+      <figure>
+        <a href="CA-261225-8N4695-1-0.png">
+          <img src="CA-261225-8N4695-1-0.png" alt="Dark-themed Board knowledge editor showing four consuming prompts, a warning, Restore default and Use app fragment.">
+        </a>
+        <figcaption>Dark-themed Board knowledge editor showing four consuming prompts, a warning, Restore default and Use app fragment.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-25T18:59:43.680937700Z">25 Dec 2026 · 18:59 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Users can find and independently edit every named fragment, Common instructions and all other reusable Markdown and Java instructions in both App prompts and Board prompts.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Fragments have descriptive names, are grouped by purpose and are clearly distinguishable from standalone prompts.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Board knowledge and Knowledge suggestions appear together, can be edited independently and retain their existing workflow inclusion conditions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Each fragment editor identifies the prompts that use it. Inspecting a consuming prompt shows the effective shared instructions for that settings scope.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Every fragment editor prominently warns that changes may affect multiple workflows and prevent Canai from working correctly.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Every fragment editor has an always-visible Restore default button that restores the selected fragment&#39;s latest bundled text, including after invalid or unsaved edits.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Each fragment independently resolves to the board override, inherited app override or bundled default, in that order.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A separate board action resumes app inheritance, including when the app override differs from the bundled default.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Saved fragment edits persist and appear in subsequent applicable prompts and previews, including applicable resumed workflows, without changing unrelated workflows.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Without overrides, assembled prompts preserve existing wording, ordering, conditional inclusion, placeholders and reply contracts without duplicating instructions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Existing overrides survive upgrades, and changed bundled fragments participate in the existing update notification and version-review process.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Previously saved historical prompts remain unchanged.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Validation rejects unsupported placeholders and recursive fragment inclusion without losing the user&#39;s draft or altering saved settings.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Fragment edits cannot change generated response contracts, response validation, runtime data, permissions, tool availability or enforced workflow rules.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Fragments cannot run independently, grant additional access or bypass existing restrictions on editing privileged prompts.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
