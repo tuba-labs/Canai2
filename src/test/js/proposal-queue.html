@@ -70,23 +70,34 @@
     await import("/proposal-queue.js");
     const checked = () => boxes.map(box => +box.checked).join("");
     const search = q("#proposal-search");
+    const ui = group.querySelector('input.toggle-group[type="checkbox"]');
+    const uncategorizedBox = other.querySelector('input.toggle-group[type="checkbox"]');
     boxes[0].click();
-    other.querySelector(".select-group").click();
+    check(ui.indeterminate && !uncategorizedBox.indeterminate, "Only UI is partially selected");
+    uncategorizedBox.click();
     check(checked() === "100110" && q("#selection-count").textContent === "3 selected"
-      && q("#toggle-matching").indeterminate, "Add only eligible rows from this group");
-    group.querySelector(".select-group").click();
-    check(q("#toggle-matching").checked, "All groups selected");
-    other.querySelector(".clear-group").click();
-    check(checked() === "111000" && other.querySelector(".clear-group").disabled,
-      "Clear only this group");
+      && uncategorizedBox.checked && q("#toggle-matching").indeterminate,
+      "Add only eligible rows from this group");
+    ui.click();
+    check(ui.checked && !ui.indeterminate && q("#toggle-matching").checked, "All groups selected");
+    uncategorizedBox.click();
+    check(checked() === "111000" && !uncategorizedBox.checked && ui.checked, "Clear only this group");
     search.value = "Rule 1";
     search.dispatchEvent(new Event("input"));
-    group.querySelector(".clear-group").click();
-    group.querySelector(".select-group").click();
+    ui.click();
+    check(checked() === "000000", "Clear matching rows");
+    ui.click();
     check(checked() === "010000" && q("#toggle-matching").checked, "Only matching rows");
+    search.value = "Rule 5";
+    search.dispatchEvent(new Event("input"));
+    check(uncategorizedBox.disabled && !uncategorizedBox.checked && q("#toggle-matching").disabled,
+      "Only an individual review matches");
     search.value = "";
     search.dispatchEvent(new Event("input"));
+    click("#toggle-matching");
+    check(ui.checked && uncategorizedBox.checked, "Table selection updates both groups");
     click("#clear-selection");
+    check(!ui.checked && !uncategorizedBox.checked, "Clear resets both groups");
     boxes[3].click();
     boxes[4].dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
     click("#reject-selection");
