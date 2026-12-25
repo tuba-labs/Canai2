@@ -46,6 +46,7 @@
 </th:block>
 
 <form th:fragment="editor" id="knowledge-editor" method="post" class="settings-editor knowledge-editor"
+      th:with="submitLabel=${advice ? 'Save lesson' : (creating ? 'Create entry' : 'Save entry')}"
       th:action="${advice} ? @{/r/{id}/knowledge/lessons/{key}/save(id=${board.id},key=${selected.entryId()})}
                  : (${creating} ? @{/r/{id}/knowledge/new(id=${board.id})} : @{/r/{id}/knowledge(id=${board.id})})">
   <input type="hidden" name="token" th:value="${token}">
@@ -63,6 +64,9 @@
     <p th:text="${#strings.listJoin(advice ? selected.categories() : selected.category(), ', ')}"></p>
     <pre th:text="${advice ? selected.content() : selected.memory()}"></pre>
   </details>
+  <div class="settings-actions settings-actions-top" th:if="${selected != null}">
+    <button class="primary-action" type="submit" th:text="${submitLabel}"></button>
+  </div>
   <div class="settings-row">
     <label class="settings-label" for="knowledge-summary">Summary</label>
     <div class="settings-control">
@@ -100,8 +104,7 @@
     </th:block>
   </th:block>
   <div class="settings-actions">
-    <button class="primary-action" type="submit"
-            th:text="${advice ? 'Save lesson' : (creating ? 'Create entry' : 'Save entry')}"></button>
+    <button class="primary-action" type="submit" th:text="${submitLabel}"></button>
   </div>
 </form>
 

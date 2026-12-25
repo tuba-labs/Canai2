@@ -245,8 +245,9 @@ class MemoryControllerTest {
     final String token = FormToken.forSession(session);
     final String html = mvc.perform(get(path).session(session).param("entry", entry))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    assertThat(html).contains("data-rewrite-url=\"" + url + "\"", "data-fact-limit=\"80\"",
-        "Rewrite to fact", "Use in entry", "Save entry");
+    assertThat(html).contains("data-rewrite-url=\"" + url + "\"", "data-fact-limit=\"80\"")
+        .containsSubsequence("id=\"knowledge-editor\"", ">Save entry</button>", "name=\"summary\"",
+            "name=\"body\"", "Rewrite to fact", "Use in entry", ">Save entry</button>", "</form>");
     doReturn(true).when(harness).enabled();
     doReturn(completed("Keep category and search filters on refresh.")).when(harness).start(any());
     final String body = saved.memory() + " Keep the search filter too.";
@@ -666,8 +667,10 @@ class MemoryControllerTest {
     assertThat(html).contains("class=\"board-back-link\" href=\"/r/empty/\"", "No entries yet",
         "Product knowledge", "Lessons", "AI suggestions require approval", path + "/new");
     assertThat(html.indexOf("class=\"board-back-link\"")).isLessThan(html.indexOf("<h1>Knowledge"));
-    mvc.perform(get(path + "/new")).andExpect(status().isOk())
-        .andExpect(content().string(containsString("Create entry")));
+    final String draft = mvc.perform(get(path + "/new")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(draft).containsOnlyOnce(">Create entry</button>")
+        .doesNotContain(">Save entry</button>");
     for (final String invalid : List.of("", " UI, ui ", "UI, Board")) {
       mvc.perform(post(path + "/new").session(session).param("token", token)
           .param("categories", invalid)
@@ -870,7 +873,10 @@ class MemoryControllerTest {
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     assertThat(html).contains("Delayed response", "Use a fake clock.", origin.source(),
         origin.exchange().toString(), "/r/advice/tickets/" + ticket.id(), "cannot override")
-        .doesNotContain("Another lesson", "data-rewrite-fact");
+        .doesNotContain("Another lesson", "data-rewrite-fact")
+        .containsSubsequence("id=\"knowledge-editor\"", ">Save lesson</button>", "name=\"summary\"",
+            "id=\"lesson-body\"", ">Save lesson</button>", "</form>", "id=\"lesson-delete\"")
+        .containsOnlyOnce(">Confirm deletion</button>");
     final String action = lessons + "/" + lesson.entryId();
     final MockHttpSession session = new MockHttpSession();
     final String token = FormToken.forSession(session);
