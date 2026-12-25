@@ -538,6 +538,12 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("dreamEvidence")));
     final String health = path + "/health";
     final String html = page.getResponse().getContentAsString();
+    assertThat(html).containsOnlyOnce("Save Dreaming settings")
+        .containsSubsequence("action=\"" + save + "\"", "id=\"dream-delete\"",
+            "Save Dreaming settings", "</form>", "id=\"health-run\"", "</form>");
+    assertSaveButtons(html, "action=\"" + health + "\"", "Save Code health settings");
+    assertThat(html).containsSubsequence("Save Code health settings", "id=\"health-enabled\"",
+        "name=\"checks\"", "Save Code health settings");
     assertThat(html).contains("Run Code health now", "Power of Ten", "SQL and query quality",
         "Change history", "Security", "Investigation runs", "Continue review",
         "type=\"button\" data-select-checks=\"all\"", "type=\"button\" data-select-checks=\"none\"");
