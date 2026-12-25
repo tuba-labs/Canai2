@@ -20,9 +20,13 @@ final class BoardOpens {
   private final BoardOverviewCache overviews;
   private final Map<String, FutureTask<Overview>> pending = new ConcurrentHashMap<>();
 
-  Overview open(BoardBaseDbo board, boolean explicit) throws IOException {
+  boolean paused(String id) {
+    return activity.paused(id);
+  }
+
+  Overview resume(BoardBaseDbo board) throws IOException {
     final FutureTask<Overview> task = pending.computeIfAbsent(board.id(),
-        ignored -> new FutureTask<>(() -> refresh(board, explicit)));
+        ignored -> new FutureTask<>(() -> refresh(board)));
     task.run();
     try {
       return task.get();
@@ -38,17 +42,13 @@ final class BoardOpens {
     }
   }
 
-  private Overview refresh(BoardBaseDbo board, boolean explicit) throws IOException {
-    final boolean reconnect = explicit || activity.paused(board.id());
-    if (reconnect) {
-      // Keep passive readers out until both ticket indexes and the overview are ready.
-      activity.pause(board.id());
-      display.reconnect(board);
+  private Overview refresh(BoardBaseDbo board) throws IOException {
+    // A late return from another tab must not restart either inactivity timer.
+    if (!paused(board.id())) {
+      return overviews.live(board);
     }
+    display.reconnect(board);
     final Overview overview = overviews.open(board);
-    if (reconnect && overview.chats().isEmpty()) {
-      throw new IOException("Investigations could not be refreshed.");
-    }
     activity.opened(board.id());
     return overview;
   }

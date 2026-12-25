@@ -9,13 +9,16 @@
 </header>
 <main data-board-id="fixture">
   <p id="board-poll-warning" hidden>Could not refresh.</p>
-  <dialog id="test-approval"></dialog>
+  <dialog id="test-approval"><textarea></textarea></dialog>
   <div id="board-overview">Last view</div>
   <search class="board-filter"><label>Filter <input id="ticket-filter"></label><span id="filter-status"></span></search>
   <div class="board-running" hidden></div>
   <div class="lanes">
     <section class="lane" data-stage="INVESTIGATIONS"><h2>Investigations</h2></section>
-    <section class="lane" data-stage="TODO"><h2>To do</h2></section>
+    <section class="lane" data-stage="TODO"><h2>To do (1)</h2><button data-select-all></button>
+      <div class="ticket-list"><div data-board-card="one" data-filter-title="my unsent filter">
+        <input type="checkbox" name="selected" value="one">
+      </div></div></section>
     <section class="lane" data-stage="NEEDS_INPUT"><h2>Needs input</h2></section>
     <section class="lane" data-stage="MANUAL_TEST"><h2>Ready for RC</h2></section>
   </div>
@@ -23,14 +26,25 @@
 </main>
 <script type="module">
 const result = document.querySelector("output");
-const notice = document.getElementById("board-paused");
-const button = notice.querySelector("button");
+const notice = document.getElementById("board-warning");
 const filter = document.getElementById("ticket-filter");
 const view = document.getElementById("board-overview");
-const current = document.documentElement.outerHTML.replace("Last view", "Current view");
+const current = document.documentElement.outerHTML.replace("Last view", "Current view")
+  .replace("To do (1)", "Updated (1)");
 const streaming = innerWidth > 600;
-let port, tick, attempts = 0, polls = 0;
+const opening = document.querySelector("main").hasAttribute("data-resume");
+if (opening) {
+  if (!streaming) {
+    view.textContent = "Create Ticket";
+    view.insertAdjacentHTML("beforebegin", '<p id="ticket-load-error">Loading board…</p>');
+    document.querySelector(".board-running").remove();
+    document.querySelector(".lanes").remove();
+  }
+}
+let port, tick, attempts = 0;
 const requests = [];
+const timers = [];
+const held = Promise.withResolvers();
 window.SharedWorker = streaming ? class {
   port = port = { addEventListener() {}, close() {}, postMessage() {} };
 } : undefined;
@@ -40,41 +54,90 @@ window.fetch = async (url, options) => {
   if (url !== location.pathname + location.search) return original(url, options);
   requests.push(options.method || "GET");
   if (options.headers["X-Canai-Board"] === "poll") {
-    polls++;
+    if (attempts >= 4) return new Response(current.replace("Current view", "Later"));
     return new Response(null, { status: 204, headers: { "X-Canai-Board-Paused": "1" } });
   }
   if (options.headers["X-Canai-Board"] !== "reconnect") throw new Error("Unmarked read");
-  if (++attempts === 1) return new Response("", { status: 503 });
+  if (++attempts === 1) await held.promise;
+  if (attempts <= 3) return new Response("Private diagnostics", { status: 503 });
   return new Response(current);
 };
-async function click() {
-  button.click();
-  button.click();
-  while (button.disabled) await new Promise(resolve => setTimeout(resolve, 10));
-}
 function check(condition, detail) {
   if (!condition) throw new Error(detail);
 }
+const delay = window.setTimeout;
+async function until(ready) {
+  while (!ready()) await new Promise(resolve => delay(resolve, 10));
+}
 try {
   await import("/board-poll.js");
-  filter.value = "my unsent filter";
-  if (streaming) port.onmessage({ data: { type: "paused" } });
-  else await tick();
-  check(!notice.hidden && polls === Number(!streaming), "No paused state");
-  for (const theme of ["light", "dark"]) {
-    document.documentElement.dataset.theme = theme;
-    const bounds = button.getBoundingClientRect();
-    check(bounds.width > 0 && bounds.left >= 0 && bounds.right <= innerWidth, theme + " clipped");
+  const loading = document.getElementById("ticket-load-error");
+  if (!opening) {
+    document.querySelector("[name=selected]").click();
+    filter.value = "my unsent filter";
+    if (streaming) port.onmessage({ data: { type: "paused" } });
+    else await tick();
+    filter.dispatchEvent(new Event("input", { bubbles: true }));
+    await tick();
+    check(notice.hidden && !notice.querySelector("button") && attempts === 0, "Passive wake");
   }
-  await click();
-  check(!notice.hidden && notice.textContent.includes("Refresh failed") &&
-    button.textContent === "Retry refresh" && view.isConnected, "Missing failure");
-  check(filter.value === "my unsent filter", "Lost draft");
-  await click();
+  const dialog = document.querySelector("dialog");
+  dialog.showModal();
+  const draft = dialog.querySelector("textarea");
+  draft.focus();
+  if (opening) {
+    check(attempts === 1, "No read on open");
+  } else if (streaming) {
+    document.execCommand("insertText", false, "draft");
+  } else {
+    draft.value = "draft";
+    Object.defineProperty(document, "hidden", { value: false });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }
+  check(attempts === 1 && (loading || view).isConnected && notice.hidden, "No silent return");
+  window.setTimeout = (fn, ms, ...args) => {
+    if (attempts <= 3 && ms === 1000 * 2 ** (attempts - 1)) {
+      timers.push({ fn, ms });
+      return 123;
+    }
+    return delay(fn, ms, ...args);
+  };
+  held.resolve();
+  for (const expected of [1000, 2000, 4000]) {
+    await until(() => timers.length);
+    const timer = timers.shift();
+    check(timer.ms === expected && (loading || view).isConnected, "Lost view or wrong delay");
+    await tick();
+    check(!document.body.innerText.includes("Private diagnostics"), "Exposed internal error");
+    if (loading) {
+      check(loading.textContent.includes(expected < 4000 ? "Loading board" :
+        "temporarily unavailable"), "Wrong loading message");
+    } else check(notice.hidden === (expected < 4000), "Wrong warning threshold");
+    if (!notice.hidden) {
+      check(notice.textContent.includes("may be out of date"), "Missing warning");
+      for (const theme of ["light", "dark"]) {
+        document.documentElement.dataset.theme = theme;
+        const bounds = notice.getBoundingClientRect();
+        check(bounds.width > 0 && bounds.left >= 0 && bounds.right <= innerWidth, theme + " clipped");
+      }
+    }
+    timer.fn();
+  }
+  await until(() => !(loading || view).isConnected);
   check(notice.hidden && document.getElementById("board-overview").textContent === "Current view",
     "Missing fresh view");
-  check(filter.isConnected && filter.value === "my unsent filter", "Lost input on retry");
-  check(attempts === 2 && requests.every(method => method === "GET"), "Replayed request");
+  if (!opening) {
+    check(filter.isConnected && filter.value === "my unsent filter", "Lost filter");
+    check(dialog.open && draft.value === "draft" && document.activeElement === draft, "Lost draft or focus");
+    check(document.querySelector("[name=selected]").checked, "Lost selection");
+  }
+  if (streaming) {
+    port.onmessage({ data: { type: "init", data: {
+      html: current.replace("Current view", "Later"), instance: "fixture"
+    } } });
+  } else await tick();
+  await until(() => document.getElementById("board-overview").textContent === "Later");
+  check(attempts === 4 && requests.every(method => method === "GET"), "Replayed request");
   result.textContent = "Passed";
 } catch (error) {
   result.textContent = String(error);

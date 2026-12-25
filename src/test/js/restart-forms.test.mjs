@@ -98,7 +98,10 @@ function fixture(posts, file, width) {
   const finished = Promise.withResolvers();
   if (file === "board-pause.html") {
     const layout = boardTemplate("../layout");
-    html = html.replace("<!-- notice -->", layout.match(/<div id="board-paused"[\s\S]*?<\/div>/)[0]);
+    html = html.replace("<!-- notice -->", layout.match(/<div id="board-warning"[\s\S]*?<\/div>/)[0]);
+    if (width === 390 || width === 1100) {
+      html = html.replace("<main ", '<main data-resume="true" ');
+    }
   }
   const server = createServer(async (request, response) => {
     const url = request.url;
@@ -197,8 +200,11 @@ for (const width of [360, 1050]) {
     const stdout = await runBrowser(t, "board-tooltip.html", [], width);
     assert.match(stdout, /<output>Passed<\/output>/);
   });
+}
 
-  test("paused board refresh preserves drafts and retries reads at " + width, options, async t => {
+for (const [width, scenario] of [[360, "tab return"], [1050, "typing"], [390, "cold open"],
+    [1100, "cached reload"]]) {
+  test("paused board recovers automatically on " + scenario, options, async t => {
     const posts = [];
     const stdout = await runBrowser(t, "board-pause.html", posts, width);
     assert.match(stdout, /<output>Passed<\/output>/);

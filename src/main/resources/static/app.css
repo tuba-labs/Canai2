@@ -209,7 +209,7 @@ body:has(.modal-progress[open]) :is(#chat-progress, .creation-progress progress)
   to { transform: translateX(186%); }
 }
 
-#board-paused:not([hidden]) {
+#board-warning:not([hidden]) {
   display: flex;
   align-items: center;
   justify-content: center;

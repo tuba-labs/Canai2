@@ -64,6 +64,10 @@ class BoardOverviewCache {
   }
 
   Overview open(BoardBaseDbo board) throws IOException {
+    if (activity.paused(board.id())) {
+      // History synchronization may have changed existing investigations before their TTL.
+      investigations.clearSummaries(board);
+    }
     final Overview overview = load(board);
     published.put(board.id(), overview);
     return overview;
@@ -76,7 +80,7 @@ class BoardOverviewCache {
 
   Overview live(BoardBaseDbo board) throws IOException {
     final Overview overview = published.get(board.id());
-    if (overview == null) {
+    if (overview == null || !overview.board().equals(board)) {
       return open(board);
     }
     // A read-only server can host subscribers even with the ticket scheduler disabled.
@@ -120,6 +124,9 @@ class BoardOverviewCache {
 
   private Overview load(BoardBaseDbo board) throws IOException {
     final Optional<List<Card>> cards = chats(board);
+    if (cards.isEmpty() && (activity.paused(board.id()) || published.containsKey(board.id()))) {
+      throw new IOException("Investigations could not be refreshed.");
+    }
     final Map<UUID, String> usage = new HashMap<>();
     final Map<UUID, BoardCost> costs = new HashMap<>();
     final InvestigationMetrics metrics = new InvestigationMetrics(pricing);

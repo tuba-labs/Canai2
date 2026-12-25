@@ -101,7 +101,23 @@ class BoardReconnectTest {
   }
 
   @Test
-  void firstOpenWaitsForAReaderBetweenCheckpoints(@Autowired MockMvc mvc,
+  void browserGetsLoadingFeedbackBeforeFirstRead(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager tickets) throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final BoardBaseDbo board = register(boards, "cold");
+    final String path = "/r/cold/";
+    mvc.perform(get(path).header("Sec-Fetch-Dest", "document"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("Loading board")))
+        .andExpect(content().string(containsString("data-resume=\"true\"")));
+    assertThat(tickets.displayRevision(board)).isEmpty();
+    mvc.perform(get(path).header("X-Canai-Board", "reconnect"))
+        .andExpect(status().isOk()).andExpect(content().string(containsString("class=\"lanes\"")))
+        .andExpect(content().string(not(containsString("Loading board"))));
+  }
+
+  @Test
+  void expiredViewStaysVisibleWhileReturningTabsShareOneRefresh(@Autowired MockMvc mvc,
       @Autowired Reconnect fixture, @Autowired BoardActivity activity,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager tickets,
       @Autowired BoardMemoryManager memories) throws Exception {
@@ -113,7 +129,7 @@ class BoardReconnectTest {
     final TicketDbo ticket = create(store, "Original");
     final String path = "/r/idle/";
     mvc.perform(get(path)).andExpect(status().isOk());
-    fixture.clock.advance(Duration.ofMinutes(10));
+    fixture.clock.advance(Duration.ofHours(2));
     mvc.perform(get(path).header("X-Canai-Board", "poll")).andExpect(status().isNoContent())
         .andExpect(header().string("X-Canai-Board-Paused", "1"));
     verifyNoInteractions(history);
@@ -131,17 +147,18 @@ class BoardReconnectTest {
       reading.get();
       return Optional.empty();
     });
-    final FutureTask<ResultActions> open = new FutureTask<>(() -> mvc.perform(get(path)));
+    cached(mvc, path);
+    final FutureTask<ResultActions> open = new FutureTask<>(() ->
+        mvc.perform(get(path).header("X-Canai-Board", "reconnect")));
     final Thread worker = Thread.startVirtualThread(open);
     afterCheckpoint.get(5, TimeUnit.SECONDS);
-    final FutureTask<ResultActions> reload = new FutureTask<>(() -> mvc.perform(get(path)));
+    cached(mvc, path);
     final FutureTask<ResultActions> reconnect = new FutureTask<>(() ->
         mvc.perform(get(path).header("X-Canai-Board", "reconnect")));
     store.readSnapshot(ticket.id(), () -> {
       reading.complete(null);
       await().until(() -> worker.getState() == Thread.State.TIMED_WAITING || open.isDone());
       assertThat(open.isDone()).isFalse();
-      joinOpen(reload);
       joinOpen(reconnect);
       assertThat(activity.paused(board.id())).isTrue();
       synchronized (store.dependencies()) {
@@ -155,8 +172,6 @@ class BoardReconnectTest {
     });
     open.get().andExpect(status().isOk())
         .andExpect(content().string(containsString("Arrived during pause")));
-    reload.get().andExpect(status().isOk())
-        .andExpect(content().string(containsString("Arrived during pause")));
     reconnect.get().andExpect(status().isOk())
         .andExpect(content().string(containsString("Arrived during pause")));
     verify(history).checkpoint(data, board.gitPath());
@@ -165,6 +180,15 @@ class BoardReconnectTest {
     create(store, "Live update");
     mvc.perform(get(path).header("X-Canai-Board", "poll")).andExpect(status().isOk())
         .andExpect(content().string(containsString("Live update")));
+  }
+
+  private void cached(MockMvc mvc, String path) throws Exception {
+    mvc.perform(get(path).header("Sec-Fetch-Dest", "document"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-resume=\"true\"")))
+        .andExpect(content().string(containsString("Original")))
+        .andExpect(content().string(not(containsString("Arrived during pause"))))
+        .andExpect(content().string(not(containsString("Refresh board"))));
   }
 
   private void joinOpen(FutureTask<ResultActions> request) {
@@ -185,7 +209,10 @@ class BoardReconnectTest {
     final TicketDbo ticket = create(store, "Preserved change");
     activity.pause(board.id());
     final String path = "/r/busy/";
-    final FutureTask<ResultActions> open = new FutureTask<>(() -> mvc.perform(get(path)));
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Loading board")));
+    final FutureTask<ResultActions> open = new FutureTask<>(() ->
+        mvc.perform(get(path).header("X-Canai-Board", "reconnect")));
     final CompletableFuture<Void> reading = new CompletableFuture<>();
     final CompletableFuture<Void> release = new CompletableFuture<>();
     final FutureTask<Void> reader = new FutureTask<>(() -> store.readSnapshot(ticket.id(), () -> {
@@ -200,7 +227,7 @@ class BoardReconnectTest {
       mvc.perform(get("/r/other/")).andExpect(status().isOk());
       assertThat(open.isDone()).isFalse();
       open.get(5, TimeUnit.SECONDS).andExpect(status().isServiceUnavailable())
-          .andExpect(content().string(containsString("Retry refresh")))
+          .andExpect(content().string(not(containsString("Retry refresh"))))
           .andExpect(content().string(not(containsString("Preserved change"))));
       verifyNoInteractions(history);
       assertThat(activity.paused(board.id())).isTrue();
@@ -208,7 +235,7 @@ class BoardReconnectTest {
       release.complete(null);
     }
     reader.get();
-    mvc.perform(get(path)).andExpect(status().isOk())
+    mvc.perform(get(path).header("X-Canai-Board", "reconnect")).andExpect(status().isOk())
         .andExpect(content().string(containsString("Preserved change")));
     assertThat(activity.paused(board.id())).isFalse();
   }

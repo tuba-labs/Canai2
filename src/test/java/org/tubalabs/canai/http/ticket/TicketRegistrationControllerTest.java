@@ -1396,7 +1396,7 @@ class TicketRegistrationControllerTest {
             .flashAttr("ticketActionError", "Selection changed."))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     assertThat(unavailable).containsSubsequence("Selection changed.",
-        "Could not load tickets for this board.", "board-toolbar",
+        "Loading board", "board-toolbar",
         "href=\"/r/layout-unavailable/tickets/new\"").doesNotContain("id=\"running-toggle\"");
   }
 
@@ -1687,7 +1687,8 @@ class TicketRegistrationControllerTest {
 
   @Test
   void skipsChangedAttemptsAndActiveWorkersWithoutLosingOtherRetries(@Autowired MockMvc mvc,
-      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired BoardActivity activity) throws Exception {
     registerBoard("stale", "Workshop", true);
     final TicketGitRepoStorage store = all.forBoard(boards.find("stale").orElseThrow());
     final RetryFailures failures = new RetryFailures(store);
@@ -1697,7 +1698,10 @@ class TicketRegistrationControllerTest {
     final TicketId other = failures.implementation("Other", true);
     final TicketId broken = failures.implementation("Interrupted", false);
     final String path = "/r/stale/";
-    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    mvc.perform(get(path)).andExpect(status().isOk());
+    activity.pause("stale");
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-resume=\"true\""))).andReturn();
     final String[] selected = Pattern.compile("data-retry=\"([^\"]+)\"")
         .matcher(page.getResponse().getContentAsString()).results()
         .map(match -> match.group(1)).toArray(String[]::new);
@@ -2852,6 +2856,8 @@ class TicketRegistrationControllerTest {
     final String paused = "X-Canai-Board-Paused";
     final TicketGitRepoStorage store = all.forBoard(boards.find("idle").orElseThrow());
     activity.pause("idle");
+    mvc.perform(get(path).header("X-Canai-Board", "activity"))
+        .andExpect(status().isNoContent()).andExpect(header().string(paused, "1"));
     mvc.perform(get(path).header("X-Canai-Board", "poll"))
         .andExpect(status().isNoContent()).andExpect(header().string(paused, "1"));
     mvc.perform(get(path).header("X-Canai-Board-Revision", "previous"))
@@ -2877,19 +2883,24 @@ class TicketRegistrationControllerTest {
         .resolve(ticket.id().value()).resolve("ticket.jsonl");
     final byte[] saved = Files.readAllBytes(log);
     Files.writeString(log, "broken");
-    mvc.perform(get(path)).andExpect(status().isServiceUnavailable())
-        .andExpect(content().string(containsString("Retry refresh")))
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Loading board")))
+        .andExpect(content().string(containsString("data-resume=\"true\"")))
         .andExpect(content().string(not(containsString("Written during pause"))));
+    mvc.perform(get(path).header("X-Canai-Board", "reconnect"))
+        .andExpect(status().isServiceUnavailable());
     assertThat(activity.paused("idle")).isTrue();
     Files.write(log, saved);
     mvc.perform(get(path).header("X-Canai-Board", "reconnect").header("Sec-Fetch-Dest", "empty"))
-        .andExpect(status().isOk()).andExpect(content().string(containsString("Refresh board")))
+        .andExpect(status().isOk()).andExpect(content().string(not(containsString("Refresh board"))))
         .andExpect(content().string(containsString("Written during pause")));
     assertThat(activity.paused("idle")).isFalse();
     activity.pause("idle");
     mvc.perform(get(path).header("Sec-Fetch-Mode", "navigate")
         .header("Cache-Control", "max-age=0")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-resume=\"true\"")))
         .andExpect(content().string(containsString("Written during pause")));
+    mvc.perform(get(path).header("X-Canai-Board", "reconnect")).andExpect(status().isOk());
     assertThat(activity.paused("idle")).isFalse();
   }
 
