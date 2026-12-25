@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -24,9 +25,14 @@ import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.configuration.ConfigurationFiles;
 import org.tubalabs.canai.board.configuration.ConfigurationReceiptDbo;
 import org.tubalabs.canai.board.configuration.RetiredPrompts;
+import org.tubalabs.canai.board.ticket.TicketType;
+import org.tubalabs.canai.board.ticket.template.TemplateSnapshot;
+import org.tubalabs.canai.board.ticket.template.TicketTemplate;
+import org.tubalabs.canai.board.ticket.template.TicketTemplateDbo;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptOverrideDbo;
 import org.tubalabs.canai.tools.CanaiDirectory;
+import org.tubalabs.canai.tools.RepositoryFiles;
 
 class BoardConfigurationTest {
   private static final String NAME = "category-check.md";
@@ -58,12 +64,29 @@ class BoardConfigurationTest {
     final String[] args = {runtime.path().toString()};
     final BoardBaseDbo other = register(boards, "other", "other-source");
     WorkflowVerification.main(args);
-    final Path bad = boards.sourceCheckoutDirectory(other).resolveSibling("ticket-templates")
-        .resolve("unreadable");
-    Files.createDirectories(bad);
+    final UUID id = UUID.randomUUID();
+    final Path root = boards.sourceCheckoutDirectory(other).resolveSibling("ticket-templates");
+    final TemplateSnapshot saved = new TemplateSnapshot(new RepositoryFiles(runtime.path()),
+        root.resolve(id.toString()));
+    final TicketTemplate expected = new TicketTemplate(TicketTemplateDbo.builder()
+        .id(id).revision(UUID.randomUUID()).name("Edit").ticketType(TicketType.IMPLEMENTATION)
+        .aiTests(false).skipDesign(true).goals(1).build(), List.of("Check title"), List.of());
+    saved.save(expected);
+    final String original = Files.readString(saved.header())
+        .replace("IMPLEMENTATION", "MICRO_IMPLEMENTATION");
+    assertThat(original).contains("MICRO_IMPLEMENTATION");
+    Files.writeString(saved.header(), original);
+    WorkflowVerification.main(args);
+    assertThat(saved.read()).isEqualTo(expected);
+    assertThat(Files.readString(saved.header())).isEqualTo(original);
+    final Path deleted = root.resolve(UUID.randomUUID().toString());
+    Files.createDirectories(deleted.resolve(".tmp"));
+    Files.writeString(deleted.resolve(".tmp/.gitignore"), "*");
+    WorkflowVerification.main(args);
+    Files.writeString(saved.header(), "invalid YAML [");
     assertThatThrownBy(() -> WorkflowVerification.main(args))
         .isInstanceOf(IOException.class).hasMessageContaining(other.id().toString());
-    Files.delete(bad);
+    Files.writeString(saved.header(), original);
     WorkflowVerification.main(args);
   }
 

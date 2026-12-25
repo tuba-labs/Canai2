@@ -27,7 +27,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -58,7 +57,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.annotation.DirtiesContext;
@@ -950,8 +948,7 @@ class TicketRegistrationControllerTest {
     final TicketPromptRequestDbo work = store.prompts().create(id,
         privateEvidence ? PromptType.IMPLEMENTATION : PromptType.IMPLEMENTATION_RESUME,
         ticket.suggestedImplementationEngine(), privateEvidence
-            ? new ClassPathResource("history/published-request.txt")
-                .getContentAsString(StandardCharsets.UTF_8)
+            ? SavedImplementation.publishedRequest()
             : SavedImplementation.prompt("implementation-v9").text(), Optional.empty());
     final String images = """
         "images":[{"file":"filters.png","alt":"Board with the \\"Interface\\" filter selected"}]

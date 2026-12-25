@@ -36,6 +36,9 @@ final class HistoricalImplementation {
     }
     final int start = prompt.indexOf('\n', offset) + 1;
     final int end = prompt.indexOf('\n', start);
+    if (first < 0 && end >= 0) {
+      return Optional.empty();
+    }
     final String schema = prompt.substring(start, end < 0 ? prompt.length() : end);
     try {
       final byte[] digest = MessageDigest.getInstance("SHA-256")

@@ -1,13 +1,20 @@
 package org.tubalabs.canai.integration.ai.prompts.contract;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.core.io.ClassPathResource;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.integration.ai.prompts.RenderedPrompt;
 
 public final class SavedImplementation {
   private SavedImplementation() {
+  }
+
+  public static String publishedRequest() throws IOException {
+    return new ClassPathResource("history/published-request.txt")
+        .getContentAsString(StandardCharsets.UTF_8);
   }
 
   public static String example(String version) throws IOException {

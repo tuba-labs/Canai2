@@ -15,11 +15,13 @@ public sealed interface TicketSubState permits TicketStatus.Running.Step {
   String name();
 
   @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+  static TicketSubState stored(String name) {
+    return StoredTicketTypes.RETIRED.equals(name)
+        ? TicketStatus.RUNNING.substate().IMPLEMENTING : valueOf(name);
+  }
+
   static TicketSubState valueOf(String name) {
     final TicketStatus.Running.Substates steps = TicketStatus.RUNNING.substate();
-    if (name.equals(StoredTicketTypes.RETIRED)) {
-      return steps.IMPLEMENTING;
-    }
     if (name.equals("FREEZING") || name.equals("FREEZE_FAILED")) {
       return steps.PREPARATION_FAILED;
     }

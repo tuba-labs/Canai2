@@ -7,6 +7,7 @@ import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.board.configuration.ConfigurationFiles;
 import org.tubalabs.canai.board.investigation.InvestigationStore;
 import org.tubalabs.canai.board.knowledge.usage.KnowledgeStatistics;
+import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketMigration;
 import org.tubalabs.canai.board.ticket.template.TemplateSnapshot;
 import org.tubalabs.canai.tools.RepositoryFiles;
@@ -47,8 +48,15 @@ public final class WorkflowVerification {
     new InvestigationStore(source.getParent(), true).verify();
     for (final Path path : files.entries(source.resolveSibling("ticket-templates"))) {
       if (!path.getFileName().toString().startsWith(".")) {
+        final String id = path.getFileName().toString();
+        TicketFields.uuid(id);
+        files.requireDirectory(path);
+        // Deleting a template removes the header and leaves the identity directory.
+        if (files.entries(path).stream().allMatch(entry -> entry.endsWith(".tmp"))) {
+          continue;
+        }
         final TemplateSnapshot snapshot = new TemplateSnapshot(files, path);
-        if (!snapshot.read().fields().id().toString().equals(path.getFileName().toString())) {
+        if (!snapshot.read().fields().id().toString().equals(id)) {
           throw new IOException("Invalid template identity at " + path);
         }
       }

@@ -1366,6 +1366,32 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void confirmsAnInterruptedSourceCheckpointWithoutReexecutingWork() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    final TicketDbo running = store.tickets().saveTicket(store.tickets().find(id).orElseThrow()
+        .toBuilder().status(TicketStatus.RUNNING).ready(false)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final TicketPromptRequestDbo request = store.prompts().create(id, PromptType.IMPLEMENTATION,
+        ENGINE, implementationV9.text(), Optional.empty());
+    store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true, EMPTY,
+        request.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
+    final MergeRefs refs = new MergeRefs(TicketBranchName.forTicket(running.metadata()),
+        SOURCE, "test", BASE, Optional.empty());
+    final TicketMergeDbo checkpoint = new TicketMergeDbo(id, TicketMergeDbo.key(id), SOURCE,
+        Optional.of(refs), Optional.of(HEAD)).toBuilder()
+        .implementation(Optional.of(new ImplementationRevision(request.id(), SOURCE))).build();
+    store.beginIntegration(running.toBuilder().ready(true).build(), checkpoint);
+    when(merges.fetch(any(), any(), eq("test"))).thenReturn(HEAD);
+    run(next(""));
+    verify(harness, never()).start(any());
+    verify(git, never()).publish(any(), any(), any());
+    verify(merges, never()).publish(any(), any(), any(), any());
+    verify(merges).confirm(any(), any(), any(), eq(HEAD));
+    assertThat(reopened().tested(id, 1).orElseThrow().verified()).contains(HEAD);
+  }
+
+  @Test
   void resumesTheReceiptAfterPublicationWithoutAnotherCommit() throws IOException {
     legacyPublishingContracts();
     final TicketGitRepoStorage store = tickets.forBoard(board);

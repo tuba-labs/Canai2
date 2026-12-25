@@ -35,6 +35,22 @@ class PromptContractsTest {
   }
 
   @Test
+  void recoversOnlyTheExactHistoricalContractAndRetainsTheReason() throws IOException {
+    final String original = SavedImplementation.publishedRequest();
+    final String reply = """
+        {"outcome":"escalate","reason":"Keep the work already in the checkout."}
+        """;
+    final ResponseContract saved = contracts.forSavedWorkflow(ReplyKind.IMPLEMENTATION, original);
+    assertThat(saved.validate(reply)).isInstanceOfSatisfying(PromptReply.Failure.class,
+        failure -> assertThat(failure.reason())
+            .isEqualTo("Keep the work already in the checkout."));
+    final String changed = original.replace("browserVerification", "verification");
+    assertThat(HistoricalImplementation.restore(changed)).isEmpty();
+    assertThat(HistoricalImplementation.restore("## Final reply (implementation-v16)\n"
+        + original)).isEmpty();
+  }
+
+  @Test
   void sequentialVerificationUsesFilesWithoutAnIntermediateToolCall() throws IOException {
     final String text = """
         {"outcome":"continue","sequence":0,"item":1,"action":"fail","evidence":"Checked"}""";
