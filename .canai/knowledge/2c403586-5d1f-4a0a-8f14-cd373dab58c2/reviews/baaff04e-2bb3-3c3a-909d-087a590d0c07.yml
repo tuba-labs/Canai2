@@ -1,0 +1,17 @@
+id: "baaff04e-2bb3-3c3a-909d-087a590d0c07"
+sequence: 114
+ticket: "CA-261225-7A2FC3"
+proposal: !<create>
+  filename: "ba9af661-5015-360b-9dc6-72b0a113b9ec.md"
+  categories:
+  - "caching"
+  content: "Ticket searches leave sleeping boards asleep. Show cached active and archived\
+    \ matches immediately and distinguish incomplete or unavailable results from a\
+    \ complete search with no matches."
+origin:
+  ticketId: "CA-261225-7A2FC3"
+  exchange: "2c403586-5d1f-4a0a-8f14-cd373dab58c2"
+  source: "df536b3e0466dad79208eeadc7fe11a155156d7e"
+summary: "Show cached ticket matches while older history loads."
+entryId: "8bc52bd3-608d-39ba-bffb-a6536b0fdc32"
+lesson: false
