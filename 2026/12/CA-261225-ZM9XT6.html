@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Shorten the public development report prompt</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-25T14:21:47.414044800Z">25 Dec 2026 · 14:21 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Shorten the public development report prompt</h1>
+    <div class="meta">
+      <span>CA-261225-ZM9XT6</span>
+      <a href="CA-261225-ZM9XT6-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Canai now gives clearer guidance for writing public development updates. Reports focus on what changed and how to use it.</p>
+      <p>Existing privacy protections and media requirements remain in place. You can continue reading development updates as usual.</p>
+      
+      
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-25T14:21:45.139181800Z">25 Dec 2026 · 14:21 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>The public development report section is reduced to a few short lines in both implementation and resume prompts.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Report prose no longer repeats schema-defined paragraph and image counts, filenames or required-field lists.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Guidance for `implemented` reports requests short, plain explanations of changes and usage for product users and retains all privacy and content exclusions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The guidance rates `report.excitement` by user impact, including bug fixes, and preserves the distinctions between `UNEXCITING`, `AVERAGE` and `EXCITING`.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The guidance directs agents to save media directly in `CANAI_REPORT_DIR`, reuse useful dark-theme verification media where supported and keep video optional when motion or sound helps.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Each image requires descriptive alt text. Descriptive video link text without angle brackets is required only with a clip.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Agents can obtain all existing image, video and audio requirements before capture, including filenames, formats, codecs, dimensions, duration, frame rate, audio track specifications and size limits.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Video guidance requires relevant app audio by default, including gameplay sounds, and permits silence only when audio is irrelevant or unsafe to isolate.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Audio guidance requires an isolated, public-safe app source and prohibits recording microphones, system audio, other apps or private content.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Capture remains restricted to existing tools and public app fixtures, with no desktop capture, extra model calls, continuous frame inspection or polish retakes.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Unsafe capture is skipped. Media never blocks work or involves uploads, credential requests or committing recordings.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The existing report schema continues to accept and reject the same reply structures.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Verification summaries and `no_changes` behaviour remain unchanged, including the exclusion of public reports for `no_changes`.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
