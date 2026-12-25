@@ -1,0 +1,18 @@
+id: "b2fcf1dc-8430-3cb3-bfec-7c3a84898359"
+sequence: 115
+ticket: "CA-261225-8ZBBFB"
+proposal: !<create>
+  filename: "5f1388f2-93b3-3148-a87c-7c5e6d082a81.md"
+  categories:
+  - "caching"
+  content: "Cache lifetimes and check intervals belong to App settings because they\
+    \ govern machine resources. Manual Problems mode, cache contents and Empty now\
+    \ remain board-specific."
+origin:
+  ticketId: "CA-261225-8ZBBFB"
+  exchange: "a335f37d-fad1-4e9d-af08-f4616b0f581c"
+  source: "465c6ec95148cacfeabb54fd44643f5f1879df40"
+summary: "Manage cache intervals per Canai instance while retaining board-specific\
+  \ controls."
+entryId: "8c97e534-f96c-3cbc-8361-7e4b5d70007d"
+lesson: false
