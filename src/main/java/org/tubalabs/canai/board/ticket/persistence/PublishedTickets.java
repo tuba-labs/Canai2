@@ -4,29 +4,36 @@ import static kotlinx.collections.immutable.ExtensionsKt.persistentHashMapOf;
 import static kotlinx.collections.immutable.ExtensionsKt.persistentHashSetOf;
 
 import java.time.YearMonth;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import kotlinx.collections.immutable.PersistentMap;
 import kotlinx.collections.immutable.PersistentSet;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
 
 /** One immutable publication. Only history queries need both indexes. */
 record PublishedTickets(PersistentMap<TicketId, CachedTicket> active,
                         PersistentMap<TicketId, CachedTicket> archive,
                         PersistentMap<TicketId, UUID> activeRevisions,
+                        PersistentMap<TicketId, List<ReleaseMemberDbo>> memberships,
                         PersistentSet<TicketId> unavailable, TicketPointers pointers,
-                        boolean loaded, UUID revision) {
+                        boolean loaded, boolean activeScanFailed, boolean archiveScanFailed,
+                        UUID revision) {
   private static final Comparator<TicketId> ORDER = Comparator.comparing(TicketId::value);
 
   static PublishedTickets empty() {
     return new PublishedTickets(persistentHashMapOf(), persistentHashMapOf(),
-        persistentHashMapOf(), persistentHashSetOf(), TicketPointers.EMPTY, false,
-        UUID.randomUUID());
+        persistentHashMapOf(), persistentHashMapOf(), persistentHashSetOf(),
+        TicketPointers.EMPTY, false, false, false, UUID.randomUUID());
+  }
+
+  boolean incompleteHistory() {
+    return !loaded || activeScanFailed || archiveScanFailed || !unavailable.isEmpty();
   }
 
   CachedTicket get(TicketId id) {
@@ -57,8 +64,13 @@ record PublishedTickets(PersistentMap<TicketId, CachedTicket> active,
   }
 
   List<TicketId> knownIds() {
-    return Stream.of(active.keySet(), archive.keySet(), unavailable).flatMap(Set::stream)
+    return Stream.of(active.keySet(), archive.keySet(), uncached()).flatMap(Collection::stream)
         .sorted(ORDER).toList();
+  }
+
+  // Retained display entries already participate in their own index's scan and retry cycle.
+  List<TicketId> uncached() {
+    return unavailable.stream().filter(id -> get(id) == null).toList();
   }
 
   List<YearMonth> months() {

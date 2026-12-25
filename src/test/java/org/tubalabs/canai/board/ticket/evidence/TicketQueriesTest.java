@@ -92,9 +92,10 @@ class TicketQueriesTest extends TicketRepositoryFixture {
     final TicketDbo testing = store.tickets().saveTicket(create().toBuilder()
         .status(TicketStatus.TEST).build());
     final TicketId id = testing.id();
-    create();
     final TicketGitRepoStorage observed = spy(store);
     doAnswer(invocation -> {
+      // Acquiring the index write lock would fail if the origin snapshot was still held.
+      assertThat(store.checkpoint(() -> true)).isTrue();
       store.merges().create(id, () -> new TicketMergeDbo(id, TicketMergeDbo.key(id),
           "a".repeat(40), Optional.empty(), Optional.empty()));
       return store.releases();

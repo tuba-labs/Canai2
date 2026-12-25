@@ -12,6 +12,9 @@ final class TicketPublication {
   private final PersistentMap.Builder<TicketId, CachedTicket> archive;
   private final PersistentMap.Builder<TicketId, UUID> activeRevisions;
   private final PersistentSet.Builder<TicketId> unavailable;
+  private final ReleaseIndexUpdate releases;
+  private boolean activeScanFailed;
+  private boolean archiveScanFailed;
 
   TicketPublication(PublishedTickets current) {
     this.current = current;
@@ -19,12 +22,26 @@ final class TicketPublication {
     archive = current.archive().builder();
     activeRevisions = current.activeRevisions().builder();
     unavailable = current.unavailable().builder();
+    releases = new ReleaseIndexUpdate(current.memberships());
+    activeScanFailed = current.activeScanFailed();
+    archiveScanFailed = current.archiveScanFailed();
+  }
+
+  void scanned(boolean active, boolean archive, boolean failed) {
+    if (active) {
+      activeScanFailed = failed;
+    }
+    if (archive) {
+      archiveScanFailed = failed;
+    }
   }
 
   void change(TicketId id, CachedTicket next, boolean failed) {
+    final CachedTicket previous = current.get(id);
+    releases.replace(current.unavailable().contains(id) ? null : previous, next);
     if (failed) {
-      // Keep the last good record while reconciliation is pending.
-      if (!active.containsKey(id) && !archive.containsKey(id)) {
+      // Retain display data, but withdraw unconfirmed memberships until recovery.
+      if (previous == null || !previous.members().isEmpty()) {
         unavailable.add(id);
       }
       return;
@@ -56,11 +73,13 @@ final class TicketPublication {
     final PersistentMap<TicketId, CachedTicket> nextArchive = archive.build();
     final PersistentSet<TicketId> nextUnavailable = unavailable.build();
     if (nextActive == current.active() && nextArchive == current.archive()
+        && activeScanFailed == current.activeScanFailed()
+        && archiveScanFailed == current.archiveScanFailed()
         && nextUnavailable == current.unavailable() && current.pointers().equals(pointers)
         && current.loaded() == loaded) {
       return current;
     }
-    return new PublishedTickets(nextActive, nextArchive, activeRevisions.build(), nextUnavailable,
-        pointers, loaded, UUID.randomUUID());
+    return new PublishedTickets(nextActive, nextArchive, activeRevisions.build(), releases.finish(),
+        nextUnavailable, pointers, loaded, activeScanFailed, archiveScanFailed, UUID.randomUUID());
   }
 }

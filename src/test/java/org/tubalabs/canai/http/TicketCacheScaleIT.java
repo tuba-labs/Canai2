@@ -1,7 +1,13 @@
 package org.tubalabs.canai.http;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -18,26 +24,92 @@ import java.util.concurrent.Future;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.tubalabs.canai.app.settings.ModelPricingService;
+import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
+import org.tubalabs.canai.board.ticket.TicketHistoryService;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.evidence.TicketFilter;
+import org.tubalabs.canai.board.ticket.evidence.TicketHistory;
+import org.tubalabs.canai.board.ticket.evidence.TicketQueries;
 import org.tubalabs.canai.board.ticket.evidence.TicketSearch;
 import org.tubalabs.canai.board.ticket.memory.TicketMemoryIds;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.integration.git.MergeRefs;
 import org.tubalabs.canai.tools.IdGenerator;
 
 /** Opt in explicitly. Creates several hundred thousand temporary files. */
 @Tag("manual-integration")
 class TicketCacheScaleIT extends TicketRepositoryFixture {
   private final Random random = new Random(43);
+
+  @Test
+  void measureHistory() throws Exception {
+    final TicketId template = store.tickets().saveTicket(create().toBuilder()
+        .status(TicketStatus.DONE).build()).id();
+    final TicketDbo ticket = create();
+    final TicketId id = ticket.id();
+    final String head = "c".repeat(40);
+    final MergeRefs refs = new MergeRefs("topic", "a".repeat(40), "test", "b".repeat(40),
+        Optional.empty());
+    store.beginManualTest(store.beginIntegration(ticket.toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build(),
+        new TicketMergeDbo(id, TicketMergeDbo.key(id), refs.source(), Optional.of(refs),
+            Optional.of(head))));
+    copies(checkout, archived(template), template, 999);
+    store.reconcileArchive();
+    measureLookup(id, 1000, 0);
+    candidate(head, "first");
+    measureLookup(id, 1000, 1);
+    candidate(head, "second");
+    candidate(head, "third");
+    measureLookup(id, 1000, 3);
+    copies(checkout, archived(template), template, 9000);
+    store.reconcileArchive();
+    measureLookup(id, 10000, 3);
+  }
+
+  private void candidate(String head, String tag) {
+    final TicketId id = store.tickets().newDraftId();
+    final ReleaseCandidate release = new ReleaseCandidate(head, "test", "deploy", tag);
+    final TicketDbo draft = store.tickets().createTicket(
+        TicketDraft.release(release, id, CLOCK.instant(), ENGINE, ENGINE));
+    store.releases().start(id, draft.version(),
+        new MergeRefs("test", head, "deploy", "b".repeat(40), Optional.of(tag)), head::equals);
+    store.tickets().saveTicket(store.tickets().find(id).orElseThrow().toBuilder()
+        .status(TicketStatus.DONE).ticketSubState(Optional.empty()).ready(false).build());
+  }
+
+  private void measureLookup(TicketId id, int unrelated, int expected) {
+    final TicketGitRepoStorage display = store.display();
+    assertThat(display.history().allIds()).hasSize(unrelated + expected + 1);
+    for (final TicketGitRepoStorage source : List.of(store, display)) {
+      final TicketGitRepoStorage observed = spy(source);
+      final TicketHistoryService history = spy(source.history());
+      doReturn(history).when(observed).history();
+      final TicketHistory result = new TicketQueries(observed).history(id);
+      assertThat(result.incompleteReleaseHistory()).isFalse();
+      assertThat(result.releases()).hasSize(expected);
+      verify(history, never()).allIds();
+      verify(observed, never()).readConsistently(any(), any());
+      final ArgumentCaptor<TicketId> reads = ArgumentCaptor.forClass(TicketId.class);
+      verify(observed, times(2 + expected)).readSnapshot(reads.capture(), any());
+      assertThat(reads.getAllValues()).startsWith(id).endsWith(id);
+      assertThat(reads.getAllValues().subList(1, expected + 1)).containsExactlyElementsOf(
+          result.releases().stream().map(TicketHistory.Release::releaseId).toList());
+      System.out.printf("History %s unrelated %d memberships %d ticket snapshots %d%n",
+          source == store ? "live" : "display", unrelated, expected, reads.getAllValues().size());
+    }
+  }
 
   @Test
   void measure() throws Exception {

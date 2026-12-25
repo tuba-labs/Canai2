@@ -101,7 +101,7 @@ class TicketPublicationScaleIT extends TicketRepositoryFixture {
 
     private CachedTicket ticket(TicketMetadata header, Map<Path, Object> records) {
       return new CachedTicket(Path.of(header.id().value()), UUID.randomUUID(), header,
-          new TicketTree(Map.of(), Map.of()), records);
+          new TicketTree(Map.of(), Map.of()), records, List.of());
     }
 
     PublishedTickets replace(PublishedTickets base, List<CachedTicket> tickets, int index) {

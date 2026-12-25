@@ -19,6 +19,8 @@ import org.tubalabs.canai.board.ticket.evidence.TicketHistory.Tested;
 import org.tubalabs.canai.board.ticket.evidence.TicketHistory.Transition;
 import org.tubalabs.canai.board.ticket.evidence.TicketSummary.Closure;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo.FailedRun;
+import org.tubalabs.canai.board.ticket.persistence.FileReleases;
+import org.tubalabs.canai.board.ticket.persistence.FileReleases.Memberships;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.persistence.TicketStorageException;
 import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
@@ -34,19 +36,20 @@ final class HistoryReader {
     }
 
     // No nested ticket locks. Release publication can acquire these locks in a different order.
+    final FileReleases candidates = store.releases();
+    final Memberships memberships = candidates.memberships(id);
     final List<Release> releases = new ArrayList<>();
-    boolean incomplete = false;
-    for (final TicketId other : store.history().allIds()) {
-      if (!other.equals(id)) {
-        try {
-          store.readSnapshot(other, () -> store.releases().historicalMember(other, id)
-              .map(member -> release(origin, member))).ifPresent(releases::add);
-        } catch (final TicketStorageException | NoSuchElementException e) {
-          incomplete = true;
-        }
+    boolean incomplete = memberships.incomplete();
+    for (final ReleaseMemberDbo member : memberships.entries()) {
+      final TicketId candidate = member.ticketId();
+      try {
+        releases.add(store.readSnapshot(candidate, () -> release(origin,
+            candidates.historicalMember(candidate, id).filter(member::equals).orElseThrow())));
+      } catch (final TicketStorageException | NoSuchElementException e) {
+        incomplete = true;
       }
     }
-    if (!origin.equals(snapshot(id))) {
+    if (!origin.equals(snapshot(id)) || !memberships.equals(candidates.memberships(id))) {
       throw new TicketOptimisticLockingException("Ticket history changed.");
     }
     return origin.view(List.copyOf(releases), incomplete);
