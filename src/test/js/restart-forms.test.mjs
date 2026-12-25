@@ -24,6 +24,11 @@ function boardTemplate(name) {
 
 function fixture(posts, file, width) {
   let html = readFileSync(new URL(file, import.meta.url), "utf8");
+  if (file === "board-tooltip.html") {
+    const layout = boardTemplate("../layout");
+    const toggle = layout.match(/<button [^>]*id="ticket-tooltip-toggle"[\s\S]*?<\/button>/);
+    html = html.replace("<!-- toggle -->", toggle[0]);
+  }
   if (file === "responsive.html") {
     const setup = boardTemplate("settings").match(/<dl class="settings-row">[\s\S]*?<\/dl>/);
     html = html.replace("<!-- setup -->", setup[0]);

@@ -25,13 +25,14 @@ function show(card, y) {
 
 // Keep the tip adjacent for scrolling. On very tall cards reserve space near the pointer.
 function position(tip, bounds, anchor) {
+  tip.style.setProperty("--ticket-width", bounds.width + "px");
   const tall = bounds.height > innerHeight / 2;
   const above = tall ? Math.max(bounds.top, anchor - innerHeight / 4) : bounds.top;
   const below = tall ? Math.min(bounds.bottom, anchor + innerHeight / 4) : bounds.bottom;
   const up = innerHeight - below < tip.offsetHeight + 8 && above > innerHeight - below;
   const available = (up ? above : innerHeight - below) - 8;
   if (tip.offsetHeight > available) {
-    tip.style.minWidth = `min(${bounds.width}px, 40rem, 100% - 16px)`;
+    tip.style.width = "100%";
     tip.style.maxHeight = available + "px";
   }
   const width = document.documentElement.clientWidth;
@@ -39,8 +40,49 @@ function position(tip, bounds, anchor) {
   tip.style.top = (up ? above - tip.offsetHeight : below) + "px";
 }
 
+function setupToggle(dismiss) {
+  const toggle = document.getElementById("ticket-tooltip-toggle");
+  if (!toggle) return () => true;
+  const key = "canai.ticket-tooltips";
+  let enabled = true;
+
+  function apply(value) {
+    enabled = value;
+    if (!enabled) dismiss();
+    toggle.setAttribute("aria-pressed", String(enabled));
+    toggle.title = enabled ? "Hide ticket description tooltips" : "Show ticket description tooltips";
+  }
+
+  function restore() {
+    try {
+      apply(localStorage.getItem(key) !== "false");
+    } catch {
+      // Keep the current choice when browser storage is unavailable.
+    }
+  }
+
+  toggle.addEventListener("click", () => {
+    apply(!enabled);
+    try {
+      localStorage.setItem(key, String(enabled));
+    } catch {
+      // The toggle still works for this page.
+    }
+  });
+  window.addEventListener("storage", event => {
+    if (event.key === key || event.key === null) restore();
+  });
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) restore();
+  });
+  restore();
+  toggle.hidden = false;
+  return () => enabled;
+}
+
 export function setupTicketTooltips(board) {
   let current, timer;
+  const enabled = setupToggle(dismiss);
 
   function dismiss() {
     clearTimeout(timer);
@@ -49,7 +91,7 @@ export function setupTicketTooltips(board) {
   }
 
   board.addEventListener("pointerover", event => {
-    if (event.pointerType === "touch" || event.buttons) return;
+    if (!enabled() || event.pointerType === "touch" || event.buttons) return;
     const card = event.target.closest("[data-board-card]");
     if (!card || event.target.closest(hints) || board.hasAttribute("data-whip-mode")) {
       return dismiss();
@@ -68,7 +110,7 @@ export function setupTicketTooltips(board) {
     if (current && !current.contains(event.relatedTarget)) dismiss();
   });
   board.addEventListener("focusin", event => {
-    if (!event.target.matches(title + ":focus-visible")) return;
+    if (!enabled() || !event.target.matches(title + ":focus-visible")) return;
     const card = event.target.closest("[data-board-card]");
     if (!card?.dataset.filterDescription?.trim()) return;
     dismiss();
