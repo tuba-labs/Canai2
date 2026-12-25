@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Consolidate Dreaming in Board settings and support targeted on-demand reviews</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-25T19:42:58.960049700Z">25 Dec 2026 · 19:42 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Consolidate Dreaming in Board settings and support targeted on-demand reviews</h1>
+    <div class="meta">
+      <span>CA-261225-4LJ39C</span>
+      <a href="CA-261225-4LJ39C-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Dreaming now lives in Board settings. Choose which jobs run automatically, set the daily review window and decide which knowledge changes need your approval.</p>
+      <p>Use Run now to review one or more jobs across selected categories. You can revisit everything, examine outstanding changes or start from a date. Targeted reviews leave unrelated work available for later.</p>
+      <p>Review findings in Knowledge → Proposed, handle category consolidations in Category merges and revisit decisions in History. Existing Dreaming links continue to work.</p>
+      
+      
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-25T19:42:56.578000700Z">25 Dec 2026 · 19:42 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Board settings → Dreaming contains all Dreaming configuration and Run now controls.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The standalone Dreaming page is retired without introducing a separate findings view in Board settings.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Scheduled Dreaming respects the enable switch, daily scheduling window and changes-since-last-successful-run option.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Scheduled runs execute only the independently selected Discover, Clean up and Organize jobs.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Saved job selections, scheduling and approval settings survive a reload.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>All four combinations of manual approval for Product knowledge and Lessons remain available and enforced.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The shared checkbox controls automatic deletion and category merges; automatic deletion also requires automatic approval for the affected knowledge type.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Existing Code health settings remain unchanged.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Run now supports selecting one or multiple Dreaming jobs.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Run now supports selecting one, several or all categories.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Run now applies the selected jobs, categories and data range together to determine the review scope.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>An all-data review includes previously examined data within the selected scope, even on an unchanged board.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A changes-since-last-run review examines only outstanding changes since the last successful run for the selected jobs and categories.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A specified-date review uses a date picker and resolves the selected date to source and board Git revisions without requiring commit input.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A targeted review leaves unexamined changes available for later review, including those in unselected jobs or categories.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A changes-only review with no matching changes makes no AI calls and consumes zero AI tokens.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Run now remains available when scheduled Dreaming is disabled and Knowledge is enabled.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Pending Dreaming findings support editing, grouping, bulk review, approval, rejection and investigation through the standard Knowledge interface.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Category merge proposals are actionable through Knowledge → Category merges.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Suspected regressions require a human decision regardless of automatic approval settings.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Existing pending findings remain accessible after removal of the standalone page.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Knowledge → History retains approved and rejected findings and decision history for removed entries.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Knowledge entries and decision history distinguish automatic approvals from human approvals.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Updated Dreaming links and existing `/r/{id}/dreams` links lead to the corresponding settings or review information.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Existing links to individual findings and investigations still lead to the corresponding information.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Archived Dreaming tickets retain execution details and costs.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The dashboard continues to report Dreaming usage and costs.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../index.html">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
