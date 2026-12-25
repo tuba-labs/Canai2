@@ -318,6 +318,44 @@ class BoardPromptServiceTest extends BoardPromptFixture {
   }
 
   @Test
+  void keepsVerificationDecisionsInTheBriefAndResultFieldsInTheContract() throws IOException {
+    final TicketDbo ticket = create();
+    store.tickets().saveTicket(ticket.toBuilder().aiTests(true).build());
+    store.goals().add(ticket.id(), 0, "Tester", "Save settings");
+    store.comments().add(ticket.id(), "Tester", "Keep the selection");
+    final PromptWork work = PromptWork.builder().progress(Optional.of("Save handler ready"))
+        .boardCheckout(Optional.of("/board")).build();
+    final PromptInput.Saved input = new PromptInput.Saved(ticket.id(), work);
+    for (final PromptType type : List.of(PromptType.IMPLEMENTATION,
+        PromptType.IMPLEMENTATION_RESUME)) {
+      final String text = prompts.render(type, input).text().replace("\r\n", "\n");
+      final int start = text.indexOf("## AI tests");
+      final String guidance = text.substring(start, text.indexOf("\n\n", start));
+      assertThat(guidance.replaceAll("\\s+", " "))
+          .contains("Before pushing, reassess every active goal on combined changes",
+              "Reuse valid evidence",
+              "Recheck goals affected by corrections or testing branch advances",
+              "Fill gaps", "executed check", "describe in comment",
+              "observed behaviour", "limits, partial checks and manual steps",
+              "alone doesn't block a push", "Repair and retest failures without looping",
+              "If any remain, do not push", "Keep ticket commits",
+              "evidence and diagnostics for human review",
+              "Never approve human tests or launch agents")
+          .doesNotContain("goalId", "goalResults", "manualCheck", "testingCommit", "implemented");
+      assertThat(text).contains("ticket context, comments and interview answers",
+          "Build on operation.progress", "Save handler ready", "Ticket title", "Keep the selection",
+          "Resolve attachments relative to operation.boardCheckout", "boardCheckout: \"/board\"",
+          "## Final reply (implementation-v18)", "Save settings");
+      if (type == PromptType.IMPLEMENTATION) {
+        assertThat(text.substring(start, text.indexOf("## Ticket context")).strip())
+            .as("shorter than the original guidance and brief")
+            .hasSizeLessThan(1227)
+            .contains("Implement the ticket and active goals", "Follow any supplied design");
+      }
+    }
+  }
+
+  @Test
   void usesTheTicketChoiceForGoalChecksEvenWithOldOverrides() throws IOException {
     final TicketDbo ticket = create();
     final PromptInput.Saved input = new PromptInput.Saved(ticket.id(), PromptWork.builder()

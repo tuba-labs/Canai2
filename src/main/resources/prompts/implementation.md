@@ -1,3 +1,3 @@
-Implement the ticket and its active goals. Use the design when provided.
+Implement the ticket and active goals. Follow any supplied design.
 
 ${commonInstructions}
