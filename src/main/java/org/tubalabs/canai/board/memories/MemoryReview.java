@@ -56,7 +56,8 @@ public record MemoryReview(MemorySuggestionDbo suggestion, Optional<MemoryDbo> s
     if (body.isBlank()) {
       throw new InvalidSetting("body", "Enter the resulting entry text.");
     }
-    final List<String> categories = categories(edit.applyCategories());
+    final List<String> categories = edit.category().map(List::of)
+        .orElseGet(() -> categories(edit.applyCategories()));
     final String filename = saved.map(MemoryDbo::memoryId).orElse(proposal.filename());
     final UUID id = saved.map(MemoryDbo::entryId).orElse(suggestion.entryId());
     return MemoryDbo.draft(filename, categories, resultSummary().orElse(""), body)
@@ -91,7 +92,10 @@ public record MemoryReview(MemorySuggestionDbo suggestion, Optional<MemoryDbo> s
     return categories.stream().map(MemoryCategoryName::key).collect(Collectors.toUnmodifiableSet());
   }
 
-  public record Edit(Mode mode, String body, boolean applyCategories) {
+  public record Edit(Mode mode, String body, boolean applyCategories, Optional<String> category) {
+    public Edit(Mode mode, String body, boolean applyCategories) {
+      this(mode, body, applyCategories, Optional.empty());
+    }
   }
 
   public enum Mode {

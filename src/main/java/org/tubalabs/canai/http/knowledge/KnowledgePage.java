@@ -60,6 +60,7 @@ class KnowledgePage {
         final MemorySuggestionService reviews = knowledge.suggestionsForBoard(board);
         if (tab.equals("proposals")) {
           final List<MemoryReview> pending = reviews.pending();
+          page.addObject("proposalCategories", knowledge.forBoard(board).listCategories());
           page.addObject("pendingCount", pending.size());
           page.addObject("groups", pending.stream().collect(Collectors.groupingBy(
               KnowledgePage::category, TreeMap::new, Collectors.toList())))

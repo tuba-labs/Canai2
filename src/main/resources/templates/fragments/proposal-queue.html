@@ -81,13 +81,17 @@
       <button id="apply-decisions" class="primary-action" disabled>Apply decisions</button>
     </footer>
   </div>
+  <template id="proposal-categories">
+    <option th:each="name : ${proposalCategories}" th:value="${name}" th:text="${name}"></option>
+  </template>
   <form id="proposal-investigation" method="post" target="_blank" rel="noopener" hidden>
     <input type="hidden" name="ticketToken" th:value="${token}">
     <input type="hidden" name="proposal">
     <input type="hidden" name="draftText">
     <input type="hidden" name="draftMode">
+    <input type="hidden" name="draftCategory">
     <input type="hidden" name="rewrite">
-    <input type="hidden" name="applyCategories">
+    <input type="hidden" name="applyCategories" value="false">
   </form>
   <dialog id="proposal-detail">
     <button class="proposal-close" aria-label="Close">×</button>

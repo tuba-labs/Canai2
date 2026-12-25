@@ -2,7 +2,7 @@ import { openDialog } from "./dialogs.js";
 import { beginModal } from "./modal-progress.js";
 import { mutate } from "./restart.js";
 
-export function rewriteSelection(queue, rows, category, opener, stage) {
+export function rewriteSelection(queue, rows, category, opener, stage, decisions) {
   const dialog = queue.querySelector("#proposal-rewrite");
   const find = selector => dialog.querySelector(selector);
   const instruction = find("#rewrite-instruction");
@@ -75,7 +75,8 @@ export function rewriteSelection(queue, rows, category, opener, stage) {
     stage(drafts.map(({ row, input, box, error }) => {
       if (error.textContent) return [row, { action: "REWRITE", error: error.textContent }];
       if (!box.checked) return [row, null];
-      const edit = { mode: row.revision ? "MERGE" : "NEW", body: input.value };
+      const edit = { mode: row.revision ? "MERGE" : "NEW", body: input.value,
+        category: decisions.get(row)?.edit?.category };
       return [row, row.revision ? { action: "REVIEW", edit, rewrite: true,
         error: "Review the draft against the saved entry with the pencil before accepting." }
         : { action: "ACCEPT", edit, rewrite: true }];

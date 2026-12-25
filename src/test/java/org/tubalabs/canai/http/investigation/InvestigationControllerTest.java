@@ -467,6 +467,7 @@ class InvestigationControllerTest {
     final MvcResult draft = mvc.perform(post(path + "?proposalDraft=true").session(session)
         .param("ticketToken", token).param("proposal", proposal.toString())
         .param("draftText", "Keep zoom\r\nfor each map.").param("draftMode", "MERGE")
+        .param("draftCategory", "Navigation")
         .param("rewrite", "false").param("applyCategories", "false"))
         .andExpect(status().isOk()).andReturn();
     assertThat(body(draft)).contains("name=\"proposalSnapshot\"", "name=\"ticket\"",
@@ -488,7 +489,7 @@ class InvestigationControllerTest {
     assertThat(first.request().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
     assertThat(first.request().prompt()).contains("Remember the zoom level.", ticket.value(),
         "Saved entry", saved.memory(), "Category: Maps", "Original proposal", original,
-        "Edited draft (manual merge)", "Keep zoom\nfor each map.");
+        "Edited draft (manual merge)\nCategory: Navigation\nKeep zoom\nfor each map.");
     assertThat(chat.turns().getFirst().text()).isEqualTo("Compare these rules.");
     assertThat(chats.firstContext(key)).contains(original);
     assertThat(reviews.pending().getFirst().suggestion().id()).isEqualTo(proposal);

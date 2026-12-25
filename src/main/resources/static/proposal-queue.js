@@ -154,9 +154,13 @@ function bindQueue(queue) {
     state.dataset.action = decision?.action || "";
     state.textContent = { ACCEPT: "✓ Accept", REJECT: "× Reject", REVIEW: "Review", REWRITE: "Rewrite" }
       [decision?.action] || (row.individual ? "Review individually" : row.finish ? "Finish saving" : row.missing ? "Missing entry" : "—");
-    draft.hidden = !edit || (edit.body === row.original && !row.revision);
-    draft.textContent = draft.hidden ? "" : (edit.mode === "NEW" ? "Draft" : edit.mode) + " · " + edit.body
-      + (edit.applyCategories ? " · Change category" : "");
+    const changes = [];
+    if (edit?.category) changes.push("Category → " + edit.category);
+    if (edit && (edit.body !== row.original || row.revision)) {
+      changes.push((edit.mode === "NEW" ? "Draft" : edit.mode) + " · " + edit.body);
+    }
+    draft.hidden = !changes.length;
+    draft.textContent = changes.join("\n");
     row.element.querySelector(".proposal-error").textContent = decision?.error || "";
   }
 
@@ -212,7 +216,7 @@ function bindQueue(queue) {
       edit: previous?.edit || { mode: "NEW", body: row.original } }];
   }));
   find("#rewrite-selection").onclick = event => rewriteSelection(queue, selected(),
-    find("#proposal-heading").textContent, event.currentTarget, stage);
+    find("#proposal-heading").textContent, event.currentTarget, stage, decisions);
 
   find("#apply-decisions").onclick = async event => {
     const batch = [...decisions].filter(([, value]) => ["ACCEPT", "REJECT"].includes(value.action));
@@ -283,7 +287,7 @@ function investigate(queue, row, edit, rewrite) {
   fields.draftText.value = edit?.body ?? "";
   fields.draftMode.value = edit?.mode ?? "";
   fields.rewrite.value = !!rewrite;
-  fields.applyCategories.value = !!edit?.applyCategories;
+  fields.draftCategory.value = edit?.category ?? "";
   form.submit();
 }
 
@@ -295,9 +299,9 @@ function editProposal(dialog, opener, row, decision, stage, decide) {
   if (staging) staging.textContent = row.individual
     ? "This decision takes effect immediately. Other staged decisions stay unchanged."
     : "Decisions are staged until you apply them.";
-  const { mode, body, applyCategories } = form.elements;
+  const { mode, body, category } = form.elements;
   const currentEdit = () => ({ mode: mode?.value || "NEW", body: body?.value || "",
-    applyCategories: !!applyCategories?.checked });
+    category: category?.value || undefined });
   const isRewrite = () => !!body && ((decision?.rewrite && decision.edit.body === body.value)
     || (body.value && fields.querySelector("[data-fact-text]")?.textContent === body.value));
   const investigateButton = row.element.querySelector(".proposal-investigate").cloneNode(true);
@@ -306,10 +310,17 @@ function editProposal(dialog, opener, row, decision, stage, decide) {
     body ? currentEdit() : undefined, isRewrite());
   (form.querySelector(".knowledge-review-actions") ?? form).prepend(investigateButton);
   if (body) {
+    if (category) {
+      const options = document.getElementById("proposal-categories").content.cloneNode(true);
+      const included = new Set([row.category, ...Array.from(category.options, option => option.value)]);
+      for (const option of options.querySelectorAll("option")) {
+        if (!included.has(option.value)) category.append(option);
+      }
+      if (decision?.edit?.category) category.value = decision.edit.category;
+    }
     if (decision?.edit) {
       if (mode) mode.value = decision.edit.mode;
       body.value = decision.edit.body;
-      if (applyCategories) applyCategories.checked = decision.edit.applyCategories;
     }
     bindKnowledgeText(body, mutate);
   }
