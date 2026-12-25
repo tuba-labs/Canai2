@@ -8,9 +8,15 @@ import org.tubalabs.canai.board.InvalidSetting;
 
 @Builder(toBuilder = true)
 public record DeploymentSettingsDbo(Mode mode, int intervalMinutes, String dailyTime,
-                                    int timeoutMinutes, String command) {
+                                    int timeoutMinutes, String command, boolean onMerge,
+                                    String cron, boolean cronAlways, boolean manualOnlyNew) {
   public static final DeploymentSettingsDbo OFF =
       new DeploymentSettingsDbo(Mode.OFF, 10, "02:00", 60, "");
+
+  public DeploymentSettingsDbo(Mode mode, int intervalMinutes, String dailyTime,
+      int timeoutMinutes, String command) {
+    this(mode, intervalMinutes, dailyTime, timeoutMinutes, command, false, null, false, false);
+  }
 
   public DeploymentSettingsDbo {
     Objects.requireNonNull(mode);
@@ -22,17 +28,33 @@ public record DeploymentSettingsDbo(Mode mode, int intervalMinutes, String daily
     if (timeoutMinutes < 1) {
       throw new InvalidSetting("deploymentTimeout", "Enter a positive timeout in whole minutes.");
     }
+    final LocalTime time = parseTime(dailyTime);
+    if (cron == null) {
+      cron = switch (mode) {
+        case INTERVAL -> "@every " + intervalMinutes + "m";
+        case DAILY -> time.getMinute() + " " + time.getHour() + " * * *";
+        default -> "*/10 * * * *";
+      };
+    }
+    cron = cron.strip();
+    if (mode == Mode.CRON) {
+      DeploymentCron.parse(cron);
+    }
+    if ((onMerge || mode != Mode.OFF || !command.isEmpty())
+        && !parse(command).variables().isEmpty()) {
+      throw new InvalidSetting("deploymentCommand",
+          "Deployment commands cannot use ticket placeholders.");
+    }
+  }
+
+  private static LocalTime parseTime(String dailyTime) {
     try {
       if (dailyTime == null || dailyTime.length() != 5) {
         throw new InvalidSetting("deploymentTime", "Enter a daily time in HH:mm format.");
       }
-      LocalTime.parse(dailyTime);
+      return LocalTime.parse(dailyTime);
     } catch (final DateTimeParseException e) {
       throw new InvalidSetting("deploymentTime", "Enter a daily time in HH:mm format.", e);
-    }
-    if ((mode != Mode.OFF || !command.isEmpty()) && !parse(command).variables().isEmpty()) {
-      throw new InvalidSetting("deploymentCommand",
-          "Deployment commands cannot use ticket placeholders.");
     }
   }
 
@@ -49,6 +71,6 @@ public record DeploymentSettingsDbo(Mode mode, int intervalMinutes, String daily
   }
 
   public enum Mode {
-    OFF, INTERVAL, DAILY
+    OFF, INTERVAL, DAILY, CRON
   }
 }

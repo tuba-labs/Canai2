@@ -89,7 +89,10 @@ class TicketStageHooksTest {
     final BoardHookSettingsDbo configured = new BoardHookSettingsDbo(
         Map.of(BEGIN_MANUAL_TEST, hook, TicketHook.END_DESIGN, hook),
         new DeploymentSettingsDbo(Mode.DAILY, 1, "02:02", 60, "publish"));
-    when(commands.load(board)).thenReturn(configured);
+    when(commands.load(board)).thenReturn(configured, configured.toBuilder()
+        .deployment(DeploymentSettingsDbo.OFF.toBuilder().onMerge(true).command("publish").build())
+        .build());
+    assertThat(run()).isEqualTo(Outcome.SKIPPED);
     assertThat(run()).isEqualTo(Outcome.SKIPPED);
     verifyNoInteractions(process);
     when(process.waitFor(5, TimeUnit.SECONDS)).thenReturn(true);

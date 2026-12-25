@@ -1235,48 +1235,45 @@ class BoardSettingsControllerTest {
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk())
         .andExpect(content().string(containsString("Application test deployments")))
         .andExpect(model().attribute("showDeployNow", true))
-        .andExpect(content().string(containsString("min=\"1\" max=\"1440\""))).andReturn();
-    mvc.perform(submit(page, path).param("deploymentMode", "OFF")
-            .param("deploymentCommand", "sh deploy.sh").param("deploymentTimeout", "23"))
-        .andExpect(redirectedUrl(path));
+        .andExpect(content().string(containsString("With manual button"))).andReturn();
+    mvc.perform(submit(page, path).param("deploymentCommand", "sh deploy.sh")
+            .param("deploymentTimeout", "23")).andExpect(redirectedUrl(path));
     assertThat(hooks.load(board).deployment()).isEqualTo(
         new DeploymentSettingsDbo(Mode.OFF, 10, "02:00", 23, "sh deploy.sh"));
     mvc.perform(get(path)).andExpect(model().attribute("showDeployNow", false));
-    mvc.perform(submit(page, path).param("deploymentMode", "OFF").param("showDeployNow", "true")
+    mvc.perform(submit(page, path).param("showDeployNow", "true")
             .param("deploymentCommand", "run ${ticket.id}")).andExpect(status().isBadRequest())
-        .andExpect(model().attribute("showDeployNow", true));
+        .andExpect(model().attribute("showDeployNow", true))
+        .andExpect(content().string(containsString("cannot use ticket placeholders")));
     assertThat(hooks.load(board).hideDeployNow()).isTrue();
-    mvc.perform(submit(page, path).param("deploymentMode", "OFF")
-            .param("deploymentTimeout", "60").param("deploymentCommand", ""))
-        .andExpect(redirectedUrl(path));
-    for (final String minutes : List.of("1", "1440")) {
-      mvc.perform(submit(page, path).param("deploymentMode", "INTERVAL")
-              .param("deploymentInterval", minutes).param("deploymentCommand", "build"))
-          .andExpect(redirectedUrl(path));
-      assertThat(hooks.load(board).deployment()).isEqualTo(new DeploymentSettingsDbo(
-          Mode.INTERVAL, Integer.parseInt(minutes), "02:00", 60, "build"));
-    }
-    mvc.perform(submit(page, path).param("deploymentMode", "DAILY")
-            .param("showDeployNow", "true")
-            .param("deploymentTime", "02:02").param("deploymentCommand", "publish")
+    mvc.perform(submit(page, path).param("showDeployNow", "true")
+            .param("manualOnlyNew", "true").param("deploymentCommand", ""))
+        .andExpect(status().isBadRequest())
+        .andExpect(model().attribute("hookField", "deploymentCommand"));
+    mvc.perform(submit(page, path).param("deploymentOnMerge", "true")
+            .param("deploymentCommand", "")).andExpect(status().isBadRequest())
+        .andExpect(model().attribute("hookField", "deploymentCommand"));
+    mvc.perform(submit(page, path).param("deploymentOnMerge", "true")
+            .param("deploymentOnCron", "true").param("deploymentCron", "2 2 * * *")
+            .param("showDeployNow", "true").param("manualOnlyNew", "true")
+            .param("deploymentCommand", "publish")
             .param("enabled-BEGIN_MANUAL_TEST", "true").param("command-BEGIN_MANUAL_TEST", "old"))
         .andExpect(redirectedUrl(path));
-    mvc.perform(get(path)).andExpect(content().string(containsString("value=\"02:02\"")))
+    mvc.perform(get(path)).andExpect(content().string(containsString("value=\"2 2 * * *\"")))
         .andExpect(model().attribute("showDeployNow", true));
-    for (final String minutes : List.of("0", "1441", "5.5")) {
-      mvc.perform(submit(page, path).param("deploymentMode", "INTERVAL")
-              .param("deploymentInterval", minutes)).andExpect(status().isBadRequest())
-          .andExpect(content().string(containsString("data-error-for=\"deploymentInterval\"")));
+    for (final String cron : List.of("", "invalid", "60 * * * *", "0 0 31 2 *")) {
+      mvc.perform(submit(page, path).param("deploymentOnCron", "true")
+              .param("deploymentCron", cron).param("cronOnlyNew", "true"))
+          .andExpect(status().isBadRequest())
+          .andExpect(content().string(containsString("data-error-for=\"deploymentCron\"")))
+          .andExpect(model().attribute("schedule",
+              new DeploymentForm(false, true, cron, true, true, "23", "publish")));
     }
-    mvc.perform(submit(page, path).param("deploymentMode", "DAILY")
-            .param("deploymentTime", "25:00")).andExpect(status().isBadRequest());
-    mvc.perform(submit(page, path).param("deploymentMode", "DAILY")
-            .param("deploymentCommand", "run ${ticket.id}")).andExpect(status().isBadRequest())
-        .andExpect(content().string(containsString("cannot use ticket placeholders")));
     assertThat(hooks.load(board).commands()).containsEntry(TicketHook.BEGIN_MANUAL_TEST,
         new Hook(true, "old"));
-    assertThat(hooks.load(board).deployment()).isEqualTo(
-        new DeploymentSettingsDbo(Mode.DAILY, 1440, "02:02", 60, "publish"));
+    assertThat(hooks.load(board).deployment()).isEqualTo(DeploymentSettingsDbo.OFF.toBuilder()
+        .mode(Mode.CRON).onMerge(true).cron("2 2 * * *").cronAlways(true).manualOnlyNew(true)
+        .timeoutMinutes(23).command("publish").build());
   }
 
   @Test

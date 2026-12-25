@@ -2,20 +2,18 @@
 <meta charset="utf-8">
 <link rel="stylesheet" href="/app.css">
 <form id="hooks" action="/settings" method="post">
-  <fieldset id="deploymentMode" class="segments" aria-label="Schedule">
-    <label><input type="radio" name="deploymentMode" value="OFF" checked>Off</label>
-    <label><input type="radio" name="deploymentMode" value="INTERVAL">At an interval</label>
-    <label><input type="radio" name="deploymentMode" value="DAILY">Daily</label>
-  </fieldset>
-  <div data-deployment-mode="INTERVAL">
-    <input type="range" id="deploymentInterval" name="interval" value="75">
-    <output id="deploymentDuration"></output>
+  <div id="deploymentMode">
+    <input type="checkbox" id="deploymentOnMerge" name="merge">
+    <input type="checkbox" id="deploymentOnCron" name="cron" aria-controls="cron-options">
+    <div id="cron-options">
+      <input id="deploymentCron" name="expression">
+      <input type="checkbox" name="cronOnlyNew" checked>
+    </div>
+    <input type="checkbox" id="showDeployNow" name="manual" aria-controls="manual-options" checked>
+    <div id="manual-options"><input type="checkbox" name="manualOnlyNew" id="manualOnlyNew"></div>
   </div>
-  <div data-deployment-mode="DAILY"><input type="time" name="time"></div>
-  <div data-deployment-mode="enabled">
-    <input id="deploymentCommand" name="command" aria-describedby="hint">
-    <p id="hint">Command</p>
-  </div>
+  <input id="deploymentCommand" name="command" aria-describedby="hint">
+  <p id="hint">Command</p>
   <p id="manual-hook-schedule">Paused</p>
 </form>
 <form id="health" action="/settings" method="post">
@@ -59,13 +57,21 @@
   const hooks = byId("hooks");
   const command = byId("deploymentCommand");
   const keys = () => [...new FormData(hooks).keys()].join();
-  check(keys() === "deploymentMode", "Off sent extra values");
-  byId("deploymentMode").elements[1].click();
-  check(keys() === "deploymentMode,interval,command" && command.required
-    && byId("deploymentDuration").value === "1 hour 15 minutes", "Interval controls");
+  const defaults = "manual,command";
+  check(keys() === defaults && !command.required, "Manual defaults");
+  byId("deploymentOnMerge").click();
+  check(command.required && !byId("manual-hook-schedule").hidden, "Merge trigger");
+  byId("deploymentOnCron").click();
+  check(keys() === "merge,cron,expression,cronOnlyNew," + defaults
+    && byId("deploymentCron").required, "Combined triggers");
+  byId("manualOnlyNew").click();
+  byId("showDeployNow").click();
   command.value = "draft";
-  byId("deploymentMode").elements[2].click();
-  check(keys() === "deploymentMode,time,command" && command.value === "draft", "Daily controls");
+  byId("deploymentCron").value = "5 * * * *";
+  byId("deploymentOnCron").click();
+  check(keys() === "merge,command" && command.required, "Hidden options");
+  byId("deploymentOnCron").click();
+  check(byId("deploymentCron").value === "5 * * * *", "Cron draft");
   const response = () => new Response(`
     <form id="hooks" action="/settings" method="post">
       <p class="board-form-error" data-error-for="command">Check command</p><input name="command">
@@ -79,7 +85,7 @@
     && command.getAttribute("aria-describedby").startsWith("hint "), "Command error");
   hooks.reset();
   await Promise.resolve();
-  check(keys() === "deploymentMode" && !command.hasAttribute("aria-invalid")
+  check(keys() === defaults && !command.hasAttribute("aria-invalid")
     && command.getAttribute("aria-describedby") === "hint", "Reset");
   const health = byId("health");
   showFailure(health, await submissionFailure(response(), health));

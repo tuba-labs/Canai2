@@ -40,6 +40,20 @@ class BoardHookSettingsTest {
     assertThat(previous.deployment().enabled()).isFalse();
     assertThat(previous.commands()).containsEntry(TicketHook.BEGIN_MANUAL_TEST,
         new Hook(true, "deploy"));
+    Files.writeString(file, """
+        deployment:
+          mode: INTERVAL
+          intervalMinutes: 75
+          dailyTime: "02:00"
+          timeoutMinutes: 60
+          command: publish
+        hideDeployNow: true
+        """);
+    final BoardHookSettingsDbo legacy = hooks.load(first);
+    assertThat(legacy.hideDeployNow()).isTrue();
+    assertThat(legacy.deployment()).isEqualTo(
+        new DeploymentSettingsDbo(Mode.INTERVAL, 75, "02:00", 60, "publish"));
+    assertThat(legacy.deployment().cron()).isEqualTo("@every 75m");
     final DeploymentSettingsDbo daily =
         new DeploymentSettingsDbo(Mode.DAILY, 10, "02:02", 90, "publish");
     hooks.save(other, new BoardHookSettingsDbo(Map.of(), daily));

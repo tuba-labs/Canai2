@@ -79,7 +79,8 @@ class BoardDeploymentScheduleTest {
     when(settings.loadBranches(board)).thenReturn(new BoardBranches(branch));
     final DeploymentLauncher launcher = mock(DeploymentLauncher.class);
     final TestDeployment action = new TestDeployment(schedule, launcher, boards, settings, admission);
-    when(deployment.run(board, manual, clock, true)).thenReturn(Optional.of("Deployed qa."));
+    when(deployment.run(board, manual, clock, DeploymentTrigger.MANUAL))
+        .thenReturn(Optional.of("Deployed qa."));
     schedule.open();
     assertThat(callbacks).isEmpty();
     assertThat(action.display(board, Optional.empty()).orElseThrow().available()).isFalse();
@@ -107,7 +108,46 @@ class BoardDeploymentScheduleTest {
     assertThat(callbacks).hasSize(1);
     minute();
     work.remove().run();
-    verify(deployment).run(board, interval, clock, false);
+    verify(deployment).run(board, interval, clock, DeploymentTrigger.CRON);
+  }
+
+  @Test
+  void mergeOnlyRunsImmediatelyWithoutATimerAndStopsWhenDisabled() throws IOException {
+    final DeploymentSettingsDbo plan = DeploymentSettingsDbo.OFF.toBuilder()
+        .onMerge(true).command("publish").build();
+    final DeploymentTrigger merge = DeploymentTrigger.merged("test", "a".repeat(40));
+    when(hooks.load(board)).thenReturn(new BoardHookSettingsDbo(Map.of(), plan, true),
+        new BoardHookSettingsDbo(Map.of(), plan.toBuilder().onMerge(false).build(), true));
+    schedule.open();
+    assertThat(callbacks).isEmpty();
+    schedule.merged(board, merge);
+    work.remove().run();
+    verify(deployment).run(board, plan, clock, merge);
+    schedule.changed(new BoardDeploymentChanged(board));
+    schedule.merged(board, merge);
+    assertThat(work).isEmpty();
+  }
+
+  @Test
+  void mergesCoalesceBehindAnActiveBuildAndDoNotEnableManualRequests() throws IOException {
+    final DeploymentSettingsDbo plan = interval.toBuilder().mode(Mode.CRON).cron("2 * * * *")
+        .onMerge(true).build();
+    final DeploymentTrigger merge = DeploymentTrigger.merged("test", "a".repeat(40));
+    final DeploymentTrigger latest = DeploymentTrigger.merged("test", "b".repeat(40));
+    when(hooks.load(board)).thenReturn(new BoardHookSettingsDbo(Map.of(), plan, true));
+    schedule.open();
+    verify(timer).schedule(any(Runnable.class), eq(Duration.ofMinutes(1).toNanos()),
+        eq(TimeUnit.NANOSECONDS));
+    assertThat(schedule.deploy(board).available()).isFalse();
+    minute();
+    schedule.merged(board, merge);
+    schedule.merged(board, latest);
+    assertThat(work).hasSize(1);
+    work.remove().run();
+    verify(deployment).run(board, plan, clock, DeploymentTrigger.CRON);
+    work.remove().run();
+    verify(deployment).run(board, plan, clock, latest);
+    assertThat(work).isEmpty();
   }
 
   @Test
@@ -117,12 +157,12 @@ class BoardDeploymentScheduleTest {
     minute();
     assertThat(work).hasSize(1);
     work.remove().run();
-    verify(deployment).run(board, interval, clock, true);
+    verify(deployment).run(board, interval, clock, DeploymentTrigger.MANUAL);
     minute();
     assertThat(schedule.deploy(board).available()).isFalse();
     assertThat(work).hasSize(1);
     work.remove().run();
-    verify(deployment).run(board, interval, clock, false);
+    verify(deployment).run(board, interval, clock, DeploymentTrigger.CRON);
     admission.beginPreparation();
     assertThat(schedule.deploy(board).message()).contains("restart");
     assertThat(work).isEmpty();
@@ -137,7 +177,7 @@ class BoardDeploymentScheduleTest {
     assertThat(work).hasSize(2);
     final Runnable slow = work.remove();
     work.remove().run();
-    verify(deployment).run(other, daily, clock, false);
+    verify(deployment).run(other, daily, clock, DeploymentTrigger.CRON);
     final Runnable tomorrow = callbacks.removeLast();
     for (int i = 0; i < 10; i++) {
       minute();
@@ -145,10 +185,10 @@ class BoardDeploymentScheduleTest {
     }
     slow.run();
     assertThat(work).isEmpty();
-    verify(deployment).run(board, interval, clock, false);
+    verify(deployment).run(board, interval, clock, DeploymentTrigger.CRON);
     minute();
     work.remove().run();
-    verify(deployment, times(2)).run(board, interval, clock, false);
+    verify(deployment, times(2)).run(board, interval, clock, DeploymentTrigger.CRON);
     schedule.save();
     tomorrow.run();
     assertThat(work).isEmpty();
@@ -170,7 +210,7 @@ class BoardDeploymentScheduleTest {
     assertThat(work).isEmpty();
     callbacks.remove().run();
     work.remove().run();
-    verify(deployment).run(other, daily, clock, false);
+    verify(deployment).run(other, daily, clock, DeploymentTrigger.CRON);
   }
 
   @Test

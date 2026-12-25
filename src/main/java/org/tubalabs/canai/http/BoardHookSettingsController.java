@@ -66,7 +66,7 @@ class BoardHookSettingsController {
     final BoardHookSettingsDbo updated = saved.toBuilder().commands(configured)
         .hideDeployNow(!"true".equals(submitted.get("showDeployNow"))).build();
     try {
-      hooks.save(board, updated.toBuilder().deployment(form.settings()).build());
+      hooks.save(board, updated.toBuilder().deployment(form.settings(saved.deployment())).build());
     } catch (final IllegalArgumentException e) {
       return page(board, session, updated, HttpStatus.BAD_REQUEST)
           .addObject("schedule", form).addObject("hookError", e.getMessage())

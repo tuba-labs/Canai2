@@ -50,7 +50,7 @@ class TicketStageHooks {
       final Hook configured = hooks.commands().get(hook);
       if (configured == null || !configured.enabled()
           || hook == TicketHook.BEGIN_MANUAL_TEST
-          && (hooks.deployment().enabled()
+          && (hooks.deployment().enabled() || hooks.deployment().onMerge()
               || commands.replaced(execution.board(), configured.command()))) {
         timing.record(ManualHookDbo.Outcome.SKIPPED);
         return Outcome.SKIPPED;

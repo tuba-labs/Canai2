@@ -1,40 +1,31 @@
 import { clearFieldError } from "./field-errors.js";
 
-const mode = document.getElementById("deploymentMode");
-if (mode) {
-  const interval = document.getElementById("deploymentInterval");
-  const duration = document.getElementById("deploymentDuration");
+const triggers = document.getElementById("deploymentMode");
+if (triggers) {
+  const merge = document.getElementById("deploymentOnMerge");
+  const cron = document.getElementById("deploymentOnCron");
+  const manualFilter = document.getElementById("manualOnlyNew");
   const command = document.getElementById("deploymentCommand");
-  const manual = document.getElementById("manual-hook-schedule");
-
-  function formatInterval() {
-    const hours = Math.floor(interval.valueAsNumber / 60);
-    const minutes = interval.valueAsNumber % 60;
-    const parts = [];
-    if (hours) parts.push(hours + (hours === 1 ? " hour" : " hours"));
-    if (minutes) parts.push(minutes + (minutes === 1 ? " minute" : " minutes"));
-    duration.value = parts.join(" ");
-    interval.setAttribute("aria-valuetext", duration.value);
-  }
+  const pause = document.getElementById("manual-hook-schedule");
 
   function render() {
-    const selected = mode.querySelector("input:checked")?.value ?? "OFF";
-    const enabled = selected !== "OFF";
-    for (const row of document.querySelectorAll("[data-deployment-mode]")) {
-      row.hidden = row.dataset.deploymentMode !== selected;
-      for (const field of row.querySelectorAll("input")) {
-        field.disabled = row.hidden;
+    for (const toggle of triggers.querySelectorAll("[aria-controls]")) {
+      const options = document.getElementById(toggle.getAttribute("aria-controls"));
+      options.hidden = !toggle.checked;
+      for (const field of options.querySelectorAll("input")) {
+        field.disabled = options.hidden;
         if (field.disabled) clearFieldError(field);
       }
     }
-    command.required = enabled;
-    manual.hidden = !enabled;
-    formatInterval();
+    document.getElementById("deploymentCron").required = cron.checked;
+    const automatic = merge.checked || cron.checked;
+    command.required = automatic || (!manualFilter.disabled && manualFilter.checked);
+    if (!command.required && !command.value) clearFieldError(command);
+    pause.hidden = !automatic;
   }
 
-  mode.addEventListener("change", render);
-  mode.form.addEventListener("reset", () => queueMicrotask(render));
-  interval.addEventListener("input", formatInterval);
+  triggers.addEventListener("change", render);
+  command.form.addEventListener("reset", () => queueMicrotask(render));
   window.addEventListener("pageshow", render);
   render();
 }

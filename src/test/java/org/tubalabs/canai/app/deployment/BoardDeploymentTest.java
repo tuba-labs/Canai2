@@ -90,7 +90,7 @@ class BoardDeploymentTest {
     assertThatThrownBy(() -> managed.save(board, earlier))
         .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("App settings");
     new BoardDeployment(boards, managed, settings, git, checkout, receipts(), command, logs)
-        .run(board, launcher, clock, false);
+        .run(board, launcher, clock, DeploymentTrigger.CRON);
     verifyNoInteractions(git, checkout, command);
     assertThat(logs.latestFailure(board).orElseThrow().reason()).contains("Canai launcher");
   }
@@ -101,15 +101,38 @@ class BoardDeploymentTest {
     final BoardDeployment runner = new BoardDeployment(boards, hooks, settings, git, checkout,
         receipts(), command, logs);
     hooks.save(board, new BoardHookSettingsDbo(Map.of(), manual));
-    assertThat(runner.run(board, manual, clock, false)).isEmpty();
-    assertThat(runner.run(board, plan, clock, true)).isEmpty();
+    assertThat(runner.run(board, manual, clock, DeploymentTrigger.CRON)).isEmpty();
+    assertThat(runner.run(board, plan, clock, DeploymentTrigger.MANUAL)).isEmpty();
     verifyNoInteractions(git, command);
-    assertThat(runner.run(board, manual, clock, true)).contains("Deployed test at aaaaaaaaaa.");
-    runner.run(board, manual, clock, true);
+    assertThat(runner.run(board, manual, clock, DeploymentTrigger.MANUAL))
+        .contains("Deployed test at aaaaaaaaaa.");
+    runner.run(board, manual, clock, DeploymentTrigger.MANUAL);
     tip = later;
-    runner.run(board, manual, clock, true);
+    runner.run(board, manual, clock, DeploymentTrigger.MANUAL);
     verify(command, times(3)).run(eq(manual), any(), any(), any());
     assertThat(saved().revision().commit()).isEqualTo(later);
+  }
+
+  @Test
+  void triggersUseIndependentMergeFiltersAndShareTheSuccessfulRevision() throws Exception {
+    final DeploymentSettingsDbo combined = plan.toBuilder().onMerge(true)
+        .cronAlways(true).manualOnlyNew(true).build();
+    final BoardDeployment runner = new BoardDeployment(boards, hooks, settings, git, checkout,
+        receipts(), command, logs);
+    hooks.save(board, new BoardHookSettingsDbo(Map.of(), combined));
+    runner.run(board, combined, clock, DeploymentTrigger.merged("other", first));
+    verifyNoInteractions(git, command);
+    runner.run(board, combined, clock, DeploymentTrigger.merged("test", first));
+    assertThat(saved().revision().commit()).isEqualTo(first);
+    assertThat(runner.run(board, combined, clock, DeploymentTrigger.MANUAL))
+        .contains("No new tickets merged since the last deployment.");
+    runner.run(board, combined, clock, DeploymentTrigger.CRON);
+    verify(command, times(2)).run(any(), any(), any(), any());
+    tip = later;
+    runner.run(board, combined, clock, DeploymentTrigger.MANUAL);
+    runner.run(board, combined, clock, DeploymentTrigger.merged("test", later));
+    assertThat(saved().revision().commit()).isEqualTo(later);
+    verify(command, times(3)).run(any(), any(), any(), any());
   }
 
   @Test
@@ -168,6 +191,6 @@ class BoardDeploymentTest {
 
   private void check() {
     new BoardDeployment(boards, createHookSettings(boards), settings, git, checkout, receipts(),
-        command, logs).run(board, plan, clock, false);
+        command, logs).run(board, plan, clock, DeploymentTrigger.CRON);
   }
 }

@@ -55,6 +55,11 @@ public class BoardHookSettings {
         }
       }
     });
+    if (!settings.hideDeployNow() && settings.deployment().manualOnlyNew()
+        && settings.deployment().command().isBlank()) {
+      throw new InvalidSetting("deploymentCommand",
+          "Enter an application command to check for new merges before deploying manually.");
+    }
     if (launchesCanai(settings.deployment())) {
       throw new InvalidSetting("deploymentCommand",
           "Use a project command. Manage Canai in App settings.");
