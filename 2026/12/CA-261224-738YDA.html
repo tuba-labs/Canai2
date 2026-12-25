@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Review, accept, reject and rewrite Product knowledge proposals in bulk</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-25T00:03:53.274125200Z">25 Dec 2026 · 00:03 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Review, accept, reject and rewrite Product knowledge proposals in bulk</h1>
+    <div class="meta">
+      <span>CA-261224-738YDA</span>
+      <a href="CA-261224-738YDA-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Knowledge → Proposed now shows the whole review queue, grouped by category. Search proposals, select individual rows or Shift-click a range, then accept, reject or rewrite them together.</p>
+      <p>Use Select remaining after marking exceptions. The sticky footer keeps track of your decisions, and Undo lets you reconsider them before applying anything.</p>
+      <p>Rewrite with AI accepts one instruction for multiple proposals, including short facts. Compare highlighted changes, edit individual drafts, regenerate them or leave proposals undecided. Successful decisions appear separately in History, while conflicts remain available for review.</p>
+      
+      <figure>
+        <a href="CA-261224-738YDA-1-0.png">
+          <img src="CA-261224-738YDA-1-0.png" alt="Dark-theme proposal queue with 257 pending proposals, category counts, selected Inventory rows and staged decisions.">
+        </a>
+        <figcaption>Dark-theme proposal queue with 257 pending proposals, category counts, selected Inventory rows and staged decisions.</figcaption>
+      </figure>
+      <figure>
+        <a href="CA-261224-738YDA-1-1.png">
+          <img src="CA-261224-738YDA-1-1.png" alt="Bulk rewrite dialog comparing two original proposals with editable AI drafts and highlighted wording changes.">
+        </a>
+        <figcaption>Bulk rewrite dialog comparing two original proposals with editable AI drafts and highlighted wording changes.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-25T00:03:47.907206200Z">25 Dec 2026 · 00:03 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>A queue of 257 proposals across 26 categories displays the correct pending counts in the review view shown in ${attachment:e2fc97aa-ea6c-4bd3-acbb-a84b4f8ef7e3}.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The compact table shows each proposal’s full text, selection checkbox and decision state.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Reviewers can navigate between categories with Next category and return to the full queue with All proposals.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Reviewers can select individual rows with checkboxes and contiguous ranges with Shift-click.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Select all matching selects every proposal matching the current category and search without selecting unrelated rows.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Select remaining selects only undecided proposals in the current results, excluding proposals already marked for acceptance, rejection or rewriting.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Multiple proposals can be marked for acceptance or rejection regardless of arrival order.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The sticky footer shows the current counts of staged acceptances and rejections as decisions change.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Undo restores the previous staged decision without changing saved knowledge.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Applying mixed decisions records each accepted and rejected proposal separately in History.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Bulk rewriting uses one shared instruction to produce an individual draft for each selected proposal, including short facts within the configured limit.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The rewrite comparison shown in ${attachment:6bb1a91f-cb2a-4028-97ed-f535d588b0f3} displays each draft alongside its original with changed wording highlighted.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Reviewers can use Regenerate to produce new rewrite drafts.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Reviewers can manually edit individual drafts.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Reviewers can stage all drafts or a subset for acceptance. Excluded proposals remain undecided when the other drafts are marked for acceptance.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Generating drafts or staging acceptances, rejections or rewrites leaves saved knowledge unchanged until Apply decisions is selected.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Applying an accepted rewrite saves the reviewed draft, including any manual edits, rather than the original text.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Bulk review retains the existing revision checks and explicit reviewer choices for changes to saved entries.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Failures, including failed rewrites, and conflicts are reported individually. Affected proposals remain available for review without duplicating successful decisions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The existing detailed editor remains accessible from each proposal for manual rewriting and individual review.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Disabling Knowledge prevents bulk review mutations.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
