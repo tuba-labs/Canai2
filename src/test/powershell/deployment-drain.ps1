@@ -34,6 +34,23 @@ function Invoke-Launcher($action, $expectFailure=$false) {
     if (($LASTEXITCODE -ne 0) -ne $expectFailure) { throw "Unexpected launcher result: $action $LASTEXITCODE" }
 }
 
+function Stop-Fixture {
+    # Keep handles to the exact processes. Windows can reuse their IDs during the next upgrade.
+    $owners = Get-Process -Id $proxyId,$current.id,$agent
+    try {
+        foreach ($owner in $owners) { $null = $owner.Handle }
+        Invoke-Launcher stop
+        foreach ($owner in $owners) {
+            if (!$owner.HasExited) { throw "Stop leaked $($owner.ProcessName) PID $($owner.Id)." }
+        }
+        foreach ($file in $receipt, $proxy, $pending, (Join-Path $state 'agent.json')) {
+            if (Test-Path -LiteralPath $file) { throw "Stale receipt $file." }
+        }
+    } finally {
+        foreach ($owner in $owners) { $owner.Dispose() }
+    }
+}
+
 function Wait-For($description, [scriptblock]$condition) {
     $deadline = [DateTime]::UtcNow.AddSeconds(125)
     while (!(& $condition)) {
@@ -213,6 +230,8 @@ try {
         Test-Path -LiteralPath (Join-Path $Directory 'blocked')
     }
     $child = [int][IO.File]::ReadAllText((Join-Path $Directory 'blocked'))
+    $harness = Get-Process -Id $child
+    $null = $harness.Handle
     $agent = (Get-Record (Join-Path $state 'agent.json')).id
     Start-Probes 1
     # Hold a write on Jetty itself so a proxy-generated 100 cannot hide an unadmitted write.
@@ -286,7 +305,7 @@ try {
     Assert-ReleaseJars @($original.jar, $current.jar)
     Assert-Serving $current
     Assert-Mcp
-    if ($current.agent -ne $agent -or !(Get-Process -Id $child -ErrorAction SilentlyContinue)) {
+    if ($current.agent -ne $agent -or $harness.HasExited) {
         throw 'Deployment replaced the service or interrupted the harness.'
     }
     if ($FullLifecycle) {
@@ -303,7 +322,8 @@ try {
     if ([IO.File]::ReadAllText((Join-Path $Directory 'collected')) -ne "$($current.id) $child") {
         throw 'Wrong owner or harness result.'
     }
-    Invoke-Launcher stop
+    Stop-Fixture
+    if (!$harness.HasExited) { throw "Stop leaked harness PID $child." }
     if ($FullLifecycle) {
         $hold = Join-Path $Directory 'hold-work'
         [IO.File]::WriteAllText($hold, 'hold')
@@ -360,12 +380,8 @@ try {
             throw 'Managed upgrade missed work, release, service or admission.'
         }
         $agent = $current.agent
-        Invoke-Launcher stop
+        Stop-Fixture
     }
-    foreach ($file in $receipt, $proxy, $pending, (Join-Path $state 'agent.json')) {
-        if (Test-Path -LiteralPath $file) { throw "Stale receipt $file." }
-    }
-    if ((Get-Process -Id $proxyId,$current.id,$agent,$child -ErrorAction SilentlyContinue)) { throw 'Stop leaked processes.' }
 } catch {
     if ($probeFolder) { Get-Content "$probeFolder\probe.err" -Tail 20 -ErrorAction SilentlyContinue | Out-Host }
     Get-ChildItem -LiteralPath $state -Recurse -File | Where-Object Extension -In '.err','.log' | ForEach-Object {
@@ -377,6 +393,7 @@ try {
     [IO.File]::Delete($warming)
     [IO.File]::Delete((Join-Path $Directory 'hold-work'))
     [IO.File]::WriteAllText((Join-Path $Directory 'finish'), 'finish')
+    if ($harness) { $harness.Dispose() }
     if ($client) { $client.Dispose() }
     if ($monitor -and !$monitor.HasExited) {
         [IO.File]::WriteAllText("$probeFolder\stop-probes", 'stop')

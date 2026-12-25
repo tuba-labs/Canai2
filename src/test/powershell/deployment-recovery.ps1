@@ -43,7 +43,7 @@ if ($saved -notmatch '<input[^>]*name="automaticDeployment"[^>]*checked' -or
     $saved -notmatch '<input[^>]*name="deploymentMinutes"[^>]*value="1"') {
     throw 'The replacement lost the deployment schedule.'
 }
-if ($current.agent -ne $agent -or !(Get-Process -Id $child -ErrorAction SilentlyContinue)) {
+if ($current.agent -ne $agent -or $harness.HasExited) {
     throw 'Manual or scheduled replacement interrupted the harness.'
 }
 
@@ -89,7 +89,7 @@ Invoke-Launcher deploy $true
 Assert-Serving $current
 Assert-Mcp
 if (Test-Path -LiteralPath $pending) { throw 'Leaked candidate after rejected reload.' }
-if ($current.agent -ne $agent -or !(Get-Process -Id $child -ErrorAction SilentlyContinue)) {
+if ($current.agent -ne $agent -or $harness.HasExited) {
     throw 'Rollback interrupted the harness.'
 }
 [IO.File]::WriteAllText($config, $originalScript)
