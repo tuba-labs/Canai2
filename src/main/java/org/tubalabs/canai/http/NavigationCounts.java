@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,6 +23,7 @@ class NavigationCounts {
   private final BoardBaseService boards;
   private final BoardController controller;
   private final BoardCardCache cards;
+  private final BoardOverviewCache overviews;
   private final Map<String, Cached> cache = new ConcurrentHashMap<>();
 
   private record Cached(BoardPlacement.Revision revision, BoardCounts counts) {
@@ -57,17 +59,21 @@ class NavigationCounts {
     final Map<String, BoardCounts> result = new HashMap<>();
     for (final BoardBaseDbo board : registered) {
       try {
+        final Optional<UUID> investigations = overviews.cached(board.id())
+            .flatMap(BoardOverviewCache.Overview::investigationRevision);
         final Cached previous = cache.get(board.id());
-        if (previous != null && controller.current(board, previous.revision())) {
+        if (previous != null && previous.counts().investigations().equals(investigations)
+            && controller.current(board, previous.revision())) {
           result.put(board.id(), previous.counts());
           continue;
         }
         final BoardPlacement placement = controller.placement(board);
         final BoardPlacement.Revision revision = placement.revision();
         final Cached value = cache.compute(board.id(), (key, old) ->
-            old != null && old.revision().equals(revision) ? old
+            old != null && old.revision().equals(revision)
+                && old.counts().investigations().equals(investigations) ? old
                 : new Cached(revision, BoardCounts.from(placement,
-                    cards.active(placement.store()))));
+                    cards.active(placement.store()), investigations)));
         result.put(board.id(), value.counts());
       } catch (final IOException | RuntimeException failure) {
         log.warn("Cannot update board counts for {}", board.id(), failure);
