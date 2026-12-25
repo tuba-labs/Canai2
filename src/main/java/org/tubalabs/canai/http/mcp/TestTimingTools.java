@@ -32,8 +32,18 @@ record TestTimingTools(CanaiRuntimeDirectory runtime) implements BoardToolSet {
             "batch", Map.of("type", "integer", "minimum", 1, "maximum", 1000),
             "more", Map.of("type", "boolean"),
             "cases", Map.of("type", "array", "maxItems", 100, "items", entry))))
-        .description("Begin a numbered run before testing. Afterward import fresh Surefire XML "
-            + "or send measured cases with qualified suite and method identifiers only.")
+        .description("""
+            Optional test statistics. Call action="begin" immediately before each test command
+            to mark the start of its report window. Start at run=1 and increment per invocation,
+            including reruns. Reuse the same run and batch for delivery retries.
+            After the command, even on failure, finish the same run with one of these actions:
+            - action="surefire" imports fresh Surefire XML from this run only
+              (target/surefire-reports/TEST-*.xml). Never transcribe the XML.
+            - action="cases" sends measured seconds with qualified suite and method IDs
+              without arguments. Send up to 100 cases per batch, starting at batch=1.
+              Increment the batch number and set more=true on all but the last batch.
+            Include fast passes, measured zero durations and timed failures.
+            Omit skipped, reused and untimed tests. Unfinished runs mark statistics as partial.""")
         .annotations(ToolAnnotations.builder().readOnlyHint(false).destructiveHint(false)
             .idempotentHint(true).openWorldHint(false).build()).build();
     return List.of(new BoardTool(tool, BoardTool.Access.TEST_TIMINGS, (context, request) -> {
