@@ -75,13 +75,17 @@ class UiDemoApplicationTest {
       final BoardHookSettingsDbo configured = saved.toBuilder().deployment(saved.deployment()
           .toBuilder().command("sh deploy.sh").build()).build();
       hooks.save(board, configured);
-      mvc.perform(get(path)).andExpect(status().isOk())
+      final MockHttpSession session = new MockHttpSession();
+      final MvcResult shown = mvc.perform(get(path).session(session)).andExpect(status().isOk())
           .andExpect(content().string(containsString("id=\"deploy-now\"")))
           .andExpect(content().string(containsString("aria-label=\"Deploy now\"")))
-          .andExpect(content().string(containsString("data-url=\"/r/ui-demo/deploy\"")));
+          .andExpect(content().string(containsString("data-url=\"/r/ui-demo/deploy\"")))
+          .andReturn();
       mvc.perform(post(path + "deploy")).andExpect(status().isForbidden());
       hooks.save(board, configured.toBuilder().hideDeployNow(true).build());
-      mvc.perform(get(path)).andExpect(status().isOk())
+      final Object revision = shown.getModelAndView().getModel().get("boardRevision");
+      mvc.perform(get(path).session(session).header("X-Canai-Board-Revision", revision))
+          .andExpect(status().isOk())
           .andExpect(content().string(not(containsString("id=\"deploy-now\""))))
           .andExpect(content().string(not(containsString("Set up deployment"))));
     } finally {
