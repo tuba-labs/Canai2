@@ -39,6 +39,10 @@ class KnowledgePage {
         () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown board"));
   }
 
+  int factLimit(BoardBaseDbo board) throws IOException {
+    return settings.boardOverrides(board).factLimit();
+  }
+
   ModelAndView view(BoardBaseDbo board, HttpSession session, String tab) {
     final ModelAndView page = new ModelAndView("board/knowledge")
         .addObject("board", board).addObject("token", FormToken.forSession(session))
@@ -50,7 +54,7 @@ class KnowledgePage {
     }
     if (tab.equals("entries") || tab.equals("proposals")) {
       try {
-        page.addObject("factLimit", settings.boardOverrides(board).factLimit());
+        page.addObject("factLimit", factLimit(board));
       } catch (final IOException e) {
         return unavailable(page, e);
       }

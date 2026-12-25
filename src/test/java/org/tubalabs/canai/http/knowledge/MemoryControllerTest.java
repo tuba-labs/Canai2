@@ -1237,6 +1237,27 @@ class MemoryControllerTest {
   }
 
   @Test
+  void browseCountsFactsAndReferencesAtTheBoardLimit(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final BoardBaseDbo board = register(boards, "library");
+    final MemoryService catalog = knowledge.forBoard(board);
+    final String category = "Ticket ordering and priority changes";
+    catalog.createProduct("Ordering", List.of(category), "Keep tickets sorted.");
+    catalog.createProduct("Priority", List.of(category), "Show urgent tickets first.");
+    catalog.createProduct("Navigation", List.of("Keyboard"), "Use arrow keys.");
+    catalog.createCategory("Exports");
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+        .maxFactCharacters(Optional.of(20)).build());
+
+    final String html = mvc.perform(get("/r/library/knowledge")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(html).contains("All categories, Facts 2, References 1",
+        category + ", Facts 1, References 1", "Keyboard, Facts 1, References 0",
+        "Exports, Facts 0, References 0");
+  }
+
+  @Test
   void opensBrowseRegardlessOfPendingProposals(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
       @Autowired BoardSettingsManager settings)
