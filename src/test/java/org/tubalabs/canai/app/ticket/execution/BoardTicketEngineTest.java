@@ -148,6 +148,8 @@ import org.tubalabs.canai.board.ticket.TicketSubtype;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
+import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo.Steering;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
 import org.tubalabs.canai.board.ticket.diagnostic.TicketDiagnostics;
 import org.tubalabs.canai.board.ticket.evidence.TicketLifecycle;
@@ -207,6 +209,7 @@ import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.HarnessSteering.Delivery;
 import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.TokenUsage;
@@ -319,6 +322,7 @@ class BoardTicketEngineTest {
   private final RestartAdmission admission = new RestartAdmission();
   private HarnessRunManager runs;
   private TicketHarnessRunner runner;
+  private final TicketSteering steering = new TicketSteering();
   private final TicketProgress progress = new TicketProgress(mock(ResourceLeaseManager.class));
   private final TestingSnapshot snapshots = mock(TestingSnapshot.class);
   private GitTicketWorkspace git;
@@ -431,7 +435,7 @@ class BoardTicketEngineTest {
     testing = new TestingOperations(boards, settings, runtime, dependencies, git, merges, media);
     runner = new TicketHarnessRunner(harnesses, files, boards, progress, runs,
         new TicketSessionStore(runtime, RepositoryYaml.builder().build()), testing,
-        new TicketKnowledgeUsage(memories), mock(RepositoryContexts.class));
+        new TicketKnowledgeUsage(memories), mock(RepositoryContexts.class), steering);
     final TicketStepAttempts attempts = new TicketStepAttempts(prompts,
         new TicketClassification(memories, settings, prompts, runner), runner);
     final TicketStepHistory history = new TicketStepHistory(prompts);
@@ -473,6 +477,152 @@ class BoardTicketEngineTest {
     if (boardFiles != null) {
       boardFiles.close();
     }
+  }
+
+  @ParameterizedTest
+  @Tag("native-runtime")
+  @EnumSource(value = PromptType.class, names = {"DESIGN", "IMPLEMENTATION",
+      "IMPLEMENTATION_RESUME", "TEST_FEATURE"})
+  void steersOnlyTheOpenAttemptAndSavesTheAnswerBeforeCompletion(PromptType type)
+      throws Exception {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = store.tickets().createTicket(new TicketDraft("Regions", "",
+        TicketPriority.HIGH, true, ENGINE, ENGINE).toBuilder()
+        .type(type == PromptType.TEST_FEATURE ? TicketType.TEST_FEATURE : TicketType.IMPLEMENTATION)
+        .skipDesign(type != PromptType.DESIGN).build()).id();
+    if (type == PromptType.IMPLEMENTATION) {
+      final Path stream = store.checkout().resolve(CanaiDirectory.NAME).resolve("tickets")
+          .resolve(id.value()).resolve("ticket.jsonl");
+      final String retired = Files.readString(stream).replace("IMPLEMENTATION",
+          "MICRO_IMPLEMENTATION");
+      assertThat(retired).contains("MICRO_IMPLEMENTATION");
+      Files.writeString(stream, retired);
+      tickets.refresh(board);
+      assertThat(store.metadata(id).type()).isEqualTo(TicketType.IMPLEMENTATION);
+    }
+    if (type == PromptType.IMPLEMENTATION_RESUME) {
+      when(harness.start(any())).thenReturn(completed(QUESTION));
+      run(next(""));
+      final TicketInputDbo input = store.input().current(id).orElseThrow();
+      store.input().answer(id, input.ticketVersion(), input.id(), "Europe");
+    }
+    final Optional<AgentClient> client = type == PromptType.IMPLEMENTATION
+        ? Optional.of(new AgentFixture(home.resolve("service"), harness).connect(admission, settings))
+        : Optional.empty();
+    final TicketWorkCandidate candidate = next("");
+    final TicketLeaseDbo lease = store.leases().claim(candidate.ticket(), UUID.randomUUID(),
+        candidate.cutoff()).orElseThrow();
+    final TicketExecution execution = new TicketExecution(board, store, lease, client,
+        Optional.empty());
+    final CompletableFuture<HarnessResult> result = new CompletableFuture<>();
+    final HarnessRun process = mock(HarnessRun.class);
+    when(process.completion()).thenReturn(result);
+    final List<String> received = new ArrayList<>();
+    final AtomicReference<HarnessRequest> active = new AtomicReference<>();
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      active.set(request);
+      request.responseText().orElseThrow().steering((message, receipt) -> {
+        received.add(message);
+        receipt.accept(Delivery.ACCEPTED);
+      });
+      return process;
+    });
+    try (final ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+      final Future<?> worker = pool.submit(() -> {
+        workflow.run(execution, candidate.ticket());
+        return null;
+      });
+      try {
+        await().until(() -> steering.listening(board.id(), id).isPresent() || worker.isDone());
+        if (worker.isDone()) {
+          worker.get();
+        }
+        final Steering target = steering.listening(board.id(), id).orElseThrow();
+        assertThat(target.stage()).isEqualTo(type);
+        assertThat(active.get().access()).isEqualTo(type.integratesTesting()
+            ? Access.WORKSPACE_WRITE : Access.READ_ONLY);
+        final String text = type == PromptType.DESIGN ? "Which region?" : "Use Europe";
+        final TicketAttachmentUpload file = new TicketAttachmentUpload("map.txt", "text/plain",
+            () -> new ByteArrayInputStream(new byte[]{42}));
+        final UUID submission = UUID.randomUUID();
+        assertThat(steering.send(board.id(), id, target.exchange(), submission, "Reviewer",
+            text, List.of(file))).isEqualTo(Delivery.ACCEPTED);
+        assertThat(received).singleElement().asString().contains(text, "map.txt", "reply");
+        active.get().responseText().orElseThrow().append("progress", "Working");
+        active.get().responseText().orElseThrow().reply("Europe.");
+        await().until(() -> store.comments().list(id).size() == 2);
+        assertThat(result).isNotDone();
+        final List<TicketCommentDbo> saved = store.comments().list(id);
+        assertThat(saved).extracting(TicketCommentDbo::content).containsExactly(text, "Europe.");
+        assertThat(saved).extracting(TicketCommentDbo::userId).containsExactly("Reviewer", "AI");
+        assertThat(saved).allMatch(comment -> comment.steering().orElseThrow().equals(target)
+            && comment.status() == TicketStatus.RUNNING && comment.created() != null);
+        assertThat(saved.getLast().assistant()).isTrue();
+        assertThat(store.attachments().list(id)).hasSize(1);
+        result.complete(new HarnessResult(QUESTION, Optional.empty(), Optional.empty()));
+        worker.get(10, TimeUnit.SECONDS);
+        assertThat(store.input().current(id)).isPresent();
+        assertThat(steering.send(board.id(), id, target.exchange(), UUID.randomUUID(),
+            "Reviewer", "Late", List.of())).isEqualTo(Delivery.REJECTED);
+        assertThat(received).hasSize(1);
+      } finally {
+        result.cancel(false);
+      }
+    } finally {
+      store.leases().release(lease);
+    }
+  }
+
+  @Test
+  void refusesStaleSteeringAcrossSequentialItems() throws Exception {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = sequential(store, 2);
+    doCallRealMethod().when(contracts).sequential();
+    doCallRealMethod().when(contracts).forRequest(any(), any(), any());
+    checkpointHistory(1);
+    final List<String> received = new ArrayList<>();
+    UUID previous = UUID.randomUUID();
+    for (int item = 1; item <= 2; item++) {
+      final CompletableFuture<HarnessResult> result = new CompletableFuture<>();
+      final HarnessRun process = mock(HarnessRun.class);
+      when(process.completion()).thenReturn(result);
+      doAnswer(call -> {
+        final HarnessRequest request = call.getArgument(0);
+        request.responseText().orElseThrow().steering((message, receipt) -> {
+          received.add(message);
+          receipt.accept(Delivery.ACCEPTED);
+        });
+        return process;
+      }).when(harness).start(any());
+      try (final ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+        final Future<?> task = pool.submit(() -> {
+          run(next(""));
+          return null;
+        });
+        try {
+          await().until(() -> steering.listening(board.id(), id).isPresent() || task.isDone());
+          final Steering target = steering.listening(board.id(), id).orElseThrow();
+          assertThat(target.subtask()).contains(item);
+          assertThat(steering.send(board.id(), id, previous, UUID.randomUUID(), "User",
+              "Stale", List.of())).isEqualTo(Delivery.REJECTED);
+          assertThat(steering.send(board.id(), id, target.exchange(), UUID.randomUUID(), "User",
+              "Item " + item, List.of())).isEqualTo(Delivery.ACCEPTED);
+          assertThat(received).hasSize(item);
+          previous = target.exchange();
+          final String response = """
+              {"outcome":"continue","sequence":%d,"item":%d,"action":"%s","evidence":"Checked"}
+              """.formatted(item - 1, item, item == 1 ? "complete" : "no_change");
+          result.complete(new HarnessResult(response, Optional.empty(), Optional.empty()));
+          task.get(10, TimeUnit.SECONDS);
+        } finally {
+          result.cancel(false);
+        }
+      }
+    }
+    assertThat(store.subtasks().progress(id).finished()).isTrue();
+    assertThat(store.comments().list(id)).extracting(TicketCommentDbo::content)
+        .containsExactly("Item 1", "Item 2");
   }
 
   private TicketId sequential(TicketGitRepoStorage store, int count) throws IOException {

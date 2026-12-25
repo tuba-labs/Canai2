@@ -63,12 +63,16 @@ public final class CodexTiming {
       running.clear();
       return;
     }
-    final JsonNode item = event.path("item");
+    command(event.path("item"), event.path("type").asText(), time);
+  }
+
+  public synchronized void command(JsonNode item, String event, long time) {
     final String id = item.path("id").asText("");
-    if (id.isBlank() || !"command_execution".equals(item.path("type").textValue())) {
+    final String type = item.path("type").asText();
+    if (id.isBlank() || !("command_execution".equals(type) || "commandExecution".equals(type))) {
       return;
     }
-    switch (event.path("type").asText()) {
+    switch (event) {
       case "item.started" -> {
         final boolean test = TestCommand.matches(item.path("command").asText(""));
         running.putIfAbsent(id, new Command(time, test ? Activity.TEST : Activity.COMMAND));

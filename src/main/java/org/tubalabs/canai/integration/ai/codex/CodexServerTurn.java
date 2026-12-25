@@ -27,6 +27,11 @@ final class CodexServerTurn {
 
   CodexServerTurn(UUID thread, String turn, HarnessRequest request, ObjectReader reader,
       CodexTurnUsage usage, Optional<CodexMedia> media) {
+    this(thread, turn, request, reader, usage, media, new CodexProgress(request.progress()));
+  }
+
+  CodexServerTurn(UUID thread, String turn, HarnessRequest request, ObjectReader reader,
+      CodexTurnUsage usage, Optional<CodexMedia> media, CodexProgress progress) {
     this.media = media;
     this.thread = thread;
     this.turn = turn;
@@ -34,7 +39,7 @@ final class CodexServerTurn {
     this.usage = usage;
     tools = new CodexTools(request.counters());
     listener = request.responseText().orElseThrow();
-    progress = new CodexProgress(request.progress());
+    this.progress = progress;
   }
 
   boolean terminal(JsonNode event) {
@@ -76,6 +81,7 @@ final class CodexServerTurn {
   }
 
   private void start(JsonNode item) {
+    progress.command(item, "item.started");
     final String id = item.path("id").textValue();
     if (!"agentMessage".equals(item.path("type").textValue()) || id == null || id.isBlank()) {
       return;
@@ -95,6 +101,7 @@ final class CodexServerTurn {
   }
 
   private void complete(JsonNode item) {
+    progress.command(item, "item.completed");
     tools.completed(item);
     media.ifPresent(collector -> collector.completed(thread, item));
     final String id = item.path("id").textValue();
@@ -129,7 +136,7 @@ final class CodexServerTurn {
         }
         return true;
       }
-      return progress.message(item);
+      return progress.report(item);
     } catch (final IOException ignored) {
       // Non-progress text is validated separately as a complete response.
       return false;

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/app.css">
+<div id="restart-notice" data-phase="NORMAL" data-instance="fixture"
+     data-status="/status" data-session="/session" hidden><strong></strong><span></span></div>
+<main class="settings-page ticket-registration">
+  <a class="board-back-link" href="/">← Demo board</a>
+  <div class="ticket-card-meta ticket-editor-id">
+    <code>CA-261225-ABC234</code><span>Running · Designing</span>
+  </div>
+  <div class="settings-shell ticket-views">
+    <!-- ticket -->
+    <div class="settings-pane" id="ticket-panel">Ticket</div>
+    <div class="settings-pane" id="ai-history">AI history</div>
+    <div class="settings-pane" id="publications">Publication log</div>
+  </div>
+  <output></output>
+</main>
+<script type="module">
+  const q = selector => document.querySelector(selector);
+  const step = () => new Promise(resolve => setTimeout(resolve, 20));
+  const check = (pass, name) => {
+    q("output").textContent = name;
+    if (!pass) throw Error(name);
+  };
+  window.SharedWorker = window.BroadcastChannel = undefined;
+  Object.defineProperty(navigator, "locks", { value: undefined });
+  document.documentElement.dataset.width = innerWidth;
+  const panel = q("#ticket-comments");
+  panel.dataset.url = "/conversation";
+  q("#composer").action = "/ticket/comments";
+  const field = q("#ticket-comment");
+  const action = q("#comment-action");
+  const messages = [
+    { id: "1", author: "Reviewer", text: "Keep the export easy to read.", html: "<p>Keep the export easy to read.</p>",
+      details: "2026-12-25 10:12", attachments: [] }
+  ];
+  const view = { version: 1, messages, running: false };
+  const writes = [];
+  let delivery;
+  window.fetch = async (url, options) => {
+    if (String(url).startsWith("/conversation?")) return Response.json(view);
+    if (url === "/conversation") {
+      writes.push(options.body);
+      return delivery.promise;
+    }
+    return Response.json({ status: { phase: "NORMAL", instance: "fixture" }, heading: "", detail: "" },
+      { headers: { "X-Canai-Token": "renewed" } });
+  };
+  await import("/settings-tabs.js");
+  await import("/markdown-editor.js");
+  await import("/ticket-conversation.js");
+  const refresh = async changes => {
+    Object.assign(view, changes, { revision: ++view.version });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await step();
+  };
+  const edit = value => {
+    field.value = value;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const tabs = [...document.querySelectorAll(".ticket-tabs a")];
+  for (const theme of ["light", "dark"]) {
+    document.documentElement.dataset.theme = theme;
+    check(getComputedStyle(document.documentElement).colorScheme === theme, "active theme");
+    for (const tab of [tabs[0], tabs[2], tabs[3], tabs[1]]) {
+      tab.click();
+      check(!q(tab.hash).hidden && tab.ariaSelected === "true", "tab " + tab.hash);
+    }
+    await refresh({ running: false, exchange: null });
+    check(tabs[1].textContent === "Comments" && action.textContent === "Add comment", "ordinary");
+    edit("Region");
+    field.select();
+    q("[data-marker]").click();
+    check(field.value === "**Region**", "Markdown editor");
+    const data = new DataTransfer();
+    data.items.add(new File(["Europe"], "regions.txt"));
+    field.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true }));
+    await refresh({ running: true, stage: "MERGING" });
+    check(action.disabled && q("#conversation-state").textContent.includes("unavailable"), "excluded");
+    await refresh({ exchange: "first", stage: "Design" });
+    check(tabs[1].textContent === "AI steering comments" && action.textContent === "Send"
+      && !action.disabled && field.value === "**Region**" && !panel.hidden, "running");
+    edit("Which region will the export use by default?");
+    for (const outcome of ["REJECTED", "UNCONFIRMED", "ACCEPTED"]) {
+      delivery = Promise.withResolvers();
+      const count = writes.length;
+      action.click();
+      await step();
+      check(action.disabled && !q("#chat-progress").hidden && writes.length === count + 1, "pending");
+      check(writes.at(-1).get("exchange") === "first"
+        && writes.at(-1).get("attachments").name === "regions.txt", "pinned input");
+      if (outcome === "UNCONFIRMED") delivery.reject(Error("offline"));
+      else delivery.resolve(Response.json({ delivery: outcome }));
+      await step();
+      if (outcome !== "ACCEPTED") {
+        await refresh({});
+        check(!q("#conversation-error").hidden && field.value.startsWith("Which")
+          && writes.length === count + 1 && q("#files button"), outcome);
+      }
+    }
+    check(!field.value && !q("#files button"), "accepted");
+    messages.splice(1, messages.length,
+      { id: "2", author: "Reviewer", text: "Which region will the export use by default?",
+        html: "<p>Which region will the export use by default?</p>",
+        details: "2026-12-25 10:15 · Design · Delivered to AI",
+        attachments: [{ id: "map", name: "regions.txt" }] },
+      { id: "3", author: "AI", assistant: true, text: "Europe", attachments: [],
+        details: "2026-12-25 10:15 · Design · Reply",
+        html: "<p>The default will be <strong>Europe</strong>. You can change it before exporting.</p>" });
+    await refresh({});
+    check(q(".chat-answer .chat-content strong") && q("#history a").href.endsWith("/attachments/map")
+      && q("#history").innerText.includes("Delivered to AI"), "reply and receipt");
+    check(q(".ticket-views").scrollWidth <= q(".ticket-views").clientWidth + 1
+      && action.getBoundingClientRect().right <= innerWidth, "fit");
+    edit("Keep the previous choice when reopening the export.");
+    const count = writes.length;
+    await refresh({ exchange: "second", stage: "Implementation" });
+    action.click();
+    await refresh({ running: false, exchange: null });
+    check(writes.length === count && field.value.startsWith("Keep") && !panel.hidden
+      && action.textContent === "Add comment", "retained draft");
+    edit("");
+  }
+  q("output").textContent = "Passed";
+</script>
+</html>

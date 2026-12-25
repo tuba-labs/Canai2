@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,6 +19,7 @@ import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.HarnessSteering.Delivery;
 import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
 
@@ -58,7 +60,12 @@ final class AgentRuns {
 
   private ManagedRun launch(RunSubmission submission, RunReceiptDbo receipt,
       PreparationTimer timer) {
-    final HarnessRequest request = submission.invocation();
+    final SteeringChannel steering = new SteeringChannel(message -> {});
+    final HarnessRequest original = submission.invocation();
+    final HarnessRequest request = submission.request().type().supportsSteering()
+        && submission.request().type().access() == original.access()
+        && submission.request().type().operation() == original.operation()
+        ? original.toBuilder().responseText(Optional.of(steering)).build() : original;
     final Harness harness = harnesses.find(request.choice().harness())
         .filter(Harness::enabled).orElseThrow();
     final boolean mcp = submission.request().type().connectsBoard(harness, request.access(),
@@ -81,7 +88,7 @@ final class AgentRuns {
       } catch (final RuntimeException unsupported) {
         log.debug("Managed incremental telemetry unavailable.");
       }
-      return new ManagedRun(receipt, run, connection, timer, request.counters());
+      return new ManagedRun(receipt, run, connection, timer, request.counters(), steering);
     } catch (final RuntimeException failure) {
       connection.ifPresent(McpConnection::close);
       throw failure;
@@ -114,6 +121,11 @@ final class AgentRuns {
 
   synchronized List<RunReceiptDbo> outstanding() throws IOException {
     return store.pending();
+  }
+
+  synchronized CompletableFuture<Delivery> steer(UUID id, SteeringChannel.Post post) {
+    final ManagedRun run = active.get(id);
+    return run == null ? CompletableFuture.completedFuture(Delivery.REJECTED) : run.send(post);
   }
 
   synchronized void cancel(UUID id) {

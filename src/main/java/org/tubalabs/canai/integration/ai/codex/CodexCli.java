@@ -103,6 +103,17 @@ class CodexCli {
     if (connection.flatMap(McpConnection::leaseTimeout).isPresent()) {
       throw new AgentException("Read-only conversations cannot use a write connection.");
     }
+    return server(connection, telemetry);
+  }
+
+  ProcessBuilder implementationServer(HarnessRequest request, List<String> telemetry) {
+    final ProcessBuilder server = server(request.mcp(), telemetry);
+    server.environment().put("CANAI_REPORT_DIR",
+        request.reportDirectory().orElseThrow().toAbsolutePath().toString());
+    return server;
+  }
+
+  private ProcessBuilder server(Optional<McpConnection> connection, List<String> telemetry) {
     final List<String> options = new ArrayList<>(telemetry);
     connection.ifPresent(value -> options.addAll(boardOptions(value)));
     options.addAll(List.of("app-server", "--listen", "stdio://"));

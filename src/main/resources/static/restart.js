@@ -112,7 +112,8 @@ document.addEventListener("click", event => {
 }, true);
 document.addEventListener("submit", event => {
   const ai = event.submitter?.value === "UPDATE_KNOWLEDGE" ||
-    event.target.id === "composer" || event.target.id === "category-discovery" ||
+    (event.target.id === "composer" && !event.target.closest("#ticket-comments")) ||
+    event.target.id === "category-discovery" ||
     event.target.id === "generate-audit" ||
     (event.target.closest("#ticket-options") && event.submitter?.value !== "cancel");
   if ((ai || event.target.method === "post") && blocked(ai)) prevent(event);

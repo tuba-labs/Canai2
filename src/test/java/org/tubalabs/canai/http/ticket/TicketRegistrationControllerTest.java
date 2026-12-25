@@ -4557,6 +4557,17 @@ class TicketRegistrationControllerTest {
     final MvcResult active = mvc.perform(get(ticketPath)).andExpect(status().isOk())
         .andExpect(content().string(containsString("Existing comment")))
         .andExpect(content().string(not(containsString(">Add comment<")))).andReturn();
+    assertThat(active.getResponse().getContentAsString()).containsSubsequence("id=\"ticket-tab\"",
+        "AI steering comments", "AI history", "Publication log", "id=\"ticket-comments\"",
+        "Existing comment", ">Send<");
+    mvc.perform(get(ticketPath + "/conversation").param("history", "true"))
+        .andExpect(jsonPath("$.running").value(true))
+        .andExpect(jsonPath("$.messages[0].text").value("Existing comment"));
+    mvc.perform(withToken(post(ticketPath + "/conversation"), active)
+            .param("version", Long.toString(running.version()))
+            .param("submission", UUID.randomUUID().toString())
+            .param("exchange", UUID.randomUUID().toString()).param("comment", "Too late"))
+        .andExpect(jsonPath("$.delivery").value("REJECTED"));
     final MvcResult blocked = mvc.perform(withToken(post(ticketPath + "/comments"), active)
         .param("version", Long.toString(running.version())).param("comment", "Too early."))
         .andReturn();
@@ -4588,6 +4599,13 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(not(containsString("Draft recovery ticket"))))
         .andExpect(content().string(containsString("Save answer")))
         .andExpect(content().string(containsString(">Add comment<"))).andReturn();
+    mvc.perform(withToken(post(ticketPath + "/conversation"), page)
+            .param("version", Long.toString(request.ticketVersion()))
+            .param("submission", UUID.randomUUID().toString()).param("comment", "A **note**"))
+        .andExpect(jsonPath("$.delivery").value("SAVED"));
+    mvc.perform(get(ticketPath + "/conversation").param("history", "true"))
+        .andExpect(jsonPath("$.running").value(false))
+        .andExpect(jsonPath("$.messages[1].html").value(containsString("<strong>note</strong>")));
     mvc.perform(withToken(post(ticketPath + "/input/" + request.id()), page)
             .param("version", Long.toString(request.ticketVersion())).param("answer", "Europe only."))
         .andExpect(redirectedUrl(ticketPath + "#ticket-input"));

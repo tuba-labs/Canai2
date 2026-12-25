@@ -52,7 +52,6 @@
     <section th:replace="~{fragments/ticket-timing :: hooks}"></section>
   </th:block>
   <section th:replace="~{fragments/ticket-feedback :: previousQuestions}"></section>
-  <section th:replace="~{fragments/ticket-feedback :: comments}"></section>
 </div>
 
 <p th:fragment="draftNotice" th:if="${restoring}" class="settings-note" role="status"
@@ -509,35 +508,55 @@
   </details>
 </section>
 
-<section th:fragment="comments" id="ticket-comments" class="ticket-feedback-section"
-         aria-labelledby="ticket-comments-title">
-  <h2 id="ticket-comments-title">Comments</h2>
-  <p class="settings-note" th:if="${#lists.isEmpty(feedback.comments)}">No comments yet.</p>
-  <article class="ticket-feedback-item" th:each="comment : ${feedback.comments}">
-    <header class="ticket-card-meta">
-      <strong th:text="${comment.userId}"></strong>
-      <time th:datetime="${comment.created}"
-            th:text="${#temporals.format(comment.created, 'uuuu-MM-dd HH:mm')}"></time>
-    </header>
-    <div th:replace="~{fragments/markdown :: viewer(${comment.content})}"></div>
-    <ul th:replace="~{fragments/ticket-feedback :: files(${feedback.commentFiles(comment.id)})}"></ul>
-  </article>
-  <form th:if="${feedback.canComment}" class="ticket-feedback-item" method="post"
-        th:with="restoring=${feedbackDraft != null && feedbackDraft.matches('comment', editorVersion)}"
-        enctype="multipart/form-data" data-attachment-form="comment"
-        th:action="@{/r/{id}/tickets/{key}/comments(id=${board.id},key=${editorTicket.id.value})}">
-    <input type="hidden" name="ticketToken" th:value="${ticketToken}">
-    <input type="hidden" name="version" th:value="${editorVersion}">
-    <p th:replace="~{fragments/ticket-feedback :: draftNotice}"></p>
-    <div class="ticket-feedback-form-field">
-      <label for="ticket-comment">Add a comment</label>
-      <textarea id="ticket-comment" name="comment" rows="3">
+<section th:fragment="comments" id="ticket-comments" class="settings-pane" role="tabpanel"
+         aria-labelledby="comments-tab" hidden
+         th:data-url="@{/r/{id}/tickets/{key}/conversation(id=${board.id},key=${editorTicket.id.value})}">
+  <p th:if="${feedback == null}" role="alert">Comments could not be loaded.</p>
+  <th:block th:if="${feedback != null}">
+    <div id="history" role="log" aria-label="Ticket conversation">
+      <p class="settings-note" th:if="${#lists.isEmpty(feedback.comments)}">No comments yet.</p>
+      <article th:each="comment : ${feedback.comments}"
+               th:class="${comment.assistant() ? 'chat-answer' : 'chat-user'}">
+        <header class="message-heading">
+          <strong th:text="${comment.userId}"></strong>
+          <time th:datetime="${comment.created}"
+                th:text="${#temporals.format(comment.created, 'uuuu-MM-dd HH:mm')}"></time>
+          <span th:if="${comment.steering.isPresent()}"
+                th:text="${comment.assistant() ? 'Reply' : 'Delivered to AI'}"></span>
+        </header>
+        <div class="chat-content chat-plain" th:text="${comment.content}"></div>
+        <ul th:replace="~{fragments/ticket-feedback :: files(${feedback.commentFiles(comment.id)})}"></ul>
+      </article>
+    </div>
+    <p class="settings-note" id="conversation-state" role="status"></p>
+    <p role="alert" id="conversation-error" hidden></p>
+    <progress id="chat-progress" aria-label="Sending message" hidden></progress>
+    <form id="composer" method="post" enctype="multipart/form-data"
+          th:with="restoring=${feedbackDraft != null && feedbackDraft.matches('comment', editorVersion)}"
+          th:action="@{/r/{id}/tickets/{key}/comments(id=${board.id},key=${editorTicket.id.value})}">
+      <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+      <input type="hidden" name="version" th:value="${editorVersion}">
+      <p th:replace="~{fragments/ticket-feedback :: draftNotice}"></p>
+      <div id="files"></div>
+      <th:block th:replace="~{fragments/markdown :: workspace('ticket-comment', '', ~{::#ticket-comment})}">
+        <textarea class="markdown-source" id="ticket-comment" name="comment" rows="3"
+                  maxlength="100000" aria-label="Message" aria-describedby="conversation-state conversation-error"
+                  placeholder="Write a comment or ask a question…">
 [[${restoring ? feedbackDraft.fields.comment : ''}]]</textarea>
-    </div>
-    <div class="ticket-feedback-actions">
-      <button type="submit" class="primary-action">Add comment</button>
-    </div>
-  </form>
+      </th:block>
+      <div class="chat-actions">
+        <span class="chat-info">Paste images or files · Shift+Enter for a new line</span>
+        <div class="composer-actions">
+          <input type="file" multiple hidden id="picker">
+          <button id="attach" type="button" class="secondary-action">Attach files</button>
+          <button type="submit" id="comment-action" class="primary-action"
+                  th:disabled="${!feedback.canComment}"
+                  th:text="${feedback.canComment ? 'Add comment' : 'Send'}"></button>
+        </div>
+      </div>
+    </form>
+    <script type="module" th:src="@{/ticket-conversation.js}"></script>
+  </th:block>
 </section>
 
 <section th:fragment="timeline" class="settings-group ticket-timeline" aria-labelledby="ticket-history">

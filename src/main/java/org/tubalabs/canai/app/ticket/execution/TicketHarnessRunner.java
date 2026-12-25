@@ -56,6 +56,7 @@ public class TicketHarnessRunner {
   private final TestingOperations testing;
   private final TicketKnowledgeUsage knowledge;
   private final RepositoryContexts contexts;
+  private final TicketSteering steering;
 
   boolean testingUnavailable(BoardBaseDbo board, TicketPromptRequestDbo request) {
     return harnesses.find(request.requestedEngine().harness())
@@ -174,6 +175,10 @@ public class TicketHarnessRunner {
     Optional<RunMeasurement> measurement = Optional.empty();
     HarnessFailure phase = HarnessFailure.UNAVAILABLE;
     Duration timeout = Duration.ZERO;
+    final TicketWorkCandidate.Key key = new TicketWorkCandidate.Key(board.id(), request.ticketId());
+    final Optional<TicketConversation> conversation = worker
+        .filter(value -> request.type().supportsSteering() && request.type().access() == access)
+        .map(value -> new TicketConversation(value, request, files));
     AgentObservation remote = null;
     try {
       final HarnessRun run;
@@ -198,6 +203,8 @@ public class TicketHarnessRunner {
             .orElse(() -> {})) {
           final HarnessRequest ordinary = prepare.get();
           invocation = ordinary.toBuilder().timer(worker.map(TicketExecution::timer))
+              .responseText(conversation.filter(value -> managed.isEmpty())
+                  .map(TicketConversation::channel))
               .repositoryFork(ordinary.operation() == HarnessRequest.Operation.IMPLEMENTATION
                   ? contexts.fork(board, ordinary, Optional.empty()) : Optional.empty()).build();
         }
@@ -212,6 +219,10 @@ public class TicketHarnessRunner {
           worker.ifPresent(value -> knowledge.record(value, request, Optional.empty()));
         }
         progress.start(board.id(), request, run);
+        conversation.ifPresent(value -> {
+          value.started(run);
+          steering.open(key, value);
+        });
         final Optional<ProcessHandle> process = run.process();
         if (process.isPresent()) {
           track.accept(process.orElseThrow(), timeout);
@@ -219,7 +230,8 @@ public class TicketHarnessRunner {
         worker.ifPresent(value -> value.preparation().record(value, request, Optional.of(run)));
         if (run instanceof AgentObservation observation) {
           remote = observation;
-          result = observation.collect();
+          result = observation.collect(message ->
+              conversation.ifPresent(value -> value.save(message)));
         } else {
           result = HarnessRun.await(run, timeout);
         }
@@ -229,6 +241,7 @@ public class TicketHarnessRunner {
         }
         throw e;
       } finally {
+        conversation.ifPresent(value -> steering.close(key, value));
         progress.stop(board.id(), request, run);
         measurement = RunMeasurement.read(run);
         worker.ifPresent(value -> value.preparation().record(value, request, Optional.of(run)));

@@ -9,5 +9,9 @@ public interface HarnessSteering {
     ACCEPTED, REJECTED, UNSUPPORTED, UNCONFIRMED
   }
 
+  default boolean listening() {
+    return true;
+  }
+
   void send(String input, Consumer<Delivery> receipt);
 }

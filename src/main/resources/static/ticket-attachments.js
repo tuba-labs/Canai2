@@ -6,8 +6,9 @@ const transferType = "application/x-canai-draft-attachment";
 const reference = id => "$" + "{attachment:" + id + "}";
 const dropArea = document.querySelector("[data-attachment-drop]");
 
-if (dropArea && window.FormDataEvent) {
-  const forms = new Set(document.querySelectorAll("form[data-attachment-form]"));
+const forms = new Set(dropArea && window.FormDataEvent
+  ? document.querySelectorAll("form[data-attachment-form]") : []);
+if (forms.size) {
   const editor = dropArea.closest("form");
   const sidebar = dropArea.closest("section");
   const picker = dropArea.querySelector("input[type=file]");
@@ -19,8 +20,7 @@ if (dropArea && window.FormDataEvent) {
   const retryNote = sidebar.querySelector("#attachment-reselect");
   const dragHelp = sidebar.querySelector("[data-attachment-drag-help]");
   const entries = new Map();
-  let activeForm = forms.has(editor) ? editor
-    : [...forms].find(form => form.dataset.attachmentForm === "comment");
+  let activeForm = forms.has(editor) ? editor : forms.values().next().value;
   let target;
   picker.removeAttribute("name");
   picker.hidden = true;

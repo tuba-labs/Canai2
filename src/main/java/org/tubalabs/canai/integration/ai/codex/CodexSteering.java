@@ -22,6 +22,11 @@ final class CodexSteering implements HarnessSteering, AutoCloseable {
   private volatile boolean closed;
 
   @Override
+  public boolean listening() {
+    return !closed;
+  }
+
+  @Override
   public void send(String input, Consumer<Delivery> receipt) {
     final String id = UUID.randomUUID().toString();
     pending.put(id, receipt);

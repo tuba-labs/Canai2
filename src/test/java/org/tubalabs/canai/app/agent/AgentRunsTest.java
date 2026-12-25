@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -44,6 +45,7 @@ import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Operation;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.HarnessSteering.Delivery;
 import org.tubalabs.canai.integration.ai.RepositoryBaseline;
 import org.tubalabs.canai.integration.ai.RepositoryFork;
 import org.tubalabs.canai.integration.ai.RunTiming;
@@ -95,6 +97,13 @@ class AgentRunsTest {
   }
 
   @Test
+  void restrictsLiveInputToTheFourTicketPrompts() {
+    assertThat(List.of(PromptType.values()).stream().filter(PromptType::supportsSteering))
+        .containsExactlyInAnyOrder(PromptType.DESIGN, PromptType.TEST_FEATURE,
+            PromptType.IMPLEMENTATION, PromptType.IMPLEMENTATION_RESUME);
+  }
+
+  @Test
   void implementationForkKeepsWorkspaceAndReservationAcrossHandover() throws Exception {
     when(harness.id()).thenReturn("codex");
     final AgentRuns managed = open();
@@ -122,6 +131,36 @@ class AgentRunsTest {
     await().until(() -> managed.inspect(id).result().isPresent());
     assertThat(open().submit(input).result()).isPresent();
     verify(harness).start(any());
+  }
+
+  @Test
+  void keepsSteeringReceiptsThroughHandoverWithoutReplayingInput() throws IOException {
+    final RunSubmission submission = request(id, Duration.ofMinutes(1));
+    final String payload = AgentJson.encode(new SteeringChannel.Post(UUID.randomUUID(),
+        "Reviewer", "Which?", List.of(), "Which?"));
+    runs.submit(submission);
+    final ArgumentCaptor<HarnessRequest> capture = ArgumentCaptor.forClass(HarnessRequest.class);
+    verify(harness).start(capture.capture());
+    final HarnessRequest.ResponseText listener = capture.getValue().responseText().orElseThrow();
+    final List<String> received = new ArrayList<>();
+    listener.steering((text, receipt) -> {
+      received.add(text);
+      receipt.accept(Delivery.ACCEPTED);
+    });
+    assertThat(service.steer("first", id.toString(), payload)).isEqualTo("ACCEPTED");
+    service.bind("next", 2, 1);
+    assertThatThrownBy(() -> service.steer("first", id.toString(), payload))
+        .isInstanceOf(IllegalStateException.class);
+    assertThat(service.steer("next", id.toString(), payload)).isEqualTo("UNCONFIRMED");
+    listener.reply("Europe");
+    completion.complete(new HarnessResult("final", Optional.empty(), Optional.empty()));
+    await().until(() -> runs.inspect(id).result().isPresent());
+    final RunSnapshot restored = open().inspect(id);
+    assertThat(restored.steering().messages()).extracting(SteeringChannel.Message::text)
+        .containsExactly("Which?", "Europe");
+    assertThat(restored.result().orElseThrow().response()).isEqualTo("final");
+    assertThat(service.steer("next", id.toString(), payload)).isEqualTo("REJECTED");
+    assertThat(received).containsExactly("Which?");
   }
 
   @Test

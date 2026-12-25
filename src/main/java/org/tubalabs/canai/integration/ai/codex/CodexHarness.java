@@ -150,7 +150,8 @@ public class CodexHarness implements Harness {
       if (request.operation() == Operation.TEXT_ONLY) {
         CodexTextOnly.prepare(files.directory(), models.home());
       }
-      final boolean stream = request.access() == Access.READ_ONLY
+      final boolean stream = (request.access() == Access.READ_ONLY
+          || request.operation() == Operation.IMPLEMENTATION)
           && request.responseText().isPresent();
       // Repository preparation injects text without any model turns. Its child starts at zero.
       if (request.operation() == Operation.COMPACT || stream) {
@@ -164,11 +165,16 @@ public class CodexHarness implements Harness {
 
   private HarnessRun server(HarnessRequest request, CodexRunFiles files,
       Optional<HarnessThread> inherited) throws IOException {
-    final CodexTiming timing = new CodexTiming();
+    final CodexTiming timing = new CodexTiming(request.mcp()
+        .filter(connection -> connection.leaseTimeout().isPresent())
+        .map(McpConnection::resourceWaits));
     final Optional<CodexTelemetry> telemetry = request.timer()
         .flatMap(ignored -> CodexTelemetry.open(json, timing));
     try {
-      final ProcessBuilder server = telemetry
+      final ProcessBuilder server = request.operation() == Operation.IMPLEMENTATION
+          ? cli.implementationServer(request, telemetry.map(CodexTelemetry::options)
+              .orElseGet(List::of))
+          : telemetry
           .map(value -> cli.appServer(request.mcp(), value.options()))
           .orElseGet(() -> request.mcp().map(cli::appServer).orElseGet(cli::appServer));
       final Binary binary = Binary.of(server);

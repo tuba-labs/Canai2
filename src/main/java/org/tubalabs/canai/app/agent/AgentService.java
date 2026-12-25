@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.ticket.TicketId;
@@ -71,6 +72,17 @@ final class AgentService implements AgentServiceMBean {
     } catch (final IOException failure) {
       throw new UncheckedIOException(failure);
     }
+  }
+
+  @Override
+  public String steer(String instance, String run, String post) {
+    final CompletableFuture<?> delivery;
+    synchronized (this) {
+      requireOwner(instance);
+      delivery = runs.steer(UUID.fromString(run),
+          AgentJson.decode(post, SteeringChannel.Post.class));
+    }
+    return delivery.join().toString();
   }
 
   @Override

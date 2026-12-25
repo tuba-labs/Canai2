@@ -64,6 +64,10 @@ public enum PromptType {
     return this == MAINTENANCE_PLAN || this == MAINTENANCE_EXECUTE || this == MAINTENANCE_VERIFY;
   }
 
+  public boolean supportsSteering() {
+    return this == DESIGN || this == TEST_FEATURE || integratesTesting();
+  }
+
   public boolean reportsProgress() {
     return yolo() || maintenance() || this == DESIGN || this == TEST_FEATURE
         || usesResourceLeases();
