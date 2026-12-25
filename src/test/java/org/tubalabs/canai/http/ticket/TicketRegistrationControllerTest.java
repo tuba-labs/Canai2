@@ -278,8 +278,8 @@ class TicketRegistrationControllerTest {
     final MvcResult editor = mvc.perform(get(location).session(
         (MockHttpSession) filled.getRequest().getSession())).andExpect(status().isOk()).andReturn();
     assertThat(editor.getResponse().getContentAsString()).contains("In view at /settings",
-        "Change [] at /settings", "Open /settings and reload /settings",
-        ">Register ticket</button>");
+        "Change [] at /settings", "Open /settings and reload /settings")
+        .containsOnlyOnce(">Register ticket</button>").doesNotContain(">Save changes</button>");
     mvc.perform(withToken(post("/r/views/tickets"), editor).param("title", "In view at /settings")
         .param("description", "Edited /settings").param("priority", "LOW")
         .param("implementationEngine.harness", "codex").param("designEngine.harness", "codex"))
@@ -4048,7 +4048,9 @@ class TicketRegistrationControllerTest {
         .contains("Ready for RC warnings", "Manual testing is incomplete", ticket.title())
         .containsPattern("<button[^>]*class=\"secondary-action\"[^>]*>Save draft</button>")
         .containsPattern("<button[^>]*class=\"primary-action\"[^>]*>Start release</button>")
-        .containsSubsequence(">Save draft</button>", ">Start release</button>")
+        .containsSubsequence("id=\"ticket-editor\"", ">Save draft</button>", "name=\"commitId\"",
+            "name=\"tagName\"", ">Save draft</button>", ">Start release</button>", "</form>")
+        .containsOnlyOnce(">Start release</button>")
         .doesNotContain("Resolve these tickets", "Ready for history")
         .doesNotContainPattern("<button[^>]*disabled[^>]*>Start release");
     final MvcResult saved = mvc.perform(releaseSubmit(page, path).param("commitId", head)
@@ -4129,6 +4131,8 @@ class TicketRegistrationControllerTest {
     final MvcResult edit = mvc.perform(get(detail)).andExpect(status().isOk()).andReturn();
     assertThat(edit.getResponse().getContentAsString())
         .containsPattern("<button[^>]*class=\"primary-action\"[^>]*>Save changes</button>")
+        .containsSubsequence("id=\"ticket-editor\"", ">Save changes</button>", "name=\"commitId\"",
+            "name=\"tagName\"", ">Save changes</button>", "</form>")
         .doesNotContain(">Start release</button>", ">Save draft</button>");
     mvc.perform(withToken(post(detail + "/release-candidate/edit"), edit).param("version", "1")
             .param("commitId", commit).param("targetBranch", "stable").param("tagName", "v1.3"))
@@ -4524,9 +4528,13 @@ class TicketRegistrationControllerTest {
         TicketPriority.LOW, false, engine, engine)).id();
     final String path = "/r/editor/tickets/" + id.value();
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk())
-        .andExpect(content().string(containsString("Save changes")))
         .andExpect(content().string(containsString("canai/" + id.value() + "_")))
         .andExpect(content().string(containsString("Original goal"))).andReturn();
+    assertThat(page.getResponse().getContentAsString())
+        .containsSubsequence("id=\"ticket-editor\"", ">Save changes</button>",
+            "id=\"ticket-title\"", "name=\"ready\"", ">Save changes</button>",
+            "id=\"ticket-rewrite\"", "</form>")
+        .containsOnlyOnce("id=\"ticket-rewrite\"").doesNotContain(">Register ticket</button>");
     assertThat(page.getResponse().getContentAsString()).containsSubsequence(
         "data-markdown-toolbar", "aria-controls=\"ticket-description-preview\"",
         "id=\"ticket-description\"", "name=\"description\"", "**Draft**</textarea>",

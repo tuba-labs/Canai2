@@ -122,6 +122,10 @@
     </th:block>
     <p class="board-form-error" role="alert" th:if="${ticketError != null}"
        th:text="${ticketError}"></p>
+    <div class="settings-actions settings-actions-top"
+         th:if="${editorTicket != null && writeProtected != true}">
+      <button th:replace="~{:: saveTicket}"></button>
+    </div>
     <div class="ticket-editor-layout">
       <fieldset class="ticket-editor-main ticket-editor-fields" th:disabled="${writeProtected == true}">
         <div class="settings-group ticket-fields">
@@ -497,7 +501,7 @@
         </p>
       </div>
       <div class="ticket-registration-buttons">
-        <button class="primary-action" type="submit"
+        <button th:fragment="saveTicket" class="primary-action" type="submit"
                 th:text="${editorTicket == null ? 'Register ticket' : 'Save changes'}">Save</button>
         <button class="secondary-action" type="submit" name="registerAnother" value="true"
                 th:if="${editorTicket == null && recoveryDraft == null}">
