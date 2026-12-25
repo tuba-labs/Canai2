@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Make the shared test-timing prompt concise and framework-agnostic</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-25T13:52:41.632888100Z">25 Dec 2026 · 13:52 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Make the shared test-timing prompt concise and framework-agnostic</h1>
+    <div class="meta">
+      <span>CA-261225-HGMF73</span>
+      <a href="CA-261225-HGMF73-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Canai now gives coding agents shorter test-timing guidance that works across programming languages and test frameworks.</p>
+      <p>Agents can continue reporting measured durations for tests they already need to run, including failures. Reporting remains optional, and missing timing data never blocks verification or publication.</p>
+      
+      
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-25T13:52:32.512074800Z">25 Dec 2026 · 13:52 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Implementation, merge and revert prompts, including resumed variants, contain one concise instruction to use `report_test_timings` when available for measured durations of individual tests, including failures.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The shared timing instruction is language- and framework-neutral, leaves measurement collection to the agent and specifies no runner, report format or calling protocol.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Timing guidance makes reporting optional, limits it to tests already needed and rules out estimated durations and additional runs for statistics.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The shared instruction makes clear that timing issues never affect verification or publication.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The MCP tool definition explains the applicable action sequence, run numbering, retries, report imports, case identifiers and batching without relying on additional prompt instructions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Surefire imports accept fresh XML from the corresponding run, including failed runs, and exclude stale reports.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Direct case submissions remain supported with qualified suite and method IDs without arguments and batches of up to 100 cases.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Fast passes, measured zero durations and timed failures remain eligible for individual test statistics. Skipped, reused and untimed tests are excluded.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Reporting the same measurement twice through a delivery retry does not increase its run count. A genuine rerun counts separately.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>An unfinished run marks timing statistics as partial.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Missing or failed timing reports leave verification results unchanged.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Neither missing timings nor reporting errors prevent an otherwise eligible publication.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
