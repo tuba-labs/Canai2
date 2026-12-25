@@ -11,8 +11,9 @@ import java.nio.file.Files;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.BeforeEachCallback;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.tubalabs.canai.board.prompts.BoardPromptService.ChatTools;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
@@ -31,12 +32,9 @@ import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplates;
 class SharedFragmentsTest extends BoardPromptFixture {
   private final FileSystem files = Jimfs.newFileSystem(Configuration.unix());
 
-  @Override
-  @BeforeEach
-  protected void open() throws IOException {
-    checkout = Files.createDirectory(files.getPath("/board"));
-    super.open();
-  }
+  @RegisterExtension
+  final BeforeEachCallback promptCheckout = context ->
+      checkout = Files.createDirectory(files.getPath("/board"));
 
   @AfterEach
   void close() throws IOException {
