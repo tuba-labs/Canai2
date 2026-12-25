@@ -142,8 +142,9 @@
           page + " scrolls below the app menu");
         check(ticket.offsetWidth === root.clientWidth && ticket.scrollWidth === ticket.clientWidth,
           page + " scroll area spans the viewport without horizontal overflow");
-        check(q(".ticket-tabs").getBoundingClientRect().top === menu.bottom,
-          page + " tabs stick below the app menu");
+        const tabs = q(".ticket-tabs").getBoundingClientRect();
+        check(width === 320 ? tabs.top < menu.bottom : tabs.top === menu.bottom,
+          page + " tabs scroll on phones and stick below the menu on desktop");
       }
     }
   }
