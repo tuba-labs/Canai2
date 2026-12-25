@@ -11,6 +11,15 @@
   <th:block th:unless="${liveBoard}">
   <button type="button" class="secondary-action" id="cancel-statistics" hidden>Cancel loading statistics</button>
   <span id="board-activity" role="status" aria-atomic="true"></span>
+  <span id="ticket-copy-status" role="status"></span>
+  <dialog id="ticket-copy" aria-labelledby="ticket-copy-title">
+    <h2 id="ticket-copy-title">Clipboard unavailable</h2>
+    <label for="ticket-copy-text">Copy the selected text manually.</label>
+    <textarea id="ticket-copy-text" rows="6" readonly></textarea>
+    <form method="dialog" class="ticket-feedback-actions">
+      <button class="secondary-action" type="submit">Close</button>
+    </form>
+  </dialog>
   <span hidden th:each="chat : ${trashedInvestigations}" th:attr="data-trashed-chat=${chat}"></span>
   <dialog id="test-approval" aria-labelledby="approval-title" aria-describedby="approval-status">
     <h2 id="approval-title">Approve all goals?</h2>
@@ -70,6 +79,7 @@
       <a class="secondary-action" th:href="@{/r/{id}/problems#branches(id=${board.id})}">Check branches</a>
     </section>
     <section class="active-release" th:if="${activeRelease != null}" aria-label="Active release"
+             th:attr="data-filter-description=${releaseMessage}"
              th:with="release=${activeRelease.releaseCandidate.orElseThrow()},
                       phase=${activeRelease.ticketSubState.orElseThrow().name()}">
       <div>

@@ -2462,6 +2462,7 @@ class TicketRegistrationControllerTest {
     mvc.perform(get("/r/snapshot/tickets/" + id)).andExpect(status().isOk())
         .andExpect(content().string(containsString("id=\"investigate-" + id + "\"")));
     assertThat(boardHtml).containsOnlyOnce(releaseLink)
+        .contains("id=\"copy-id-" + id + "\"", "id=\"copy-ticket-" + id + "\"")
         .doesNotContain("href=\"/r/snapshot/tickets/release-candidate/new\"")
         .containsPattern("<section class=\"active-release\"[^>]*>\\s*<div>\\s*"
             + "<details class=\"ticket-menu\"[^>]*>[\\s\\S]*?</details>\\s*<h2><a "
@@ -2579,8 +2580,12 @@ class TicketRegistrationControllerTest {
             "id=\"running-tickets\"", "Investigations (2)", "<strong>Receipt formats</strong>",
             "data-board-card=\"" + ticket.id() + "\"",
             "data-filter-description=\"Use &quot;PDF&quot; &amp; &lt;print&gt;", "Preview\"",
-            "data-filter-dependencies=\"" + manual.id() + "\"", "<li>Billing</li>",
-            "data-board-card=\"" + manual.id() + "\"", "data-filter-title=\"Test refunds\"");
+            "data-filter-dependencies=\"" + manual.id() + "\"",
+            "id=\"copy-id-" + ticket.id() + "\"", ">Copy ticket ID</button>",
+            "id=\"copy-ticket-" + ticket.id() + "\"", ">Copy ticket</button>",
+            ">Investigate this ticket</button>", "<li>Billing</li>",
+            "data-board-card=\"" + manual.id() + "\"", "data-filter-title=\"Test refunds\"",
+            "id=\"copy-id-" + manual.id() + "\"", "id=\"copy-ticket-" + manual.id() + "\"");
 
     store.tickets().saveTicket(ticket.toBuilder().text("New format").build());
     final Object revision = initial.getModelAndView().getModel().get("boardRevision");
