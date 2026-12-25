@@ -449,6 +449,7 @@ function show(next) {
     context?.finish();
     byId("investigation-engine")?.remove();
     composer.elements.ticket?.remove();
+    composer.elements.proposalSnapshot?.remove();
     byId("subtask-question")?.remove();
     byId("ticket-hint")?.remove();
     composer.elements.dreamRun?.remove();
@@ -601,6 +602,13 @@ if (page.dataset.draft === "true") {
   showExpertise([]);
   composer.hidden = false;
   showProgress({ message: "" });
+  const proposal = composer.elements.proposalSnapshot?.value;
+  if (proposal) {
+    const details = element("details");
+    details.append(element("summary", "Knowledge proposal · Included on first send"),
+      element("p", JSON.parse(proposal), "chat-plain"));
+    history.append(details);
+  }
   const category = byId("source-category")?.dataset;
   if (category) {
     history.append(element("p", "What do you mean when you use this category on a ticket?"),

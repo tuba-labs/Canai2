@@ -117,10 +117,14 @@ import org.tubalabs.canai.board.investigation.PromotionPlan;
 import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.knowledge.DreamFinding;
+import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
+import org.tubalabs.canai.board.knowledge.ProductFinding;
 import org.tubalabs.canai.board.memories.LessonService;
 import org.tubalabs.canai.board.memories.MemoryDbo;
+import org.tubalabs.canai.board.memories.MemoryProposal;
+import org.tubalabs.canai.board.memories.MemoryReview;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.memories.MemorySuggestionDbo;
 import org.tubalabs.canai.board.memories.MemorySuggestionService;
@@ -398,6 +402,109 @@ class InvestigationControllerTest {
         .andExpect(jsonPath("$.partial").value(false)).andReturn())).contains(old.id().value());
     assertThat(body(mvc.perform(get(editor)).andExpect(status().isOk()).andReturn()))
         .contains(old.id().value()).doesNotContain("Only cached tickets", "search is unavailable");
+  }
+
+  @Test
+  void investigatesProposalWithTicketAndUnpublishedMerge(@Autowired MockMvc mvc,
+      @Autowired BoardMemoryManager memories, @Autowired InvestigationManager manager,
+      @Autowired BoardTicketManager tickets, @Autowired BoardSettingsManager settings)
+      throws Exception {
+    final EngineChoice engine = new EngineChoice("fixture", new AIModel("chat"), AIEffort.HIGH);
+    settings.saveBoardSettings(board, settings.loadActualSettings(board).orElseThrow().toBuilder()
+        .suggestedInvestigationEngine(Optional.of(engine)).build());
+    final TicketId ticket = tickets.forBoard(board).tickets().createTicket(new TicketDraft(
+        "Map controls", "Remember the zoom level.", TicketPriority.MEDIUM, false, engine, engine))
+        .id();
+    final MemoryService catalog = memories.forBoard(board);
+    final MemoryDbo saved = catalog.createProduct("Map zoom", List.of("Maps"),
+        "Reset zoom when the map closes.");
+    final MemorySuggestionService reviews = memories.suggestionsForBoard(board);
+    final String original = "Keep the last zoom level.\r\n  <map> & \"pin\"  \n";
+    final UUID proposal = reviews.submit(new MemoryProposal.Update(saved.memoryId(),
+        List.of(), List.of(), original), Optional.of(ticket));
+    final UUID key = UUID.randomUUID();
+    path = "/r/" + board.id() + "/investigations/" + key;
+    final MvcResult draft = mvc.perform(post(path + "?proposalDraft=true").session(session)
+        .param("ticketToken", token).param("proposal", proposal.toString())
+        .param("draftText", "Keep zoom\r\nfor each map.").param("draftMode", "MERGE")
+        .param("rewrite", "false").param("applyCategories", "false"))
+        .andExpect(status().isOk()).andReturn();
+    assertThat(body(draft)).contains("name=\"proposalSnapshot\"", "name=\"ticket\"",
+        "id=\"add-context\"", "data-draft=\"true\"").doesNotContain("id=\"yolo-mode\"");
+    assertThat(manager.exists(board, key)).isFalse();
+    assertThat(pending).isEmpty();
+    final String snapshot = (String) draft.getModelAndView().getModel().get("proposalSnapshot");
+    mvc.perform(local("messages", "new").param("proposalSnapshot", snapshot)
+        .param("text", "Compare these rules.").param("yolo", "true").param("planning", "true"))
+        .andExpect(status().isBadRequest());
+    assertThat(manager.exists(board, key)).isFalse();
+    mvc.perform(local("messages", "new").param("proposalSnapshot", snapshot)
+        .param("ticket", ticket.value()).param("text", "Compare these rules."))
+        .andExpect(status().isAccepted());
+    room = manager.room(board, key);
+    final Pending first = pending.poll(5, TimeUnit.SECONDS);
+    first.complete(ANSWER, thread);
+    final Conversation chat = finished();
+    assertThat(first.request().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+    assertThat(first.request().prompt()).contains("Remember the zoom level.", ticket.value(),
+        "Saved entry", saved.memory(), "Category: Maps", "Original proposal", original,
+        "Edited draft (manual merge)", "Keep zoom\nfor each map.");
+    assertThat(chat.turns().getFirst().text()).isEqualTo("Compare these rules.");
+    assertThat(chats.firstContext(key)).contains(original);
+    assertThat(reviews.pending().getFirst().suggestion().id()).isEqualTo(proposal);
+    assertThat(reviews.history()).isEmpty();
+    mvc.perform(local("messages", chat.revision()).param("proposalSnapshot", snapshot)
+        .param("text", "Again")).andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void opensEveryProposalWithoutSavingOrDeciding(@Autowired MockMvc mvc,
+      @Autowired BoardMemoryManager memories, @Autowired InvestigationManager manager)
+      throws Exception {
+    final MemoryService catalog = memories.forBoard(board);
+    final MemoryDbo saved = catalog.createProduct("Old maps", List.of("Maps"),
+        "Draw the map on paper.");
+    final MemorySuggestionService reviews = memories.suggestionsForBoard(board);
+    reviews.propose(UUID.randomUUID(), Map.of(saved.entryId(), saved.revision()),
+        List.of(new KnowledgeChange.Remove(saved.entryId(), "Maps are digital.",
+            "Paper is obsolete.", "Map editor guide.")), List.of());
+    reviews.propose(UUID.randomUUID(), new KnowledgeRequest(KnowledgeRequest.Kind.LESSON,
+        "Map rendering", "Maps", "Render only the visible tiles."));
+    final String reference = "Keep the player marker visible. " + "Check each region. ".repeat(12);
+    reviews.submit(new MemoryProposal.Create("marker.md", List.of("Maps"), reference),
+        Optional.empty());
+    reviews.propose(reviews.scope("Maps", catalog.aliases().primary("Maps").orElseThrow()),
+        List.of(new ProductFinding("Maps", ProductFinding.Kind.PRODUCT, "Map pins",
+            "Keep map pins visible.", "Show my pins.", "Map guide", "Pins mark destinations.")));
+    final List<MemoryReview> before = reviews.pending();
+    final String queue = body(mvc.perform(get("/r/" + board.id() + "/knowledge/proposals")
+        .session(session)).andExpect(status().isOk()).andReturn());
+    assertThat(queue).contains("target=\"_blank\"", "id=\"proposal-investigation\"");
+    assertThat(queue.split("class=\"proposal-investigate\"")).hasSize(5);
+    for (final MemoryReview review : before) {
+      final UUID key = UUID.randomUUID();
+      final boolean rewrite = review.suggestion().evidence().isPresent();
+      final MvcResult draft = mvc.perform(post("/r/" + board.id() + "/investigations/" + key
+          + "?proposalDraft=true").session(session).param("ticketToken", token)
+          .param("proposal", review.suggestion().id().toString())
+          .param("draftMode", rewrite ? "NEW" : "").param("rewrite", "" + rewrite)
+          .param("applyCategories", "false").param("draftText", rewrite ? "Show pins." : ""))
+          .andExpect(status().isOk()).andReturn();
+      final String snapshot = (String) draft.getModelAndView().getModel().get("proposalSnapshot");
+      assertThat(snapshot).contains("Original proposal", "Category: Maps",
+          review.suggestion().proposal().content());
+      if (review.suggestion().removal()) {
+        assertThat(snapshot).contains("Maps are digital.", "Paper is obsolete.",
+            "Map editor guide.");
+      } else if (rewrite) {
+        assertThat(snapshot).contains("Show my pins.", "Map guide", "Pins mark destinations.",
+            "Edited draft (AI rewrite)", "Show pins.");
+      }
+      assertThat(manager.exists(board, key)).isFalse();
+    }
+    assertThat(reviews.pending()).isEqualTo(before);
+    assertThat(reviews.history()).isEmpty();
+    assertThat(pending).isEmpty();
   }
 
   @Test

@@ -29,21 +29,26 @@ public class ContextCapture {
   private final HarnessRegistry harnesses;
   private final BoardSettingsManager settings;
 
-  public Optional<FirstContext> capture(BoardBaseDbo board, String input,
+  public Optional<FirstContext> capture(BoardBaseDbo board, String input, String proposal,
       Optional<InvestigationTicket> linked) throws IOException {
-    if (input == null) {
+    if (input == null && proposal == null) {
       return Optional.empty();
     }
     if (linked.filter(InvestigationTicket::privateTicket).isPresent()) {
       throw ContextSelection.unavailable();
     }
-    final ContextSelection selected = ContextSelection.parse(input);
+    final ContextSelection selected = input == null ? ContextSelection.empty()
+        : ContextSelection.parse(input);
     final boolean knowledge = !selected.products().isEmpty() || !selected.lessons().isEmpty()
         || !selected.categories().isEmpty();
     final KnowledgeVersion version = !memories.disabled(board)
         && (knowledge || !selected.tickets().isEmpty()) ? memories.current(board)
         : KnowledgeVersion.disabled();
     final StringBuilder text = new StringBuilder();
+    if (proposal != null) {
+      memories.requireEnabled(board);
+      text.append(ProposalContext.read(proposal)).append('\n');
+    }
     try {
       for (final TicketId id : selected.tickets()) {
         if (linked.map(InvestigationTicket::id).filter(id::equals).isPresent()) {

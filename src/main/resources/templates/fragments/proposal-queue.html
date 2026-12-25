@@ -3,6 +3,7 @@
 <body>
 <section id="proposal-queue" th:fragment="queue" th:if="${pendingCount > 0}"
          th:data-base="@{/r/{id}/knowledge/proposals(id=${board.id})}"
+         th:data-investigations="@{/r/{id}/investigations(id=${board.id})}"
          th:data-limit="${factLimit}" th:data-token="${token}" th:data-disabled="${knowledgeDisabled}">
   <nav class="proposal-categories" aria-label="Proposal categories">
     <h2>Categories (<span id="category-count" th:text="${groups.size()}"></span>)</h2>
@@ -58,7 +59,11 @@
           <div class="proposal-draft" hidden></div>
           <div class="proposal-error" role="alert"></div>
         </td>
-        <td class="proposal-state">—</td>
+        <td>
+          <div class="proposal-state">—</div>
+          <button type="button" class="proposal-investigate" th:disabled="${knowledgeDisabled}"
+                  title="Open a read-only investigation in a new tab">Investigate</button>
+        </td>
         <td>
           <button class="proposal-edit" th:aria-label="|Review proposal ${item.sequence()}|" th:title="${review.individual() ? 'Review individually' : 'Review and edit'}">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
@@ -76,6 +81,14 @@
       <button id="apply-decisions" class="primary-action" disabled>Apply decisions</button>
     </footer>
   </div>
+  <form id="proposal-investigation" method="post" target="_blank" rel="noopener" hidden>
+    <input type="hidden" name="ticketToken" th:value="${token}">
+    <input type="hidden" name="proposal">
+    <input type="hidden" name="draftText">
+    <input type="hidden" name="draftMode">
+    <input type="hidden" name="rewrite">
+    <input type="hidden" name="applyCategories">
+  </form>
   <dialog id="proposal-detail">
     <button class="proposal-close" aria-label="Close">×</button>
     <fieldset class="read-only-knowledge" th:disabled="${knowledgeDisabled}"></fieldset>

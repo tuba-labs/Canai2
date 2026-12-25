@@ -13,9 +13,13 @@ record ContextSelection(Set<TicketId> tickets, Set<UUID> products, Set<UUID> les
   private static final JsonMapper JSON = JsonMapper.builder()
       .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
 
-  static ContextSelection parse(String input) {
-    final ContextSelection result = new ContextSelection(new LinkedHashSet<>(),
+  static ContextSelection empty() {
+    return new ContextSelection(new LinkedHashSet<>(),
         new LinkedHashSet<>(), new LinkedHashSet<>(), new LinkedHashSet<>(), new LinkedHashSet<>());
+  }
+
+  static ContextSelection parse(String input) {
+    final ContextSelection result = empty();
     try {
       final String[] items = JSON.readValue(input, String[].class);
       if (items == null || items.length == 0) {
