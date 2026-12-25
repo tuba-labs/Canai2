@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Add two-way AI steering to running tickets through a dedicated Comments tab</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../index.html">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-25T01:41:05.404927300Z">25 Dec 2026 · 01:41 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Add two-way AI steering to running tickets through a dedicated Comments tab</h1>
+    <div class="meta">
+      <span>CA-261225-M34DF4</span>
+      <a href="CA-261225-M34DF4-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Tickets now have a dedicated Comments tab beside Ticket. Open it to read the conversation, write Markdown and attach files. AI history and Publication log remain available separately.</p>
+      <p>During Design, Implementation and Test feature work, the tab switches to AI steering comments. When the AI is listening, use Send to ask a question or correct its direction while it continues working.</p>
+      <p>Delivery receipts confirm that your message reached the AI. If delivery is uncertain or the attempt ends, your draft stays available for review. Accepted messages and direct replies remain in the ticket conversation after completion and reopening.</p>
+      
+      <figure>
+        <a href="CA-261225-M34DF4-1-0.png">
+          <img src="CA-261225-M34DF4-1-0.png" alt="Dark-theme ticket conversation showing a delivered question with an attachment, an AI reply during Design and the Markdown composer.">
+        </a>
+        <figcaption>Dark-theme ticket conversation showing a delivered question with an attachment, an AI reply during Design and the Markdown composer.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-25T01:41:03.709338300Z">25 Dec 2026 · 01:41 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Existing tickets display a dedicated Comments tab immediately after Ticket in the shared tab frame, with AI history and Publication log still available as separate views.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>When execution starts, the tab label and single posting action automatically change from Comments and Add comment to AI steering comments and Send. They change back when execution finishes.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The reused investigation conversation interface supports Markdown editing, attachments, message history and live replies.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Ordinary comments remain available under their existing permission rules.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The conversation stays open with the unsent draft intact when execution changes or finishes.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Send is enabled only when an AI is listening in a supported stage. Otherwise, the running ticket explains why live input is unavailable.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A question sent during Design receives an AI reply in the conversation before the attempt finishes.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A correction sent during write-capable Implementation reaches the active AI without restarting execution or creating a separate investigation.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Steering during sequential Implementation reaches only the intended subtask attempt.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Resumed Implementation work accepts steering on the active attempt.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Converted Micro tickets accept steering through ordinary Implementation.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Test feature work accepts steering while retaining read-only access.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Merge, Revert, maintenance, YOLO and all other excluded stages do not accept live steering messages.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Managed agent execution supports two-way steering while preserving its structured final response.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Steering leaves existing workspace permissions, resource leases and approval requirements unchanged.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Each steering message shows its delivery status without implying that the AI has acted on an accepted message.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Rejected or unconfirmed delivery leaves the draft intact, explains the delivery outcome and does not trigger automatic resubmission.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>If an attempt finishes before delivery, the user receives an explanation and retains the draft. The message never reaches a subsequent attempt or subtask.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Accepted human steering messages and direct AI replies are immediately saved as ticket comments with the correct author, timestamp, execution stage and attempt association.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Reopening a completed ticket displays existing comments, saved human messages and AI replies in chronological order with their attachments.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Routine progress updates do not become permanent ticket comments.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Offline automated scenarios and browser checks cover conversation, delivery and recovery behaviour, with browser checks in both themes at desktop and mobile widths.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../index.html">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
