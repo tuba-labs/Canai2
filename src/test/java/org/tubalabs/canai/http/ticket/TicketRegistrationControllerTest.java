@@ -885,8 +885,9 @@ class TicketRegistrationControllerTest {
     final Path stream = store.checkout().resolve(CanaiDirectory.NAME).resolve("tickets")
         .resolve(id.value()).resolve("ticket.jsonl");
     final String original = Files.readString(stream)
-        .replaceAll("\\bIMPLEMENTATION\\b", "MICRO_IMPLEMENTATION");
-    assertThat(original).contains("MICRO_IMPLEMENTATION");
+        .replaceAll("\\bIMPLEMENTATION\\b", "MICRO_IMPLEMENTATION")
+        .replace("reviewOnly: false\\n", "");
+    assertThat(original).contains("MICRO_IMPLEMENTATION").doesNotContain("reviewOnly:");
     Files.writeString(stream, original);
     final String image = "/report-images/" + ReportImageDbo.key(exchange, "filters.png");
     all.refresh(board);

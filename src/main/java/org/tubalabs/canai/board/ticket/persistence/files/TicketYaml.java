@@ -20,6 +20,7 @@ import java.nio.file.Path;
 import java.util.UUID;
 import org.tubalabs.canai.board.ticket.StoredTicketTypes;
 import org.tubalabs.canai.board.ticket.TicketFields;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.tools.RepositoryFiles;
 import org.tubalabs.canai.tools.RepositoryYaml;
 
@@ -46,6 +47,14 @@ public final class TicketYaml {
   }
 
   public static <T> T read(RepositoryFiles files, Path path, Class<T> type) throws IOException {
+    if (type == TicketMergeDbo.class) {
+      final ObjectNode fields = read(files, path, ObjectNode.class);
+      // Receipts written before review-only handoffs always represent ordinary merges.
+      if (!fields.has("reviewOnly")) {
+        fields.put("reviewOnly", false);
+      }
+      return bind(fields, type);
+    }
     try (final InputStream input = files.input(path)) {
       final T result = YAML.readValue(input, type);
       if (result == null) {
