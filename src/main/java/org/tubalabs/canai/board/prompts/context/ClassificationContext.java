@@ -1,9 +1,11 @@
 package org.tubalabs.canai.board.prompts.context;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
@@ -36,10 +38,41 @@ public final class ClassificationContext {
         scope.set("interview", interview);
       }
     }
-    if (!names.isEmpty()) {
-      scope.set("alternateNames", PromptYaml.YAML.valueToTree(names));
+    final ObjectNode matches = alternateNames(scope, names);
+    if (!matches.isEmpty()) {
+      scope.set("alternateNames", matches);
     }
     return Map.of("classificationScope", PromptYaml.render("classificationScope", scope),
         "allCategories", TicketPromptContext.allCategories(input.categories()));
+  }
+
+  private static ObjectNode alternateNames(ObjectNode scope, Map<String, List<String>> names) {
+    final ObjectNode matches = PromptYaml.NODES.objectNode();
+    names.forEach((category, aliases) -> {
+      final ArrayNode mentioned = PromptYaml.NODES.arrayNode();
+      for (final String alias : aliases) {
+        final Pattern name = Pattern.compile("(?iU)(?<!\\w)" + Pattern.quote(alias) + "(?!\\w)");
+        if (mentions(scope, name)) {
+          mentioned.add(alias);
+        }
+      }
+      if (!mentioned.isEmpty()) {
+        matches.set(category, mentioned);
+      }
+    });
+    return matches;
+  }
+
+  // Search each evidence value separately so keys and adjacent fields cannot supply a name.
+  private static boolean mentions(JsonNode evidence, Pattern name) {
+    if (evidence.isTextual()) {
+      return name.matcher(evidence.textValue()).find();
+    }
+    for (final JsonNode child : evidence) {
+      if (mentions(child, name)) {
+        return true;
+      }
+    }
+    return false;
   }
 }

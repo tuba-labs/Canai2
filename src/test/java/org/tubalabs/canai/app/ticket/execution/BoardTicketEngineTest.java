@@ -160,6 +160,7 @@ import org.tubalabs.canai.board.ticket.history.TicketTimeDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputQuestionDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputService.Answer;
+import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.AiTestReview;
 import org.tubalabs.canai.board.ticket.persistence.CandidateTests;
 import org.tubalabs.canai.board.ticket.persistence.MergeRetries;
@@ -4041,7 +4042,9 @@ class BoardTicketEngineTest {
       memories.forBoard(board).createProduct(category, List.of(category), category + " policy");
       memories.lessonsForBoard(board).create(category + " advice", "Details", List.of(category),
           Optional.empty());
-      memories.forBoard(board).saveCategoryInstructions(category, category + " guidance", "");
+      final String aliases = category.equals("Regions") ? "\nAliases: Europe, Brukawearer" : "";
+      memories.forBoard(board).saveCategoryInstructions(category, category + " guidance" + aliases,
+          "");
     }
     final EngineChoice classifier = new EngineChoice("codex", new AIModel("small"), AIEffort.LOW);
     settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
@@ -4073,7 +4076,8 @@ class BoardTicketEngineTest {
       });
     });
     run(next(""));
-    assertThat(sent.getFirst().prompt()).doesNotContain("interview", "designDocument");
+    assertThat(sent.getFirst().prompt()).doesNotContain("interview", "designDocument",
+        "alternateNames", "Brukawearer");
     assertThat(sent.get(1).prompt()).contains("Regions guidance").doesNotContain("Tenants policy");
     if (disabled) {
       assertThat(sent.get(1).prompt()).doesNotContain("Regions policy", "Regions advice",
@@ -4089,7 +4093,8 @@ class BoardTicketEngineTest {
     assertThat(sent).hasSize(3);
     run(next(""));
     assertThat(sent.get(3).prompt()).contains("Use the selected region.", "Which region?",
-        "Europe only");
+        "Europe only").containsSubsequence("alternateNames", "Regions", "Europe")
+        .doesNotContain("Brukawearer");
     assertThat(sent.get(4).prompt()).contains("Tenants guidance", "Regions guidance")
         .doesNotContain("Storage policy");
     if (disabled) {
@@ -4135,6 +4140,36 @@ class BoardTicketEngineTest {
     assertThat(store.design().getDesignDocument(id)).isPresent();
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void unrelatedAlternateNameLeavesTicketCategoriesIntact(boolean categorized) throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = store.tickets().createTicket(new TicketDraft(
+        categorized ? "Improve shipping estimates" : "Change the font", "",
+        TicketPriority.HIGH, true, ENGINE, ENGINE)).id();
+    final MemoryService catalog = memories.forBoard(board);
+    catalog.createCategory("Shipping");
+    catalog.createCategory("Enemy-SandMaster");
+    catalog.saveCategoryInstructions("Enemy-SandMaster", "Alias: Brukawearer", "");
+    final List<TicketMemoryCategoryDbo> before = categorized
+        ? List.of(store.categories().add(id, "Shipping", "Tester")) : List.of();
+    assertThat(reopened().categories().list(id)).isEqualTo(before);
+    when(harness.supportsTextOnly()).thenReturn(true);
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      if (request.operation() == HarnessRequest.Operation.TEXT_ONLY) {
+        assertThat(request.prompt()).contains("Shipping", "Enemy-SandMaster")
+            .doesNotContain("alternateNames", "Brukawearer");
+        return completed(categorized ? "{\"categories\":[\"Shipping\"]}" : "{\"categories\":[]}");
+      }
+      return completed(DESIGN);
+    });
+    run(next(""));
+    assertThat(store.prompts().history(id)).extracting(item -> item.request().type())
+        .containsExactly(PromptType.TICKET_CLASSIFICATION, PromptType.DESIGN);
+    assertThat(reopened().categories().list(id)).isEqualTo(before);
+  }
+
   @Test
   void reconsiderAfterAnAlternateNameEditBeforeImplementation() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
@@ -4154,15 +4189,15 @@ class BoardTicketEngineTest {
       }
       sent.add(request);
       if (request.operation() == HarnessRequest.Operation.TEXT_ONLY) {
-        assertThat(request.prompt()).contains("Brukawearer", "Enemy-SandMaster", "alternateNames")
+        assertThat(request.prompt()).contains("Brukawearer", "Enemy-SandMaster")
             .doesNotContain("Private rule", "Also known as");
-        return completed(request.prompt().contains("Dune King") ? "{\"categories\":[]}"
-            : "{\"categories\":[\"Enemy-SandMaster\"]}");
+        return completed(request.prompt().contains("alternateNames")
+            ? "{\"categories\":[\"Enemy-SandMaster\"]}" : "{\"categories\":[]}");
       }
       return completed(sent.size() == 2 ? "invalid work reply" : QUESTION);
     });
     run(next(""));
-    assertThat(sent.getFirst().prompt()).contains("Dune King");
+    assertThat(sent.getFirst().prompt()).doesNotContain("alternateNames", "Dune King");
     assertThat(sent.get(1).prompt()).doesNotContain("Private rule");
     final String revision = catalog.categoryInstructions(List.of(category)).getFirst().revision();
     catalog.saveCategoryInstructions(category, "Also known as Brukawearer. Private rule.",
