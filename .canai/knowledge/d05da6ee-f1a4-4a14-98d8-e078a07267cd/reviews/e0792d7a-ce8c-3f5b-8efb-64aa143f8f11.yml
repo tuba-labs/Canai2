@@ -9,6 +9,23 @@ proposal: !<update>
     \ the shared permission and automatic approval for the affected knowledge type.\
     \ Suspected regressions always require a person. Apply updates only to the reviewed\
     \ revision. Investigation alone leaves the finding open."
+publication:
+  revision: "c1b0d7f38ad3592a325c7fd5eb3b0defa4c57ea992fc753aa589d7687c227109"
+  result:
+    memoryId: "1b6a2e17-2ce2-3a53-80e7-fe73e562a308.md"
+    isFact: false
+    category:
+    - "Dreaming and code health"
+    memorySummary: "Allow explicitly authorized Dreaming deletions while protecting\
+      \ regression decisions."
+    memory: "Dreaming and auto-approval default off. Automatic deletion requires both\
+      \ the shared permission and automatic approval for the affected knowledge type.\
+      \ Suspected regressions always require a person. Apply updates only to the reviewed\
+      \ revision. Investigation alone leaves the finding open."
+    entryId: "aee0b916-c395-3f41-8c7b-10c9f8939842"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-25T19:48:04.221346700Z"
 origin:
   ticketId: "CA-261225-4LJ39C"
   exchange: "d05da6ee-f1a4-4a14-98d8-e078a07267cd"
