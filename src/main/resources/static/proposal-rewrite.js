@@ -76,9 +76,9 @@ export function rewriteSelection(queue, rows, category, opener, stage) {
       if (error.textContent) return [row, { action: "REWRITE", error: error.textContent }];
       if (!box.checked) return [row, null];
       const edit = { mode: row.revision ? "MERGE" : "NEW", body: input.value };
-      return [row, row.revision ? { action: "REVIEW", edit,
+      return [row, row.revision ? { action: "REVIEW", edit, rewrite: true,
         error: "Review the draft against the saved entry with the pencil before accepting." }
-        : { action: "ACCEPT", edit }];
+        : { action: "ACCEPT", edit, rewrite: true }];
     }));
     dialog.close();
   };

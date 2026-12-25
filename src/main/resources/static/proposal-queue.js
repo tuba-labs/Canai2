@@ -2,6 +2,7 @@ import { mutate } from "./restart.js";
 import { openDialog } from "./dialogs.js";
 import { bindKnowledgeText } from "./knowledge-text.js";
 import { rewriteSelection } from "./proposal-rewrite.js";
+import { attachmentId } from "./ticket-attachments.js";
 
 const queue = document.getElementById("proposal-queue");
 if (queue) bindQueue(queue);
@@ -108,6 +109,10 @@ function bindQueue(queue) {
       anchor = row;
       selection();
     };
+    row.element.querySelector(".proposal-investigate").onclick = () => {
+      const decision = decisions.get(row);
+      investigate(queue, row, decision?.edit, decision?.rewrite);
+    };
     row.element.querySelector(".proposal-edit").onclick = event => {
       editProposal(find("#proposal-detail"), event.currentTarget, row, decisions.get(row),
         decision => stage([[row, decision]]), (action, revision, trigger) =>
@@ -200,10 +205,11 @@ function bindQueue(queue) {
     const previous = decisions.get(row);
     if (previous?.action === "ACCEPT") return [row, previous];
     if (row.revision || row.missing || row.finish) {
-      return [row, { action: "REVIEW", edit: previous?.edit,
+      return [row, { ...previous, action: "REVIEW",
         error: "Open the pencil to review this entry individually." }];
     }
-    return [row, { action: "ACCEPT", edit: previous?.edit || { mode: "NEW", body: row.original } }];
+    return [row, { action: "ACCEPT", rewrite: previous?.rewrite,
+      edit: previous?.edit || { mode: "NEW", body: row.original } }];
   }));
   find("#rewrite-selection").onclick = event => rewriteSelection(queue, selected(),
     find("#proposal-heading").textContent, event.currentTarget, stage);
@@ -221,7 +227,7 @@ function bindQueue(queue) {
         rows.splice(rows.indexOf(row), 1);
         row.element.remove();
       } else {
-        decisions.set(row, { action: "REVIEW", edit: decision.edit,
+        decisions.set(row, { ...decision, action: "REVIEW",
           error: result?.error || "Could not confirm this decision. Check History before retrying." });
         render(row);
       }
@@ -268,6 +274,19 @@ async function applyBatch(base, token, batch, trigger) {
   return new Map();
 }
 
+// Native navigation keeps the draft out of URLs and bypasses the decision form entirely.
+function investigate(queue, row, edit, rewrite) {
+  const form = queue.querySelector("#proposal-investigation");
+  form.action = queue.dataset.investigations + "/" + attachmentId() + "?proposalDraft=true";
+  const fields = form.elements;
+  fields.proposal.value = row.id;
+  fields.draftText.value = edit?.body ?? "";
+  fields.draftMode.value = edit?.mode ?? "";
+  fields.rewrite.value = !!rewrite;
+  fields.applyCategories.value = !!edit?.applyCategories;
+  form.submit();
+}
+
 function editProposal(dialog, opener, row, decision, stage, decide) {
   const fields = dialog.querySelector("fieldset");
   fields.replaceChildren(row.element.querySelector("template").content.cloneNode(true));
@@ -277,6 +296,15 @@ function editProposal(dialog, opener, row, decision, stage, decide) {
     ? "This decision takes effect immediately. Other staged decisions stay unchanged."
     : "Decisions are staged until you apply them.";
   const { mode, body, applyCategories } = form.elements;
+  const currentEdit = () => ({ mode: mode?.value || "NEW", body: body?.value || "",
+    applyCategories: !!applyCategories?.checked });
+  const isRewrite = () => !!body && ((decision?.rewrite && decision.edit.body === body.value)
+    || (body.value && fields.querySelector("[data-fact-text]")?.textContent === body.value));
+  const investigateButton = row.element.querySelector(".proposal-investigate").cloneNode(true);
+  investigateButton.classList.add("secondary-action");
+  investigateButton.onclick = () => investigate(dialog.closest("#proposal-queue"), row,
+    body ? currentEdit() : undefined, isRewrite());
+  (form.querySelector(".knowledge-review-actions") ?? form).prepend(investigateButton);
   if (body) {
     if (decision?.edit) {
       if (mode) mode.value = decision.edit.mode;
@@ -306,8 +334,7 @@ function editProposal(dialog, opener, row, decision, stage, decide) {
         body.reportValidity();
         return;
       }
-      stage({ action: "ACCEPT", edit: { mode: mode?.value || "NEW", body: body?.value || "",
-        applyCategories: !!applyCategories?.checked } });
+      stage({ action: "ACCEPT", edit: currentEdit(), rewrite: isRewrite() });
     }
     dialog.close();
   };

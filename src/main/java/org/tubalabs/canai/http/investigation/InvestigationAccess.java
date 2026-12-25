@@ -42,6 +42,16 @@ class InvestigationAccess {
     }
   }
 
+  Optional<String> origin(BoardBaseDbo board, Optional<TicketId> origin) throws IOException {
+    if (origin.isEmpty()) {
+      return Optional.empty();
+    }
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = origin.get();
+    return store.isYolo(id) || store.tickets().find(id).isEmpty()
+        ? Optional.empty() : Optional.of(id.value());
+  }
+
   TicketId source(BoardBaseDbo board, String value) throws IOException {
     final TicketId id = new TicketId(value);
     final TicketGitRepoStorage store = tickets.forBoard(board);

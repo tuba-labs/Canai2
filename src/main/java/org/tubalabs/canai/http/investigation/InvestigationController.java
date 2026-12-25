@@ -75,6 +75,7 @@ import org.tubalabs.canai.board.memories.CategoryDiscussion;
 import org.tubalabs.canai.board.memories.CategoryPreview;
 import org.tubalabs.canai.board.memories.EntryDecision;
 import org.tubalabs.canai.board.memories.InvestigationKnowledge.Target;
+import org.tubalabs.canai.board.memories.MemoryReview;
 import org.tubalabs.canai.board.memories.MemoryReviewConflict;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.TicketFields;
@@ -85,6 +86,7 @@ import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.http.investigation.InvestigationBatch.Action;
 import org.tubalabs.canai.http.investigation.context.ContextCapture;
 import org.tubalabs.canai.http.investigation.context.ContextIndex;
+import org.tubalabs.canai.http.investigation.context.ProposalContext;
 import org.tubalabs.canai.http.statistics.ReportItem;
 import org.tubalabs.canai.http.statistics.SelectionReport;
 import org.tubalabs.canai.http.ticket.TicketRegistrationChildren;
@@ -206,6 +208,22 @@ class InvestigationController {
       HttpServletResponse response, RedirectAttributes redirect) {
     final InvestigationBatch batch = new InvestigationBatch(board, access, selected, Action.TRASH);
     return batches.send(board.id(), headers, response, redirect, batch::run);
+  }
+
+  @PostMapping(value = "/{key}", params = "proposalDraft=true")
+  ModelAndView proposalDraft(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
+      @RequestParam UUID proposal, @ModelAttribute ProposalContext edit, HttpSession session)
+      throws IOException {
+    memories.requireEnabled(board);
+    if (access.exists(board, key)) {
+      throw new InvestigationConflict("Open a fresh proposal investigation.");
+    }
+    final MemoryReview review = memories.suggestionsForBoard(board).pending().stream()
+        .filter(item -> item.suggestion().id().equals(proposal)).findFirst()
+        .orElseThrow(() -> new IllegalArgumentException("This proposal is no longer pending."));
+    final Optional<String> ticket = access.origin(board, review.suggestion().ticket());
+    return chat(board, key, false, true, ticket, Optional.empty(), Optional.empty(), session)
+        .addObject("proposalSnapshot", edit.snapshot(review));
   }
 
   @PostMapping(value = "/{key}", params = "draft=true")
@@ -375,11 +393,12 @@ class InvestigationController {
             .select(model, effort));
     final String category = fields.getFirst("sourceCategory");
     final String context = fields.getFirst("context");
+    final String proposal = fields.getFirst("proposalSnapshot");
     if (category != null
         && (ticket.isPresent() || dreamRun.isPresent() || dreamReview.isPresent())) {
       throw new IllegalArgumentException("Choose a single investigation source.");
     }
-    if ((context != null || category != null || ticket.isPresent()
+    if ((context != null || proposal != null || category != null || ticket.isPresent()
         || dreamRun.isPresent() || dreamReview.isPresent())
         && (yolo || !"new".equals(revision) || kind != Kind.CHAT || interview.isPresent())) {
       throw new IllegalArgumentException("Link a source only on the first read-only message.");
@@ -422,7 +441,7 @@ class InvestigationController {
         source, dream, category == null ? Optional.empty() : Optional.of(category(board, category,
             fields.getFirst("categoryInstructions"), fields.getFirst("categoryColor"),
             Optional.ofNullable(fields.getFirst("sourceCategoryId")).map(UUID::fromString))),
-        Optional.empty(), contexts.capture(board, context, source)));
+        Optional.empty(), contexts.capture(board, context, proposal, source)));
   }
 
   @PostMapping("/{key}/review")

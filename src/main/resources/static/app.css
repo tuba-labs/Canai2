@@ -2373,6 +2373,7 @@ fieldset.segments { inline-size: 100%; }
 .proposal-state[data-action=ACCEPT], .draft-table mark { color: var(--green); }
 .proposal-state:not([data-action=""]) { font-weight: 650; }
 #proposal-queue .proposal-edit { display: flex; padding: .1rem .25rem; }
+#proposal-queue .proposal-table .proposal-investigate { padding-inline: 0; font-size: .875rem; }
 #proposal-empty, #proposal-notice:not(:empty) { padding: .65rem; }
 #proposal-queue dialog {
   width: min(80rem, 96vw);
@@ -2402,7 +2403,7 @@ fieldset.segments { inline-size: 100%; }
   #proposal-search { width: 100%; margin-top: .6rem; }
   .proposal-actions { gap: .25rem; }
   #select-matching { margin-left: 0; }
-  .proposal-table thead th:nth-child(3) { width: 6rem; }
+  .proposal-table thead th:nth-child(3) { width: 6.5rem; }
   #proposal-queue :is(td, th) { padding-inline: .3rem; }
   #proposal-queue dialog { padding: .9rem; }
   #proposal-rewrite footer { position: static; }

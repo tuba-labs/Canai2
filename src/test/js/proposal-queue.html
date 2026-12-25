@@ -30,6 +30,9 @@
   const original = window.fetch;
   const requests = [];
   const batches = [];
+  const drafts = [];
+  const investigation = q("#proposal-investigation");
+  investigation.submit = () => drafts.push(new FormData(investigation));
   window.fetch = (url, options) => {
     if (options?.method !== "POST") return original(url, options);
     if (url.endsWith("/rewrite")) {
@@ -69,6 +72,25 @@
     q(".draft-table textarea").value = "Manual draft";
     click(".draft-table tbody tr:last-child input");
     click("#stage-drafts");
+    click(".proposal-investigate");
+    check(investigation.target === "_blank" && drafts[0].get("proposal") === "0"
+      && drafts[0].get("draftText") === "Manual draft" && drafts[0].get("rewrite") === "true",
+      "Investigate staged rewrite");
+    const first = boxes[0].closest("tr");
+    first.querySelector("template").innerHTML = `<section class="knowledge-review">
+      <h2>Review</h2><form><textarea name="body"></textarea>
+      <div class="knowledge-review-actions"></div></form></section>`;
+    boxes[2].click();
+    click(".proposal-edit");
+    const editor = q("#proposal-detail textarea");
+    check(editor.value === "Manual draft", "Staged text");
+    editor.value = "Unsaved\nchange";
+    click("#proposal-detail .proposal-investigate");
+    check(drafts[1].get("draftText") === editor.value && drafts[1].get("rewrite") === "false"
+      && q("#proposal-detail").open && boxes[2].checked, "Preserve editor and selection");
+    click("#proposal-detail .proposal-close");
+    click("tr[data-id='2'] .proposal-investigate");
+    check(!drafts[2].get("draftText") && !drafts[2].get("draftMode"), "No stale draft");
     click("#select-remaining");
     check(boxes.map(box => +box.checked).join("") === "01100", "Only remaining");
     click("#accept-selection");
