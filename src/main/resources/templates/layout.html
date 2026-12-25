@@ -56,6 +56,15 @@
     </nav>
     <nav class="main-nav" aria-label="Main navigation">
       <th:block th:if="${active == 'live' && board != null}">
+        <button class="nav-icon" type="button" id="ticket-tooltip-toggle"
+                aria-label="Ticket description tooltips" aria-pressed="true" hidden>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 3h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-4l-3 4-3-4H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/>
+            <path class="tip-lines" d="M7 8h10M7 12h6"/>
+            <path class="tip-off" d="M2 2l20 20"/>
+          </svg>
+        </button>
         <button class="nav-icon" type="button" id="sound-settings" aria-haspopup="dialog"
                 aria-controls="sounds" hidden>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"

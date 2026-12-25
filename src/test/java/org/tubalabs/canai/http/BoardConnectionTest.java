@@ -109,6 +109,7 @@ class BoardConnectionTest {
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("href=\"/boards/new\">Setup first board")))
         .andExpect(content().string(not(containsString("board-poll.js"))))
+        .andExpect(content().string(not(containsString("id=\"ticket-tooltip-toggle\""))))
         .andExpect(content().string(not(containsString("class=\"board-tabs\""))))
         .andReturn().getResponse().getContentAsString();
     assertThat(home).containsSubsequence("href=\"/canai-mark.svg\"", "src=\"/theme.js\"",
@@ -163,6 +164,7 @@ class BoardConnectionTest {
             "href=\"jetbrains://open/project?git_url="
                 + "https%3A%2F%2Fgithub.com%2Fteam%2Fboard.git\"")))
         .andExpect(content().string(containsString("src=\"/board-poll.js\"")))
+        .andExpect(content().string(containsString("id=\"ticket-tooltip-toggle\"")))
         .andExpect(content().string(containsString("Enable sounds")))
         .andExpect(content().string(containsString("name=\"investigation_answer\"")))
         .andExpect(content().string(containsString("name=\"ticket_goes_need_input\"")))

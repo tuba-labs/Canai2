@@ -2,10 +2,11 @@
 <html lang="en">
 <meta charset="utf-8">
 <link rel="stylesheet" href="/app.css">
+<nav class="main-nav"><!-- toggle --></nav>
 <main data-board-id="fixture">
   <div class="lanes">
     <section class="lane" data-stage="TODO">
-      <h2>To do (1)</h2>
+      <h2>To do (2)</h2>
       <ul class="ticket-list">
         <li class="ticket-card" data-board-card="CA-261225-ABC234">
           <header class="ticket-card-header">
@@ -30,6 +31,8 @@
         </li>
       </ul>
     </section>
+    <section class="lane"></section>
+    <section class="lane"></section>
   </div>
 </main>
 <output></output>
@@ -47,6 +50,12 @@ function check(condition, message) {
 }
 try {
   setupTicketTooltips(board);
+  const toggle = document.getElementById("ticket-tooltip-toggle");
+  check(!toggle.hidden && toggle.getAttribute("aria-pressed") === "true", "Default off");
+  const next = board.querySelector("[data-board-card]").cloneNode(true);
+  next.dataset.boardCard = "CA-261225-DEF567";
+  board.querySelector(".ticket-list").append(next);
+  const box = next.querySelector("input");
   for (const theme of ["dark", "light"]) {
     document.documentElement.dataset.theme = theme;
     const card = board.querySelector("[data-board-card]");
@@ -61,6 +70,14 @@ try {
       "Outside viewport " + JSON.stringify(bounds));
     check(tip.scrollWidth === tip.clientWidth, "Unwrapped text");
     check(tip.scrollHeight > tip.clientHeight, "Expected vertical overflow");
+    const selection = box.getBoundingClientRect();
+    check(bounds.right < selection.left && bounds.bottom > selection.bottom,
+      "Preview should leave the selection column free");
+    const target = document.elementFromPoint(selection.x + 4, selection.y + 4);
+    check(target === box, "Next ticket obscured");
+    target.click();
+    check(box.checked, "Next ticket not selected");
+    box.checked = false;
     hover(card.querySelector("button"));
     hover(tip);
     check(tooltip() === tip, "Cannot reach tooltip");
@@ -75,6 +92,17 @@ try {
     check(tooltip().scrollTop > 0, "Did not scroll");
     link.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     check(!tooltip() && document.activeElement === link, "Escape moved focus or left tip open");
+    link.blur();
+    link.focus();
+    toggle.click();
+    check(!tooltip() && toggle.getAttribute("aria-pressed") === "false", "Toggle left preview open");
+    link.blur();
+    link.focus();
+    check(!tooltip(), "Disabled keyboard preview");
+    hover(link);
+    await new Promise(resolve => setTimeout(resolve, 500));
+    check(!tooltip(), "Disabled pointer preview");
+    toggle.click();
     card.replaceWith(copy);
     copy.dataset.filterDescription = "  ";
     copy.querySelector("a").focus();

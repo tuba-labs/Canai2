@@ -336,6 +336,9 @@ button.nav-icon {
   font-family: inherit;
   font-size: inherit;
 }
+#ticket-tooltip-toggle[aria-pressed="true"] .tip-off,
+#ticket-tooltip-toggle[aria-pressed="false"] .tip-lines { display: none; }
+#ticket-tooltip-toggle[aria-pressed="true"],
 #sound-settings[data-enabled] { color: var(--green); background: var(--selected); }
 #sound-settings[data-warning] { color: var(--error); }
 #sound-settings:not([data-enabled]) .sound-waves,
@@ -1837,7 +1840,8 @@ details.dependency-review { margin-block: .6rem; }
   position: fixed;
   z-index: 9;
   width: max-content;
-  max-width: min(40rem, 100% - 16px);
+  /* Leave the next ticket's selection checkbox exposed. */
+  max-width: min(var(--ticket-width) - 2.5rem, 40rem, 100% - 16px);
   overflow: auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
@@ -1871,7 +1875,7 @@ details.dependency-review { margin-block: .6rem; }
   height: 1rem;
   accent-color: var(--green);
 }
-.ticket-card-footer > :is(.manual-selection, input[type="checkbox"]) { margin-inline-start: auto; }
+.ticket-card-footer :is(.manual-selection, input[type="checkbox"]) { margin-inline-start: auto; }
 .ticket-detail { padding-block: 1rem; }
 .ticket-card-meta {
   display: flex;
