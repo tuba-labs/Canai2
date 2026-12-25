@@ -351,8 +351,8 @@
           <span class="settings-label">On demand</span>
           <div class="settings-control">
             <a href="#jobs">Run Dreaming now in Jobs</a>
-            <p class="settings-note" data-search-description>Queue a read-only ticket using the saved investigation engine,
-              even when scheduling is off. Runs use your agent allowance. An active review opens again.</p>
+            <p class="settings-note" data-search-description>Queue three read-only tickets for a full review,
+              even when scheduling is off. Large reviews can use substantial agent allowance. An active review opens again.</p>
           </div>
         </div>
         <div class="settings-row">
@@ -375,8 +375,8 @@
             <label class="settings-label" for="dream-enabled">Schedule Dreaming</label>
             <div class="settings-control">
               <input type="checkbox" id="dream-enabled" name="enabled" th:checked="${dream.enabled}">
-              <p data-search-description class="settings-note">When tickets are idle, queue a Dreaming ticket to review
-                Product knowledge and Lessons against testing and completed tickets.</p>
+              <p data-search-description class="settings-note">When idle, queue separate Discover, Clean up and Organize tickets.
+                Each checks changes since its last successful review. Unchanged boards use no AI tokens.</p>
             </div>
           </div>
           <div class="settings-row">
@@ -394,12 +394,23 @@
             </div>
           </div>
           <div class="settings-row">
-            <label class="settings-label" for="dream-auto">Auto-approve dream changes</label>
+            <span class="settings-label">Require manual approval</span>
             <div class="settings-control">
-              <input type="checkbox" id="dream-auto" name="autoApprove" th:checked="${dream.autoApprove}">
-              <p data-search-description class="settings-note">With scheduling enabled, apply eligible findings and record them in the Development log.
-                Removing Product knowledge always requires your approval.
-                Possible regressions stay separate for investigation.</p>
+              <input type="hidden" name="approvalChoices" value="true">
+              <label class="settings-toggle"><input type="checkbox" name="manualProducts"
+                th:checked="${!dream.approval.products}"> Product knowledge</label>
+              <label class="settings-toggle"><input type="checkbox" name="manualLessons"
+                th:checked="${!dream.approval.lessons}"> Lessons</label>
+              <p class="settings-note">Clear a box to approve eligible changes automatically, including Run now.
+                Possible regressions and Deep Dream suggestions always need your review.</p>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" for="dream-delete">Automatic deletions and category merges</label>
+            <div class="settings-control">
+              <input type="checkbox" id="dream-delete" name="deletions" th:checked="${dream.approval.deletions}">
+              <p class="settings-note">Only automatically approved types can lose entries.
+                Category merges with conflicting instructions still need your review.</p>
             </div>
           </div>
         </section>

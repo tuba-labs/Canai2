@@ -6,8 +6,18 @@ import org.tubalabs.canai.board.InvalidSetting;
 
 /** Local opt-in. A checkout must never enable unattended agent runs or approvals. */
 public record DreamSettingsDbo(String repository, boolean enabled, String start, String end,
-                               boolean autoApprove) {
+                               boolean autoApprove, DreamApprovalDbo approval) {
+  public DreamSettingsDbo(String repository, boolean enabled, String start, String end,
+      boolean autoApprove) {
+    this(repository, enabled, start, end, autoApprove, null);
+  }
+
   public DreamSettingsDbo {
+    if (approval == null) {
+      // A legacy opt-in did not authorize automatic Product creation or deletion.
+      approval = new DreamApprovalDbo(false, autoApprove, false);
+    }
+    autoApprove = approval.products() || approval.lessons() || approval.deletions();
     if (!valid(start)) {
       throw new InvalidSetting("start", "Choose two different times in HH:mm format.");
     }

@@ -8,6 +8,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,6 +25,8 @@ import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.DreamSettingsDbo;
 import org.tubalabs.canai.board.knowledge.DreamFinding.Kind;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
+import org.tubalabs.canai.board.memories.CategoryConsolidation;
+import org.tubalabs.canai.board.memories.CategoryInstructionsDbo;
 import org.tubalabs.canai.board.memories.CategoryNames;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.TicketDraft;
@@ -31,6 +35,7 @@ import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
@@ -79,23 +84,21 @@ public final class DreamMaintenance {
   public TicketId reviewAll(BoardBaseDbo board) throws IOException {
     return discover(board, settings.loadBranches(board).testingBranch()
         .orElseThrow(() -> new IllegalArgumentException("Choose a testing branch.")),
-        Set.of(Kind.CATEGORY, Kind.INSTRUCTIONS, Kind.LESSON));
+        Set.of(Kind.CATEGORY, Kind.INSTRUCTIONS, Kind.PRODUCT, Kind.LESSON));
   }
 
   public synchronized TicketId runNow(BoardBaseDbo board) throws IOException {
     memories.requireEnabled(board);
     final Optional<TicketMetadata> active = tickets.forBoard(board).tickets().listActive().stream()
-        .filter(ticket -> ticket.type() == TicketType.DREAMING).findFirst();
+        .filter(ticket -> ticket.type() == TicketType.DREAMING)
+        .min(Comparator.comparing(ticket -> ticket.id().value()));
     if (active.isPresent()) {
       return active.orElseThrow().id();
     }
     final DreamJournal journal = new DreamJournal(reports.directory(board));
     reports.recover(board, journal);
-    final DreamSettingsDbo policy = settings.dreaming(board);
-    final DreamScope scope = planner.scope(journal, boards.sourceCheckoutDirectory(board),
-        boards.boardCheckoutDirectory(board), testing(board), memories.current(board),
-        Clock.systemUTC().instant(), Optional.empty());
-    return queue(board, journal, scope, policy, true, Map.of());
+    return assignments(board, journal, settings.dreaming(board), Clock.systemUTC(), true)
+        .stream().min(Comparator.comparing(TicketId::value)).orElseThrow();
   }
 
   synchronized void maintain(BoardBaseDbo board, Clock clock) throws IOException {
@@ -110,25 +113,55 @@ public final class DreamMaintenance {
     }
     final DreamJournal journal = new DreamJournal(directory);
     reports.recover(board, journal);
-    final List<DreamRunDbo> runs = journal.maintenanceRuns();
-    if (!policy.open(now) || !runs.isEmpty()
-        && !runs.getFirst().at().isBefore(windowStart(policy, now).toInstant()) || busy(board)) {
+    if (!policy.open(now) || busy(board)) {
       return;
     }
-    final Optional<DreamScope> planned = planner.plan(journal,
-        boards.sourceCheckoutDirectory(board), boards.boardCheckoutDirectory(board),
-        testing(board), memories.current(board), now.toInstant());
-    if (planned.isEmpty()) {
-      reports.succeeded(board);
-      return;
-    }
-    if (busy(board)
-        || !settings.dreaming(board).open(ZonedDateTime.now(clock))) {
-      return;
-    }
-    final DreamScope scope = planned.orElseThrow();
-    queue(board, journal, scope, policy, false, Map.of());
+    assignments(board, journal, policy, clock, false);
     reports.succeeded(board);
+  }
+
+  private List<TicketId> assignments(BoardBaseDbo board, DreamJournal journal,
+      DreamSettingsDbo policy, Clock clock, boolean full) throws IOException {
+    final Instant start = windowStart(policy, ZonedDateTime.now(clock)).toInstant();
+    final List<DreamRunDbo> runs = journal.maintenanceRuns();
+    final List<DreamScope> planned = new ArrayList<>();
+    final KnowledgeVersion catalog = memories.current(board);
+    final List<CategoryInstructionsDbo> documents = memories.forBoard(board)
+        .categoryInstructions(catalog.categories());
+    final String revision = UUID.nameUUIDFromBytes(TicketYaml.bytes(documents)).toString();
+    String testing = null;
+    for (final DreamAssignment assignment : DreamAssignment.values()) {
+      final Optional<DreamRunDbo> last = runs.stream().filter(run -> run.task()
+          .filter(task -> task.assignment() == assignment).isPresent()).findFirst();
+      if (!full && last.filter(run -> !run.at().isBefore(start)).isPresent()) {
+        continue;
+      }
+      if (testing == null) {
+        testing = testing(board);
+      }
+      final DreamTaskDbo task = new DreamTaskDbo(assignment, full, revision, policy.approval());
+      final DreamScope scope = planner.scope(journal, boards.sourceCheckoutDirectory(board),
+          boards.boardCheckoutDirectory(board), testing, catalog, clock.instant(),
+          Optional.empty(), Optional.of(task));
+      if (full || !scope.archives().isEmpty() || !scope.files().isEmpty()
+          || !scope.checks().isEmpty() || last.flatMap(DreamRunDbo::task)
+              .map(previous -> !revision.equals(previous.categories()))
+              .orElse(!documents.isEmpty())) {
+        planned.add(scope);
+      }
+    }
+    final List<TicketId> queued = new ArrayList<>();
+    if (!full && (busy(board) || !settings.dreaming(board).open(ZonedDateTime.now(clock)))) {
+      return queued;
+    }
+    for (final DreamScope scope : planned) {
+      if (scope.task().orElseThrow().assignment() == DreamAssignment.ORGANIZE) {
+        journal.categories(scope.id(), new CategoryConsolidation(tickets.forBoard(board),
+            memories.forBoard(board)).scan());
+      }
+      queued.add(queue(board, journal, scope, policy, full, CategoryNames.alternate(documents)));
+    }
+    return queued;
   }
 
   private String testing(BoardBaseDbo board) throws IOException {
@@ -147,12 +180,12 @@ public final class DreamMaintenance {
             "Choose an enabled investigation engine with board tools."));
     final TicketDraft draft = TicketDraft.builder().type(TicketType.DREAMING)
         .title(scope.discovery().isPresent() ? "Deep Dream"
-            : "Dreaming " + (manual ? "on demand" : "on schedule"))
+            : "Dreaming " + (manual ? "on demand" : "on schedule") + " / "
+                + scope.task().orElseThrow().assignment().label)
         .text(scope.description()).priority(manual ? TicketPriority.MEDIUM : TicketPriority.LOW)
         .ready(true).branchSuffix("").designEngine(engine).implementationEngine(engine).build();
     return tickets.forBoard(board).registerDream(draft, id ->
-        journal.pin(id, scope, scope.discovery().isEmpty() && policy.enabled()
-            && policy.autoApprove(), names)).id();
+        journal.pin(id, scope, scope.discovery().isEmpty() && policy.autoApprove(), names)).id();
   }
 
   void failed(BoardBaseDbo board) {
@@ -161,7 +194,8 @@ public final class DreamMaintenance {
 
   private boolean busy(BoardBaseDbo board) throws IOException {
     return Thread.currentThread().isInterrupted() || tickets.forBoard(board).tickets().listActive()
-        .stream().anyMatch(ticket -> ticket.status() == TicketStatus.RUNNING
+        .stream().anyMatch(ticket -> ticket.type() == TicketType.DREAMING
+            || ticket.status() == TicketStatus.RUNNING
             && ticket.health().filter(state -> state.investigating() && !ticket.ready()).isEmpty());
   }
 

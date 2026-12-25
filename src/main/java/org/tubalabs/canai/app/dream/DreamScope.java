@@ -16,16 +16,24 @@ import org.tubalabs.canai.integration.git.DreamFile;
 record DreamScope(UUID id, Instant at, Path source, Path board, String fromTesting,
                   String testing, String base, String history, String after, List<String> archives,
                   KnowledgeVersion catalog, List<DreamCheckDbo> checks,
-                  Optional<DeepDreamDbo> discovery, List<DreamFile> files) {
+                  Optional<DeepDreamDbo> discovery, List<DreamFile> files,
+                  Optional<DreamTaskDbo> task) {
 
   static DreamScope discover(UUID id, Instant at, Path source, Path board, String testing,
       KnowledgeVersion catalog, DeepDreamDbo selection) {
     return new DreamScope(id, at, source, board, "", testing, "", "", "", List.of(), catalog,
-        List.of(), Optional.of(selection), List.of());
+        List.of(), Optional.of(selection), List.of(), Optional.empty());
   }
 
-  // Older saved replies and partial discovery pages can still contain Product creations.
+  // Legacy maintenance plans predate assignment-specific permissions.
   List<DreamFinding> allowed(List<DreamFinding> findings) {
+    if (task.isPresent()) {
+      final DreamAssignment assignment = task.get().assignment();
+      if (!findings.stream().allMatch(assignment::permits)) {
+        throw new IllegalArgumentException("Finding outside the assigned review.");
+      }
+      return findings;
+    }
     return findings.stream().filter(item -> discovery
         .map(selection -> selection.includes(item.kind()) && item.action() == Action.CREATE)
         .orElse(item.kind() != Kind.PRODUCT || item.action() != Action.CREATE)).toList();
@@ -39,7 +47,17 @@ record DreamScope(UUID id, Instant at, Path source, Path board, String fromTesti
     if (discovery.isPresent()) {
       return discovery.orElseThrow().description() + "\nTesting revision " + testing;
     }
-    return "Testing " + (fromTesting.isEmpty() ? "baseline" : fromTesting) + " → " + testing
+    return task.map(value -> value.assignment().label + " / "
+        + (value.full() ? "Full review" : "Changes only") + "\n"
+        + "Subject: " + files.stream().map(DreamFile::path).findFirst()
+            .or(() -> checks.stream().map(DreamCheckDbo::summary).findFirst())
+            .or(() -> tickets().stream().findFirst()).orElse("Category catalog")
+        + " (" + files.size() + " files, " + checks.size() + " entries, "
+        + archives.size() + " tickets)\n"
+        + (value.full() ? "" : "Files: " + String.join(", ", files.stream()
+            .map(DreamFile::path).toList()) + "\nEntries: " + String.join(", ", checks.stream()
+            .map(DreamCheckDbo::summary).toList()) + "\n")).orElse("")
+        + "Testing " + (fromTesting.isEmpty() ? "baseline" : fromTesting) + " → " + testing
         + "\nBoard " + (base.isEmpty() ? "baseline" : base) + " → " + history
         + "\nCompleted tickets in scope\n" + String.join("\n", archives);
   }
@@ -62,7 +80,10 @@ record DreamScope(UUID id, Instant at, Path source, Path board, String fromTesti
           + "\nKnowledge revision " + catalog.revision() + "\nExisting categories (data)\n"
           + String.join("\n", catalog.categories());
     }
-    final StringBuilder context = manifest.append(description());
+    final StringBuilder context = manifest
+        .append(task.map(value -> value.assignment().instructions).orElse(""))
+        .append("For catalog evidence cite a checked entry UUID or exact category name.\n")
+        .append(description());
     context.append("\nExisting categories\n").append(String.join("\n", catalog.categories()))
         .append("\nKnowledge revision ").append(catalog.revision())
         .append("""

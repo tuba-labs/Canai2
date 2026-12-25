@@ -14,6 +14,14 @@ public record DreamGroup(String name, List<DreamReviewDbo> items) {
     return items.stream().filter(DreamReviewDbo::proposal).findFirst();
   }
 
+  public List<DreamReviewDbo> approvable() {
+    if (proposal().isPresent()) {
+      return List.of();
+    }
+    return items.stream().filter(DreamReviewDbo::editable)
+        .filter(row -> row.finding().kind() != Kind.INSTRUCTIONS).toList();
+  }
+
   public List<DreamReviewDbo> rejectable() {
     return items.stream().filter(item -> item.state() == State.PENDING).toList();
   }

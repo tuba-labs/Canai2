@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
+import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.dream.DreamReviewDbo.Dismissal;
@@ -24,8 +25,11 @@ import org.tubalabs.canai.app.report.DreamLog;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.DreamSettingsDbo;
 import org.tubalabs.canai.board.knowledge.DreamFinding;
+import org.tubalabs.canai.board.knowledge.DreamFinding.Action;
 import org.tubalabs.canai.board.knowledge.usage.KnowledgeStatistics;
+import org.tubalabs.canai.board.memories.CategoryConsolidation;
 import org.tubalabs.canai.board.memories.DreamCatalog;
+import org.tubalabs.canai.board.memories.MemoryReview;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Dream;
 
 @Service
@@ -36,6 +40,7 @@ public final class DreamReports {
   private final BoardMemoryManager memories;
   private final BoardSettingsManager settings;
   private final DreamProposals proposals;
+  private final BoardTicketManager tickets;
   private final Map<String, Object> locks = new ConcurrentHashMap<>();
   private final Map<BoardBaseDbo, String> notices = new ConcurrentHashMap<>();
 
@@ -139,12 +144,22 @@ public final class DreamReports {
 
   void record(BoardBaseDbo board, DreamJournal journal, DreamScope scope,
       Dream reply, boolean automatic) throws IOException {
-    final List<DreamReviewDbo> reviews = proposals.validate(scope, reply, journal);
     memories.requireEnabled(board);
     synchronized (lock(board)) {
+      final List<DreamReviewDbo> reviews = proposals.validate(scope, reply, journal);
+      if (reviews.stream().anyMatch(row -> row.finding().action() == Action.CREATE)) {
+        final List<MemoryReview> pending = memories.suggestionsForBoard(board).pending();
+        reviews.removeIf(row -> row.finding().action() == Action.CREATE
+            && (row.finding().kind() == DreamFinding.Kind.PRODUCT
+                || row.finding().kind() == DreamFinding.Kind.LESSON)
+            && pending.stream().anyMatch(item -> item.suggestion().lesson()
+                == (row.finding().kind() == DreamFinding.Kind.LESSON)
+                && item.suggestion().proposal().content().strip()
+                    .equals(row.finding().content().strip())));
+      }
       final DreamRunDbo run = new DreamRunDbo(scope.id(), scope.at(), scope.testing(),
           scope.base(), scope.history(), scope.after(), scope.catalog().revision(),
-          scope.description(), reply.examined(), automatic, scope.discovery());
+          scope.description(), reply.examined(), automatic, scope.discovery(), scope.task());
       if (scope.discovery().isEmpty() && !reply.generality().isEmpty()) {
         try {
           new KnowledgeStatistics(scope.board()).rate(scope.catalog().snapshot(), scope.id(),
@@ -173,8 +188,23 @@ public final class DreamReports {
   private void finish(BoardBaseDbo board, DreamJournal journal, DreamRunDbo run)
       throws IOException {
     final DreamSettingsDbo current = settings.dreaming(board);
-    decisions(board, journal).finish(run,
-        run.autoApprove() && current.enabled() && current.autoApprove());
+    if (run.task().isPresent()) {
+      final DreamTaskDbo task = run.task().get();
+      for (final DreamReviewDbo row : journal.reviews(run.id())) {
+        if (row.finding().action() == Action.MERGE && row.state() == State.PENDING) {
+          final CategoryConsolidation queue = new CategoryConsolidation(tickets.forBoard(board),
+              memories.forBoard(board));
+          new DreamMerges(queue, journal).submit(row,
+              task.approval().deletions() && current.approval().deletions());
+        }
+      }
+      decisions(board, journal).finish(run, item -> task.approval().allows(item)
+          && current.approval().allows(item) && item.action() != Action.MERGE);
+    } else {
+      decisions(board, journal).finish(run,
+          run.autoApprove() && current.enabled() && current.autoApprove()
+              ? item -> item.eligible() && current.approval().allows(item) : item -> false);
+    }
   }
 
   private DreamDecisions decisions(BoardBaseDbo board, DreamJournal journal) throws IOException {

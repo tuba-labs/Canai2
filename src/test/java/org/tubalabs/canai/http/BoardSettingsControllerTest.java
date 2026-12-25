@@ -519,7 +519,8 @@ class BoardSettingsControllerTest {
     final String save = path + "/dreaming";
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
     assertThat(page.getResponse().getContentAsString()).contains("02:00", "05:00",
-        "Auto-approve dream changes", "data-settings-panel=\"dreaming\"", "Run Dreaming now",
+        "Require manual approval", "Automatic deletions and category merges",
+        "data-settings-panel=\"dreaming\"", "Run Dreaming now",
         "/r/night/settings/prompts?type=DREAMING");
     mvc.perform(get(path + "/prompts").param("type", "DREAMING")).andExpect(status().isOk())
         .andExpect(content().string(containsString("dreamEvidence")));
@@ -553,7 +554,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(containsString("data-error-for=\"end\"")))
         .andExpect(content().string(containsString("data-active-tab=\"dreaming\"")));
     mvc.perform(submit(page, save).param("start", "23:00").param("end", "04:15")
-        .param("enabled", "true").param("autoApprove", "true"))
+        .param("enabled", "true").param("approvalChoices", "true").param("manualProducts", "true"))
         .andExpect(redirectedUrl(path + "#dreaming"));
     mvc.perform(submit(page, path).param("testingBranch", "test")).andExpect(redirectedUrl(path));
     assertThat(settings.dreaming(board).autoApprove()).isTrue();

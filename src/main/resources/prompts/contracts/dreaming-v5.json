@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["examined", "checked", "tickets", "findings", "generality"],
+  "$defs": {
+    "text": {"type": "string", "pattern": "\\S", "maxLength": 8000},
+    "id": {"type": "string", "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$"}
+  },
+  "properties": {
+    "examined": {"$ref": "#/$defs/text"},
+    "checked": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+    "generality": {
+      "type": "object",
+      "description": "Rate each checked ID from 1 (obvious) to 5 (specialized).",
+      "propertyNames": {"$ref": "#/$defs/id"},
+      "additionalProperties": {"type": "integer", "minimum": 1, "maximum": 5}
+    },
+    "tickets": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+    "files": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+    "findings": {
+      "type": "array", "uniqueItems": true,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["action", "kind", "summary", "category", "content", "citation", "evidence", "reason"],
+        "allOf": [
+          {
+            "if": {"properties": {"kind": {"const": "LESSON"}, "action": {"enum": ["CREATE", "UPDATE"]}}},
+            "then": {"required": ["repositoryRelevance"]}
+          },
+          {
+            "if": {"properties": {"kind": {"const": "PRODUCT"}, "action": {"enum": ["CREATE", "UPDATE"]}}},
+            "then": {"required": ["quote", "source", "justification"]}
+          }
+        ],
+        "properties": {
+          "action": {"enum": ["CREATE", "UPDATE", "REMOVE", "CONSOLIDATE", "REGRESSION", "MERGE"]},
+          "kind": {"enum": ["PRODUCT", "LESSON", "CATEGORY", "INSTRUCTIONS"]},
+          "target": {"$ref": "#/$defs/id"},
+          "keep": {"$ref": "#/$defs/id"},
+          "summary": {"$ref": "#/$defs/text", "maxLength": 256},
+          "category": {"type": "string", "maxLength": 256},
+          "content": {"type": "string", "maxLength": 32000},
+          "citation": {"$ref": "#/$defs/text", "maxLength": 512},
+          "evidence": {"$ref": "#/$defs/text"},
+          "quote": {"$ref": "#/$defs/text"},
+          "source": {"$ref": "#/$defs/text"},
+          "justification": {"$ref": "#/$defs/text"},
+          "repositoryRelevance": {"$ref": "#/$defs/text"},
+          "reason": {"$ref": "#/$defs/text"}
+        }
+      }
+    }
+  },
+  "examples": [
+    {"examined": "Compared the testing changes with the recorded decisions.", "checked": [], "tickets": [], "files": [], "findings": [], "generality": {}}
+  ]
+}

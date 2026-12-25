@@ -2,7 +2,10 @@ package org.tubalabs.canai.app.dream;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Predicate;
 import org.tubalabs.canai.app.dream.DreamReviewDbo.State;
 import org.tubalabs.canai.app.report.DreamLog;
 import org.tubalabs.canai.app.report.DreamPostDbo;
@@ -33,15 +36,26 @@ record DreamDecisions(DreamJournal journal, DreamCatalog catalog, DreamLog log) 
   }
 
   void finish(DreamRunDbo run, boolean automatic) throws IOException {
+    finish(run, item -> automatic && item.eligible());
+  }
+
+  void finish(DreamRunDbo run, Predicate<DreamFinding> allowed) throws IOException {
     final boolean complete = journal.complete(run.id());
+    final Set<String> blocked = new HashSet<>();
     for (final DreamReviewDbo review : journal.reviews(run.id())) {
+      if (review.proposal() && review.open()) {
+        blocked.add(review.category());
+      }
       if (review.state() == State.LOGGING) {
         log(review);
+      } else if (review.state() == State.AUTOMATING && !allowed.test(review.finding())) {
+        journal.save(review.transition(State.STALE));
       } else if (review.unfinished()) {
         apply(review, true);
-      } else if (!complete && automatic && run.discovery().isEmpty()
+      } else if (!complete && run.discovery().isEmpty()
           && review.state() == State.PENDING
-          && review.finding().eligible()) {
+          && allowed.test(review.finding())
+          && !blocked.contains(review.category())) {
         apply(decide(review, State.AUTOMATING), false);
       }
     }
@@ -53,11 +67,16 @@ record DreamDecisions(DreamJournal journal, DreamCatalog catalog, DreamLog log) 
   private void apply(DreamReviewDbo intent, boolean recovery) throws IOException {
     final boolean automatic = intent.state() == State.AUTOMATING;
     final DreamFinding item = intent.finding();
-    if (item.action() == DreamFinding.Action.REGRESSION || automatic && !item.eligible()) {
+    final DreamRunDbo run = journal.run(intent.run());
+    if (item.action() == DreamFinding.Action.REGRESSION
+        || item.action() == DreamFinding.Action.MERGE
+        || automatic && !run.task().map(task -> task.approval().allows(item))
+            .orElseGet(item::eligible)) {
       throw new IllegalStateException("Protected finding.");
     }
     final boolean applied = catalog.apply(item, intent.id(), intent.expected(), intent.retained(),
-        recovery, journal.run(intent.run()).discovery().isPresent(), () -> journal.save(intent));
+        recovery, run.discovery().isPresent() || run.task().isPresent()
+            && item.action() == DreamFinding.Action.CREATE, () -> journal.save(intent));
     if (!applied) {
       journal.save(intent.transition(State.STALE));
     } else if (automatic || intent.publicSummary().isPresent()) {

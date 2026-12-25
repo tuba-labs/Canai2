@@ -30,6 +30,14 @@ record DreamEditor(DreamJournal journal, DreamDecisions decisions, MemoryService
     }
     final List<String> names = report.destinations(catalog.listCategories());
     switch (edit.action()) {
+      case ACCEPT_ALL -> {
+        if (!group.approvable().contains(item)) {
+          throw new IllegalArgumentException("Review this finding individually.");
+        }
+        for (final DreamReviewDbo row : group.approvable()) {
+          decisions.decide(row, true);
+        }
+      }
       case REJECT_ALL -> reject(group);
       case REJECT -> {
         if (item.proposal()) {

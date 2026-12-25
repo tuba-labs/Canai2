@@ -41,12 +41,13 @@ public record DreamReviewDbo(UUID run, UUID id, DreamFinding finding, State stat
   }
 
   public enum State {
-    PENDING, MERGED, REGRESSION, REJECTED, DISMISSED, STALE, APPROVING, AUTOMATING,
+    PENDING, CATEGORY_REVIEW, MERGED, REGRESSION, REJECTED, DISMISSED, STALE, APPROVING, AUTOMATING,
     ACCEPTED, LOGGING, AUTOMATIC, UPDATE_KNOWLEDGE, FIX_REGRESSION
   }
 
   public String label() {
     return switch (state) {
+      case CATEGORY_REVIEW -> "Sent to category review";
       case MERGED -> "Merged into " + finding.category();
       case PENDING -> "Needs review";
       case REGRESSION -> "Possible regression";
@@ -56,7 +57,8 @@ public record DreamReviewDbo(UUID run, UUID id, DreamFinding finding, State stat
       case FIX_REGRESSION -> "Resolved · Fix regression";
       case REJECTED -> "Rejected";
       case STALE -> "Skipped · entry changed or conflicting proposal";
-      case ACCEPTED -> publicSummary.isPresent() ? "Accepted for publication" : "Accepted";
+      case ACCEPTED -> publicSummary.isPresent()
+          ? "Accepted for publication" : "Approved by a person";
       case AUTOMATIC -> "Automatically approved";
       default -> "Recording decision";
     };
@@ -71,7 +73,8 @@ public record DreamReviewDbo(UUID run, UUID id, DreamFinding finding, State stat
   }
 
   public boolean proposal() {
-    return finding.kind() == DreamFinding.Kind.CATEGORY;
+    return finding.kind() == DreamFinding.Kind.CATEGORY
+        && finding.action() == DreamFinding.Action.CREATE;
   }
 
   public boolean editable() {
@@ -88,7 +91,7 @@ public record DreamReviewDbo(UUID run, UUID id, DreamFinding finding, State stat
     return state == State.APPROVING || state == State.AUTOMATING || state == State.LOGGING;
   }
 
-  UUID entry() {
+  public UUID entry() {
     return finding.target().orElse(id);
   }
 

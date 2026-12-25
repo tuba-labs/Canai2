@@ -61,8 +61,9 @@ public final class PromptContracts {
             .withUsage().json());
     previousDreams = List.of(dreamContract("dreaming-v1"), dreamContract("dreaming-v2"),
         dreamContract("dreaming-v3"), dreamContract("deep-dream-v1"),
-        dreamContract("deep-dream-v2"));
-    discovery = dreamContract("deep-dream-v3");
+        dreamContract("deep-dream-v2"), dreamContract("dreaming-v4"),
+        dreamContract("deep-dream-v3"));
+    discovery = dreamContract("deep-dream-v4");
     final ReplySchema publication = ReplySchema.read("implementation-v10");
     final ReplySchema first = publication.withWorkflowOutcomes(typed, failure);
     publicationSchemas = List.of(publication.withWorkflowOutcomes(recommended, failure).withUsage(),
@@ -405,7 +406,7 @@ public final class PromptContracts {
     final String suffix = switch (kind) {
       case REWRITE, MERGE -> "-v2";
       case INVESTIGATION_CHAT -> "-v6";
-      case DREAMING -> "-v4";
+      case DREAMING -> "-v5";
       case IMPLEMENTATION -> "-v17";
       default -> "-v1";
     };

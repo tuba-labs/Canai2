@@ -20,6 +20,7 @@
       </div>
       <p class="knowledge-warning" th:if="${blocked}">First decide the
         <a th:href="|#review-${proposal.get().id}|">proposed category</a>.</p>
+      <a th:if="${state == 'CATEGORY_REVIEW'}" th:href="@{/r/{id}/knowledge/merges(id=${board.id})}">Review category merges</a>
       <p th:text="${f.reason}"></p>
       <details class="knowledge-sources">
         <summary>Evidence and original proposal</summary>

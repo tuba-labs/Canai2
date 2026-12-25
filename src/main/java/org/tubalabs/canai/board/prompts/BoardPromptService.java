@@ -208,7 +208,7 @@ public final class BoardPromptService implements PromptGeneratorService {
           ? new PromptTemplate(type, original.origin(), original.text()
               .replaceFirst("(?ms)^## Regular review only\\R.*?(?=^## Findings\\R)", ""))
           : original;
-      final String findings = kind == ReplyKind.DREAMING && !dream.discovery()
+      final String findings = kind == ReplyKind.DREAMING
           ? fragments().productProposalCriteria() + "\n\n" : "";
       return assemble(template, Map.of("dreamEvidence", dream.evidence(),
           "maxFactCharacters", Integer.toString(settings.get().factLimit())),

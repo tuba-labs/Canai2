@@ -1,5 +1,6 @@
 package org.tubalabs.canai.app.dream;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.util.FileSystemUtils;
+import org.tubalabs.canai.board.categories.CategoryScan;
 import org.tubalabs.canai.board.knowledge.DreamFinding.Kind;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
@@ -28,10 +30,21 @@ final class DreamJournal {
     files = new RepositoryFiles(directory.getParent());
   }
 
+  void categories(UUID id, CategoryScan scan) throws IOException {
+    files.writeText(root.resolve(".tickets").resolve(id + ".json"),
+        new ObjectMapper().writeValueAsString(scan));
+  }
+
+  CategoryScan categories(UUID id) throws IOException {
+    return new ObjectMapper().readValue(files.text(root.resolve(".tickets")
+        .resolve(id + ".json")), CategoryScan.class);
+  }
+
   void pin(TicketId ticket, DreamScope scope, boolean automatic,
       Map<String, List<String>> alternateNames) throws IOException {
     write(planPath(ticket), new DreamPlanDbo(ticket, scope.id(), scope.at(), scope.testing(),
-        scope.history(), scope.catalog().revision(), automatic, scope.discovery(), alternateNames));
+        scope.history(), scope.catalog().revision(), automatic, scope.discovery(), alternateNames,
+        scope.task()));
   }
 
   DreamPlanDbo plan(TicketId ticket) throws IOException {
@@ -49,6 +62,21 @@ final class DreamJournal {
   void record(DreamRunDbo run, List<DreamCheckDbo> checks, List<DreamReviewDbo> reviews)
       throws IOException {
     record(run, checks, reviews, List.of());
+  }
+
+  void batch(UUID run, DreamBatchDbo batch) throws IOException {
+    write(root.resolve(".batches").resolve(run.toString())
+        .resolve("%08d.yml".formatted(batch.index())), batch);
+  }
+
+  List<DreamBatchDbo> batches(UUID run) throws IOException {
+    final List<DreamBatchDbo> result = new ArrayList<>();
+    for (final Path file : files.entries(root.resolve(".batches").resolve(run.toString()))) {
+      if (file.getFileName().toString().endsWith(".yml")) {
+        result.add(TicketYaml.read(files, file, DreamBatchDbo.class));
+      }
+    }
+    return result;
   }
 
   DreamJournal pages(UUID run) throws IOException {

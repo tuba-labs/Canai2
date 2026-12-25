@@ -41,6 +41,14 @@
         </div>
       </div>
       <div class="settings-row">
+        <label class="settings-label" for="PRODUCT">Product knowledge</label>
+        <div class="settings-control">
+          <label class="settings-toggle"><input id="PRODUCT" type="checkbox" name="choices" value="PRODUCT"
+                 th:checked="${discoveryChoices?.contains('PRODUCT')}"> Discover product rules</label>
+          <p class="settings-note">Find missing decisions supported by user evidence.</p>
+        </div>
+      </div>
+      <div class="settings-row">
         <label class="settings-label" for="LESSON">Lessons</label>
         <div class="settings-control">
           <label class="settings-toggle"><input id="LESSON" type="checkbox" name="choices" value="LESSON"

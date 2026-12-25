@@ -19,6 +19,7 @@ public record DreamPostDbo(UUID id, Instant at, Action action, Kind kind,
 
   public String metadata() {
     final String verb = switch (action) {
+      case MERGE -> "Merged";
       case CREATE -> "Added";
       case UPDATE -> "Updated";
       case REMOVE -> "Removed";
@@ -31,6 +32,7 @@ public record DreamPostDbo(UUID id, Instant at, Action action, Kind kind,
   public String description() {
     final String subject = kind == Kind.PRODUCT ? "Product knowledge entry" : "Lesson";
     return switch (action) {
+      case MERGE -> "Merged equivalent categories.";
       case CREATE -> "Added a " + subject + " to preserve a reusable finding.";
       case UPDATE -> "Updated a " + subject + " to reflect verified evidence.";
       case REMOVE -> "Retired an obsolete " + subject + ".";

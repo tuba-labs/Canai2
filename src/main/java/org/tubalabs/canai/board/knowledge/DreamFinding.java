@@ -11,7 +11,7 @@ public record DreamFinding(Action action, Kind kind, Optional<UUID> target, Opti
                            String summary, String category, String content, String citation,
                            String evidence, String reason) {
   public enum Action {
-    CREATE, UPDATE, REMOVE, CONSOLIDATE, REGRESSION
+    CREATE, UPDATE, REMOVE, CONSOLIDATE, REGRESSION, MERGE
   }
 
   public enum Kind {
@@ -30,8 +30,10 @@ public record DreamFinding(Action action, Kind kind, Optional<UUID> target, Opti
   }
 
   public DreamFinding {
-    if ((kind == Kind.CATEGORY || kind == Kind.INSTRUCTIONS) && action != Action.CREATE
-        || target.isEmpty() != (action == Action.CREATE)
+    final boolean merge = action == Action.MERGE;
+    if (merge && kind != Kind.CATEGORY
+        || !merge && (kind == Kind.CATEGORY || kind == Kind.INSTRUCTIONS) && action != Action.CREATE
+        || target.isEmpty() != (action == Action.CREATE || merge)
         || keep.isPresent() != (action == Action.CONSOLIDATE)
         || keep.isPresent() && keep.equals(target)
         || action == Action.REGRESSION && kind != Kind.PRODUCT
@@ -39,7 +41,7 @@ public record DreamFinding(Action action, Kind kind, Optional<UUID> target, Opti
         || citation.isBlank() || evidence.isBlank() || reason.isBlank()) {
       throw new IllegalArgumentException("Invalid dream finding.");
     }
-    if (action == Action.CREATE || action == Action.UPDATE) {
+    if (merge || action == Action.CREATE || action == Action.UPDATE) {
       MemoryCategoryName.require(category);
       if (content.isBlank()) {
         throw new IllegalArgumentException("Missing replacement text.");

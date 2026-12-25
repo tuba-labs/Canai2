@@ -32,6 +32,8 @@ final class KnowledgeSuggestions {
       }
       case "dreaming-v4", "deep-dream-v3" -> discard(reply.path("findings"),
           item -> excluded(item, version.equals("deep-dream-v3")));
+      case "dreaming-v5", "deep-dream-v4" -> discard(reply.path("findings"),
+          item -> excluded(item, false, true));
       default -> { } // Saved replies keep their original requirements.
     }
   }
@@ -43,6 +45,10 @@ final class KnowledgeSuggestions {
   }
 
   private static boolean excluded(JsonNode item, boolean discovery) {
+    return excluded(item, discovery, false);
+  }
+
+  private static boolean excluded(JsonNode item, boolean discovery, boolean additions) {
     final String action = item.path("action").asText();
     final String kind = item.path("kind").asText();
     if (discovery && !action.equals("CREATE")) {
@@ -53,8 +59,8 @@ final class KnowledgeSuggestions {
       return true;
     }
     if (kind.equals("PRODUCT")) {
-      return discovery || action.equals("CREATE")
-          || action.equals("UPDATE") && !supported(Kind.PRODUCT, item);
+      return discovery || !additions && action.equals("CREATE")
+          || (action.equals("UPDATE") || action.equals("CREATE")) && !supported(Kind.PRODUCT, item);
     }
     return kind.equals("LESSON") && (action.equals("CREATE") || action.equals("UPDATE"))
         && !supported(Kind.LESSON, item);
