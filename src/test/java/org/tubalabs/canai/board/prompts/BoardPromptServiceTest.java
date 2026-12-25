@@ -484,6 +484,37 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     }
   }
 
+  private static void assertMediaCapture(String text) {
+    assertThat(text.replaceAll("\\s+", " ")).containsOnlyOnce("## Screenshots and video")
+        .contains("During implementation and testing, use an isolated session",
+            "Leave the user's saved preferences unchanged",
+            "Before capture, select the app's dark theme and confirm it's active",
+            "If unavailable, use the app's normal appearance",
+            "Test and document other themes as the task requires",
+            "In videos, include relevant app audio (especially gameplay sounds)",
+            "from an isolated, public-safe source",
+            "Omit audio only if irrelevant or unsafe to isolate",
+            "Never record microphones, system audio, other apps or private content")
+        .doesNotContain("When sound helps", "optional Opus", "silent VP8", "mic or audio");
+  }
+
+  @Test
+  void sequentialItemsKeepCaptureGuidanceAndDeferPublication() throws IOException {
+    final TicketDraft draft = new TicketDraft("Units", "Check each\n## Ordered subtasks\nMenu",
+        TicketPriority.HIGH, true, ENGINE, ENGINE).toBuilder().type(TicketType.SEQUENTIAL).build();
+    final TicketDbo ticket = store.register(draft, List.of(), List.of(), List.of(), "Editor");
+    final PromptInput.Saved input = new PromptInput.Saved(ticket.id());
+    for (final PromptType type : List.of(PromptType.IMPLEMENTATION,
+        PromptType.IMPLEMENTATION_RESUME)) {
+      final RenderedPrompt rendered = prompts.render(type, input);
+      assertMediaCapture(rendered.text());
+      assertThat(rendered.contract().sequential()).isTrue();
+      assertThat(rendered.text()).contains(rendered.contract().description(), "Return continue",
+              "Leave Git writes", "combined verification", "Return screenshots")
+          .doesNotContain("## Public development report", "git push origin", "no_changes");
+    }
+  }
+
   @Test
   void rendersAllRegisteredOperationsWithoutExecutionOrTicketWrites() throws Exception {
     final TicketDbo ticket = create();
@@ -566,14 +597,13 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       if (type == PromptType.IMPLEMENTATION || type == PromptType.IMPLEMENTATION_RESUME
           || type == PromptType.MERGE
           || type == PromptType.MERGE_RESUME) {
-        assertThat(text).containsOnlyOnce("## Screenshots and video")
-            .contains("dark theme in an isolated session", "before taking screenshots",
-                "recording video", "saved preferences unchanged", "no dark theme",
-                "relevant app audio", "Never record a microphone, system audio",
-                "silent if sound is irrelevant");
-        if (type == PromptType.IMPLEMENTATION || type == PromptType.IMPLEMENTATION_RESUME) {
-          assertThat(text).contains("optional Opus app audio", "16 MiB including audio")
-              .doesNotContain("silent VP8", "mic or audio");
+        assertMediaCapture(text);
+        if (type.integratesTesting()) {
+          assertThat(text.replaceAll("\\s+", " ")).contains("Optional VP8 demo.webm",
+              "Max 30 s, 1280×720, 30 fps, 16 MiB including audio",
+              "Use Opus for audio (one mono or stereo track at 48 kHz)");
+        } else {
+          assertThat(text).doesNotContain("## Public development report");
         }
       } else {
         assertThat(text).doesNotContain("## Screenshots and video");
@@ -714,9 +744,10 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         .contains("implementation-v17", "proposedProductKnowledge", "lessons", "human review",
             "report.excitement", "UNEXCITING", "AVERAGE", "EXCITING", "bug fixes",
             "exactly one `category`", "list_categories",
-            "each check or command, its result and scope", "remaining verification gaps",
-            "checks covering the final content", "checks run before later edits",
-            "which checks you reran", "published revision",
+            "Without source changes (including proposals alone), skip Git and return no_changes.",
+            "changes, issues and the scope and result of each check or command",
+            "Separate checks covering final content from those run before later edits",
+            "Explain those edits, which checks you reran or skipped", "remaining verification gaps",
             "CANAI_REPORT_DIR", "report", "product users",
             "dark-theme verification screenshots and video for the development blog",
             "Check for duplicates", "Lessons are advisory",
@@ -726,7 +757,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
             "Code disagreement alone may be a regression", "individual human confirmation",
             "why the conditions that made the advice useful no longer apply")
         .doesNotContain("proposedMemories", "proposedTestableGoals", "addCategories",
-            "removeCategories"));
+            "removeCategories", "skip Git and report", "published revision"));
     assertThat(next).startsWith(first.substring(0, first.indexOf(ticket.id().value())));
     prompts.templates().save(PromptType.DESIGN, "Static $$ cost\n  ${ticket.title}\n## end");
     final RenderedPrompt custom = prompts.render(PromptType.DESIGN,
