@@ -66,6 +66,16 @@
           </p>
         </dd>
       </dl>
+      <div class="settings-row">
+        <label class="settings-label" for="trust-codex">Trust this repository in Codex</label>
+        <div class="settings-control">
+          <div class="settings-toggle">
+            <input type="checkbox" id="trust-codex" name="trustCodex" value="true"
+                   th:checked="${trustCodex == true}" aria-describedby="codex-trust-help">
+          </div>
+          <p th:replace="~{fragments/board-settings :: trustHelp}"></p>
+        </div>
+      </div>
     </section>
     <div class="connection-feedback" hidden>
       <div class="connection-line">

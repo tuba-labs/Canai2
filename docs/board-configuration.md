@@ -23,6 +23,33 @@ in the runtime directory. On upgrade Canai ignores all old board intervals,
 even when every board used the same values. The next board settings save
 omits these values and preserves the board's Problems mode.
 
+## Local Codex project trust
+
+Leave **Trust this repository in Codex** unchecked when connecting a board
+to keep existing trust decisions unchanged. Canai-managed MCP access works
+without project trust. **Install MCP configuration** is a separate action
+that publishes repository configuration for independent sessions.
+
+Only trust repositories you consider safe. Project trust lets Codex load
+repository-defined MCP servers, hooks, rules and other configuration.
+Hooks can execute commands. In **Board settings > General**, use **Codex
+project trust** to grant or revoke trust for the source checkout and ticket
+workspaces, including checkouts reused for later tickets. Start a new Codex
+session to pick up changes.
+
+Canai edits [project trust levels](https://developers.openai.com/codex/config-reference/)
+in the server account's `$CODEX_HOME/config.toml` (by default
+`~/.codex/config.toml`). Preserve the `canai-trust` comments when editing this
+file. They identify which settings Canai owns and which previous decisions to
+restore. Revoking board trust stops automatic grants and leaves independent
+trust in place. If another editor removes the comments, review any remaining
+project entries manually.
+
+If trust fails during connection, the board is already registered. Check
+the local file's syntax and write permissions. Use a regular file with a
+separate `[projects."<path>"]` table and a plain `trust_level` line for each
+project. Reopen Board settings to retry.
+
 ## Retired prompt files
 
 Follow the [offline upgrade check](ticket-events.md#verify-the-implementation-workflow-upgrade)

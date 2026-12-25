@@ -68,6 +68,7 @@ class BoardConnectionTest {
   @DynamicPropertySource
   static void useTemporaryRuntime(DynamicPropertyRegistry properties) {
     properties.add("CANAI_RUNTIME_DIR", runtime::toString);
+    properties.add("CODEX_HOME", () -> runtime.resolve("codex").toString());
   }
 
   @Test
@@ -139,6 +140,14 @@ class BoardConnectionTest {
     final MockHttpSession session = (MockHttpSession) page.getRequest().getSession(false);
     final String token = (String) page.getModelAndView().getModel().get("connectionToken");
 
+    final String html = page.getResponse().getContentAsString();
+    assertThat(html).contains("Trust this repository in Codex", "Hooks can execute commands",
+        "Canai-managed MCP access works without project trust");
+    assertThat(html.substring(html.indexOf("id=\"trust-codex\"")).split(">", 2)[0])
+        .doesNotContain("checked");
+    final Path config = Files.createDirectories(runtime.resolve("codex")).resolve("config.toml");
+    final String before = "[projects.'existing']\ntrust_level = 'trusted'\n";
+    Files.writeString(config, before);
     mvc.perform(post("/boards")
             .session(session)
             .param("connectionToken", token)
@@ -148,6 +157,7 @@ class BoardConnectionTest {
             .param("gitPath", gitUrl))
         .andExpect(status().is3xxRedirection())
         .andExpect(redirectedUrl("/r/team-board/setup"));
+    assertThat(Files.readString(config)).isEqualTo(before);
     final BoardBaseDbo connected = boards.find("team-board").orElseThrow();
     assertThat(boards.remote(connected).token()).contains(access);
     verify(githubApp, never()).authorizePublication(any());
@@ -177,7 +187,8 @@ class BoardConnectionTest {
 
     final String stream = mvc.perform(post("/boards").session(session)
             .param("connectionToken", token).param("progress", "true")
-            .param("name", "Review").param("gitPath", gitUrl).accept(MediaType.APPLICATION_NDJSON))
+            .param("trustCodex", "true").param("name", "Review").param("gitPath", gitUrl)
+            .accept(MediaType.APPLICATION_NDJSON))
         .andExpect(status().isOk())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_NDJSON))
         .andReturn().getResponse().getContentAsString();
@@ -187,6 +198,8 @@ class BoardConnectionTest {
             "\"path\":\"/r/review/setup\"")
         .doesNotContain(gitUrl, "fixture-app-token", token, ".connecting-");
     assertThat(boards.find("review")).isPresent();
+    assertThat(Files.readString(config)).startsWith(before).contains("review", "checkout",
+        "trust_level = \"trusted\"").doesNotContain("team-board");
     mvc.perform(get("/r/team-board/"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString(

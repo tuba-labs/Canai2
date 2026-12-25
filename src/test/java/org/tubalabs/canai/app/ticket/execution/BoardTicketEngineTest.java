@@ -105,6 +105,7 @@ import org.tubalabs.canai.app.restart.RestartAdmission.Phase;
 import org.tubalabs.canai.app.restart.WorkSettingsDbo;
 import org.tubalabs.canai.app.restart.WorkSettingsService;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
+import org.tubalabs.canai.app.settings.BoardProjectTrust;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.HealthSettingsDbo;
 import org.tubalabs.canai.app.settings.ManualTestHookSuccesses;
@@ -218,6 +219,7 @@ import org.tubalabs.canai.integration.ai.activity.ActivityInterval;
 import org.tubalabs.canai.integration.ai.activity.ActivityInterval.Source;
 import org.tubalabs.canai.integration.ai.activity.AgentActivity;
 import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
+import org.tubalabs.canai.integration.ai.codex.trust.CodexTrust;
 import org.tubalabs.canai.integration.ai.export.ExportStorage;
 import org.tubalabs.canai.integration.ai.preparation.Preparation;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
@@ -306,6 +308,7 @@ class BoardTicketEngineTest {
   Path home;
   private FileSystem boardFiles;
   private CanaiRuntimeDirectory runtime;
+  private BoardProjectTrust trust;
   private BoardBaseService boards;
   private BoardBaseDbo board;
   private BoardTicketManager tickets;
@@ -406,6 +409,9 @@ class BoardTicketEngineTest {
         .forRequest(eq(ReplyKind.IMPLEMENTATION), any(), any());
     prompts = new BoardPromptManager(new AppPromptService(runtime, catalog), tickets,
         memories, settings, catalog, contracts, harnesses);
+    trust = test.getTags().contains("codex-trust")
+        ? new BoardProjectTrust(runtime, boards, new CodexTrust(home.toString(), ""))
+        : mock(BoardProjectTrust.class);
     merges = mock(GitMerges.class);
     if (test.getTags().contains("merge-evidence")) {
       return;
@@ -455,22 +461,22 @@ class BoardTicketEngineTest {
     yolo = new YoloApproval(settings, prompts);
     final TicketSource sources = new TicketSource(git, dependencies);
     final TicketWorkspace workspaces = new TicketWorkspace(runtime, git, attempts, hooks,
-        new WorkspacePools(runtime, settings), media);
+        new WorkspacePools(runtime, settings), media, trust);
     workflow = new BoardTicketWorkflow(boards, new TicketMaintenance(attempts, operations, approvals),
         new TicketYolo(attempts, yolo, history), new TicketDreaming(attempts, dreams),
         new TicketHealth(attempts, prompts, boards, settings),
         new TicketDesign(attempts, history, hooks),
-        new TicketFeatureTest(attempts, history, runtime, snapshots),
+        new TicketFeatureTest(attempts, history, runtime, snapshots, trust),
         new TicketImplementation(workspaces, history, hooks, sources, handoff, knowledge, files),
         cancellation,
         new TicketIntegration(boards, settings, merges, attempts, history,
             new MergeVerification(prompts),
             publication,
-            runtime, dependencies, progress),
-        new ReleasePreparation(boards, settings, merges, hooks, runtime),
+            runtime, dependencies, progress, trust),
+        new ReleasePreparation(boards, settings, merges, hooks, runtime, trust),
         workspaces, dependencies,
         new TicketRepairWorker(boards, prompts, runner, runtime, git, merges, dependencies,
-            new BuildRepair(hooks, new ResourceLeaseManager(settings), progress)), attempts);
+            new BuildRepair(hooks, new ResourceLeaseManager(settings), progress), trust), attempts);
     queue = new BoardTicketQueue(boards, tickets, settings, harnesses, readiness,
         dependencies);
   }
@@ -1433,6 +1439,25 @@ class BoardTicketEngineTest {
     launch.verify(git).verifyImplementation(any(), any());
     launch.verify(harness).start(any());
     assertThat(store.input().current(id)).isPresent();
+  }
+
+  @Test
+  @Tag("native-filesystem")
+  @Tag("codex-trust")
+  void inheritsProjectTrustOnOpenAndStopsOnRevocation() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    final Path config = home.resolve("config.toml");
+    assertThat(trust.change(board, true)).isTrue();
+    when(harness.start(any())).thenAnswer(call -> completed(QUESTION));
+    run(next(""));
+    assertThat(Files.readString(config)).contains(id.value(), "workspace");
+    final TicketInputDbo input = store.input().current(id).orElseThrow();
+    assertThat(trust.change(board, false)).isTrue();
+    store.input().answer(id, input.ticketVersion(), input.id(), "North");
+    run(next(""));
+    verify(harness, times(2)).start(any());
+    assertThat(Files.readString(config)).doesNotContain("trust_level");
   }
 
   @Test
@@ -6704,7 +6729,7 @@ class BoardTicketEngineTest {
     assertThat(initial.release().targetBranch()).isEqualTo("canai-rc/" + id);
     final ObjectMapper json = new ObjectMapper();
     final CandidateRegression regression = new CandidateRegression(boards, merges,
-        new HarnessRegistry(List.of(harness)), runs, runtime, json);
+        new HarnessRegistry(List.of(harness)), runs, runtime, json, mock(BoardProjectTrust.class));
     when(harness.start(any())).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
       assertThat(request.prompt()).contains(BASE, first.value(), later.value());
