@@ -10,16 +10,17 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 
 record TicketInvalidReplyView(TicketInvalidReplyDbo failure, TicketSubState step,
-                              boolean archived) {
+                              boolean archived, boolean correctable) {
   static Optional<TicketInvalidReplyView> find(TicketGitRepoStorage store, TicketDbo ticket,
       List<TicketTransitionDbo> changes) {
     if (ticket.status() == TicketStatus.DONE && !changes.isEmpty()) {
       return changes.getLast().failedRun().flatMap(archive ->
           store.prompts().invalidReply(ticket.id(), archive.exchange())
-              .map(failure -> new TicketInvalidReplyView(failure, archive.step(), true)));
+              .map(failure -> new TicketInvalidReplyView(failure, archive.step(), true, false)));
     }
     return store.prompts().currentInvalidReply(ticket.id()).map(failure ->
-        new TicketInvalidReplyView(failure, ticket.ticketSubState().orElseThrow(), false));
+        new TicketInvalidReplyView(failure, ticket.ticketSubState().orElseThrow(), false,
+            store.prompts().find(ticket.id(), failure.id()).orElseThrow().correctable()));
   }
 
   public String stage() {

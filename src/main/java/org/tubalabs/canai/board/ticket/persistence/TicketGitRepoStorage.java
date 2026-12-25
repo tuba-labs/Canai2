@@ -50,6 +50,7 @@ import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationService;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentService;
 import org.tubalabs.canai.board.ticket.design.TicketRunningDesignService;
+import org.tubalabs.canai.board.ticket.evidence.EvidenceText;
 import org.tubalabs.canai.board.ticket.health.CodeHealthDbo;
 import org.tubalabs.canai.board.ticket.health.HealthBatchDbo;
 import org.tubalabs.canai.board.ticket.history.ManualHookDbo;
@@ -242,12 +243,13 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         documents.promptRequests());
     final FilePromptDiagnostics diagnostics = new FilePromptDiagnostics(
         new ChildRecords<>(board, documents.diagnostics()));
+    final ChildRecords<TicketInvalidReplyDbo> invalidReplies =
+        new ChildRecords<>(board, documents.invalidReplies());
     final FilePromptResponses responses = new FilePromptResponses(board, requests,
-        documents.promptResponses(), diagnostics, pricing, activities);
+        documents.promptResponses(), diagnostics, pricing, activities, invalidReplies);
     publications = new PublicationFailures(new ChildRecords<>(board, documents.publications()));
     prompts = new FilePromptRequests(board, requests, responses, diagnostics,
-        new ChildRecords<>(board, documents.invalidReplies()),
-        new ChildRecords<>(board, documents.workFailures()), publications.records());
+        invalidReplies, new ChildRecords<>(board, documents.workFailures()), publications.records());
     retries = new FilePromptRetries(board, prompts, publications,
         new ChildRecords<>(board, documents.retryRequests()));
     promptResponses = responses;
@@ -565,6 +567,42 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     });
   }
 
+  /** Reserve the attempt before submission. Never expose a transient automatic failure. */
+  public TicketPromptRequestDbo startCorrection(TicketInvalidReplyDbo failure,
+      Optional<TicketDiagnosticDbo> automatic, String message) {
+    final TicketId id = failure.ticketId();
+    return board.at(id, dir -> {
+      final UUID exchange = failure.id();
+      final TicketMetadata current = board.metadata(dir);
+      final TicketPromptRequestDbo prior = prompts.find(id, exchange).orElseThrow();
+      if (!prior.correctable() || automatic.isPresent() && (prior.correctionOf().isPresent()
+          || current.version() != failure.ticketVersion() || !currentReply(id, exchange))
+          || automatic.isEmpty() && currentRetry(id).filter(retry -> retry.id().equals(exchange))
+              .flatMap(TicketRetryDbo::guidance).isEmpty()) {
+        throw new TicketOptimisticLockingException("The reply to correct has changed.");
+      }
+      final UUID original = prior.correctionOf().orElse(exchange);
+      final TicketPromptRequestDbo request = prior.toBuilder().id(UUID.randomUUID())
+          .correctionOf(Optional.of(original)).message(message).timestamp(nextWorkTime(id)).build();
+      final Optional<TicketKnowledgeContextDbo> context = knowledgeContexts.find(id, original);
+      try (final TicketWrite write = board.writes().begin(id, dir)) {
+        if (automatic.isPresent()) {
+          prompts.stageInvalid(write, failure, automatic.get());
+        }
+        board.stageReadiness(write, dir, false);
+        prompts.stageInitial(write, id,
+            List.of(new TicketPromptAttempt(request, Optional.empty())));
+        if (context.isPresent()) {
+          final TicketKnowledgeContextDbo saved = context.get();
+          knowledgeContexts.stage(write, new TicketKnowledgeContextDbo(id, request.id(),
+              saved.revisions(), saved.supplied()), Optional.empty());
+        }
+        write.update();
+      }
+      return request;
+    });
+  }
+
   private OffsetDateTime nextWorkTime(TicketId id) {
     final OffsetDateTime next = prompts.nextTime(id);
     return input.history(id).stream().flatMap(round -> round.resumedAt().stream())
@@ -662,12 +700,28 @@ public final class TicketGitRepoStorage implements ProblemProvider {
 
   public TicketRetryDbo retryInvalidReply(TicketId id, long version, UUID exchange,
       String confirmation) {
+    return retryInvalidReply(id, version, exchange, confirmation, Optional.empty());
+  }
+
+  public TicketRetryDbo retryInvalidReply(TicketId id, long version, UUID exchange,
+      String confirmation, Optional<String> guidance) {
+    if (guidance.filter(text -> !EvidenceText.withoutCredentials(text).equals(text)).isPresent()) {
+      throw new InvalidFeedbackField("guidance", "Remove credentials from the instructions.");
+    }
+    if (guidance.filter(String::isBlank).isPresent()) {
+      throw new InvalidFeedbackField("guidance", "Enter instructions for correcting the reply.");
+    }
     return board.at(id, dir -> currentRetry(id)
-        .filter(retry -> retry.id().equals(exchange) && retry.ticketVersion() == version + 1)
+        .filter(retry -> retry.id().equals(exchange) && retry.ticketVersion() == version + 1
+            && retry.guidance().equals(guidance))
         .orElseGet(() -> {
           requireFailure(id, version, exchange);
+          final TicketPromptRequestDbo request = prompts.find(id, exchange).orElseThrow();
+          if (metadata(id).ready() || guidance.isPresent() && !request.correctable()) {
+            throw new TicketOptimisticLockingException("This reply cannot be corrected.");
+          }
           return recoveries.retry(id, exchange, confirmation,
-              () -> retries.queue(prompts.find(id, exchange).orElseThrow()));
+              () -> retries.queue(request, guidance));
         }));
   }
 

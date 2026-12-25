@@ -134,10 +134,16 @@
           <dt>Verification</dt><dd th:text="${row.repair.result}"></dd>
         </th:block>
       </th:block>
+      <th:block th:if="${request.correctionOf.isPresent()}">
+        <dt>Correction of</dt><dd><code th:text="${request.correctionOf.get()}"></code></dd>
+      </th:block>
       <th:block th:if="${row.retryOf != null}">
         <dt>Retry of</dt><dd><code th:text="${row.retryOf}"></code></dd>
       </th:block>
       <th:block th:if="${row.retry != null}">
+        <th:block th:if="${row.retry.guidance.isPresent()}">
+          <dt>Instructions</dt><dd th:text="${row.retry.guidance.get()}"></dd>
+        </th:block>
         <dt>Retry queued</dt><dd th:text="${row.retry.queuedAt}"></dd>
       </th:block>
       <dt>Requested engine</dt><dd th:text="${row.requested()}"></dd>

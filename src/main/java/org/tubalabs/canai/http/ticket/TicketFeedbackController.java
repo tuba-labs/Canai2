@@ -261,6 +261,20 @@ class TicketFeedbackController {
         Optional.of(new FeedbackDraft("comment", version, Map.of("comment", comment), files)));
   }
 
+  @PostMapping("/invalid-reply/{exchangeId}/correct")
+  String correctReply(@PathVariable String id, @PathVariable String ticketId,
+      @PathVariable UUID exchangeId, @RequestParam long version,
+      @RequestParam(defaultValue = "") String guidance,
+      @RequestParam(defaultValue = "") String recoveryConfirmation,
+      @RequestParam(defaultValue = "") String ticketToken, HttpSession session,
+      RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, ticketToken, "Reload the ticket before correcting the reply.");
+    return change(id, ticketId, "#invalid-reply", "Reply correction queued.", redirect,
+        (store, key) -> store.retryInvalidReply(key, version, exchangeId, recoveryConfirmation,
+            Optional.of(guidance)), false, Optional.of(new FeedbackDraft("correct-" + exchangeId,
+                version, Map.of("guidance", guidance), false)));
+  }
+
   @PostMapping("/invalid-reply/{exchangeId}/{decision:retry|archive}")
   String failedReply(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,
       @PathVariable("exchangeId") String exchange, @PathVariable("decision") String decision,

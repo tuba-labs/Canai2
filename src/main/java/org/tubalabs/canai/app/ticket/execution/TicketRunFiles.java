@@ -18,7 +18,6 @@ import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
-import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
 /** Derive paths from local run identity, including when recovering a saved reply. */
@@ -47,16 +46,17 @@ record TicketRunFiles(CanaiRuntimeDirectory runtime) {
     }
   }
 
-  HarnessRequest classification(TicketPromptRequestDbo request) {
-    final Path run = runtime.runs().resolve("classification").resolve(request.id().toString());
+  HarnessRequest textOnly(TicketPromptRequestDbo request) {
+    final Path run = runtime.runs().resolve(request.correctionOf().isPresent()
+        ? "correction" : "classification").resolve(request.id().toString());
     final Path empty = run.resolve("empty");
     try {
       new RepositoryFiles(runtime.path()).createDirectories(run);
       Files.createDirectory(empty);
       return new HarnessRequest(request.requestedEngine(), request.message(), empty, run)
-          .toBuilder().operation(PromptType.TICKET_CLASSIFICATION.operation()).build();
+          .toBuilder().operation(HarnessRequest.Operation.TEXT_ONLY).build();
     } catch (final IOException e) {
-      throw new AgentException("Cannot prepare the classification workspace.", e);
+      throw new AgentException("Cannot prepare the isolated text workspace.", e);
     }
   }
 
@@ -78,7 +78,9 @@ record TicketRunFiles(CanaiRuntimeDirectory runtime) {
   }
 
   Path report(BoardBaseDbo board, TicketPromptRequestDbo request) {
-    return HarnessRequest.reportDirectory(directory(board, request));
+    final Path run = directory(board, request);
+    return HarnessRequest.reportDirectory(request.correctionOf()
+        .map(original -> run.resolveSibling(original.toString())).orElse(run));
   }
 
   Path directory(BoardBaseDbo board, TicketPromptRequestDbo request) {

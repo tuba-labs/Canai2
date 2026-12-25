@@ -15,6 +15,7 @@ import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocument;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketRecordStore;
 import org.tubalabs.canai.board.ticket.prompts.TicketDiagnosticDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketInvalidReplyDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
@@ -31,11 +32,14 @@ public final class FilePromptResponses implements TicketPromptResponseService {
   private final ChildRecords<TicketPromptRequestDbo> requests;
   private final ChildRecords<TicketPromptResponseDbo> records;
   private final Pricing pricing;
+  private final ChildRecords<TicketInvalidReplyDbo> invalidReplies;
   private final ChildRecords<TicketActivityDbo> activities;
 
   public FilePromptResponses(TicketRecordStore board, ChildRecords<TicketPromptRequestDbo> requests,
       TicketDocument<TicketPromptResponseDbo> document, FilePromptDiagnostics diagnostics,
-      Pricing pricing, ChildRecords<TicketActivityDbo> activities) {
+      Pricing pricing, ChildRecords<TicketActivityDbo> activities,
+      ChildRecords<TicketInvalidReplyDbo> invalidReplies) {
+    this.invalidReplies = invalidReplies;
     this.activities = activities;
     this.pricing = pricing;
     this.diagnostics = diagnostics;
@@ -73,10 +77,19 @@ public final class FilePromptResponses implements TicketPromptResponseService {
       final boolean blocked = !response.successfullyCalled() && request.type() != PromptType.CANCEL
           && ticket.ticketSubState().filter(step -> FilePromptRequests.matchesStep(request.type(),
               step)).isPresent();
-      final Optional<FilePromptDiagnostics.Evidence> evidence = intervals.isEmpty()
-          || !WorkStage.counts(request.type()) ? Optional.empty()
-          : Optional.of(write -> stageActivities(write, request, ticket.responseVersion() + 1,
-              response.timing().orElseThrow(), intervals));
+      final boolean interrupted = blocked && request.correctionOf().isPresent();
+      final boolean measured = !intervals.isEmpty() && WorkStage.counts(request.type());
+      final Optional<FilePromptDiagnostics.Evidence> evidence = !interrupted && !measured
+          ? Optional.empty() : Optional.of(write -> {
+            if (interrupted) {
+              invalidReplies.stage(write, new TicketInvalidReplyDbo(ticket.id(), request.id(),
+                  ticket.version(), response.message()), Optional.empty());
+            }
+            if (measured) {
+              stageActivities(write, request, ticket.responseVersion() + 1,
+                  response.timing().orElseThrow(), intervals);
+            }
+          });
       return diagnostics.update(dir, records, priced(request.requestedEngine(), response),
           Optional.empty(), response.id(), diagnostic, blocked, evidence);
     });

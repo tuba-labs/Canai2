@@ -16,6 +16,8 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus.Running.Substates;
 import org.tubalabs.canai.board.ticket.history.TicketTimeDbo.Phase;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
+import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
 import org.tubalabs.canai.board.ticket.work.TicketLeaseDbo;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace.Checkout;
 
@@ -68,6 +70,21 @@ class BoardTicketWorkflow {
     TicketExecution.checkInterrupted();
     if (execution.ticket().version() != expected.version() || repairs.process(execution)) {
       return;
+    }
+    if (expected.status() == TicketStatus.RUNNING && execution.recovered().isEmpty()) {
+      final Optional<TicketRetryDbo> guided = execution.store().currentRetry(expected.id())
+          .filter(retry -> retry.guidance().isPresent());
+      if (guided.isPresent()) {
+        final Optional<Result> result = attempts.guided(execution, guided.orElseThrow());
+        if (result.isPresent()) {
+          run(new TicketExecution(execution.board(), execution.store(), execution.lease(),
+              execution.service(), result), execution.ticket().metadata());
+        }
+        return;
+      }
+      if (!expected.ready() && interruptedCorrection(execution)) {
+        return;
+      }
     }
     final Path board = boards.checkoutDirectory(execution.board());
     final TicketDbo ticket;
@@ -123,6 +140,23 @@ class BoardTicketWorkflow {
         integration.run(execution.preparation().next(execution), board);
       }
     }
+  }
+
+  private static boolean interruptedCorrection(TicketExecution execution) {
+    final Optional<TicketPromptRequestDbo> pending =
+        TicketStepHistory.latest(execution, execution.ticket())
+            .filter(item -> item.request().correctionOf().isPresent() && item.response().isEmpty())
+            .flatMap(item -> execution.store().prompts().find(execution.id(), item.request().id()));
+    if (pending.isEmpty()) {
+      return false;
+    }
+    final TicketPromptRequestDbo request = pending.get();
+    final AttemptDiagnostics attempt = new AttemptDiagnostics(execution.id(), request.id(),
+        execution.ticket().ticketSubState().orElseThrow(), Optional.empty(), Optional.empty());
+    execution.record(TicketHarnessRunner.failed(request, "Correction interrupted before a reply "
+        + "was saved. Review the original reply before retrying."),
+        Optional.of(HarnessFailure.RUN.diagnostic(attempt)));
+    return true;
   }
 
   private static boolean starting(TicketExecution execution, TicketMetadata expected) {

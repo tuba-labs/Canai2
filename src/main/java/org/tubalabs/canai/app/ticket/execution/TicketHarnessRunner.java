@@ -120,10 +120,32 @@ public class TicketHarnessRunner {
         List<ActivityInterval> intervals);
   }
 
+  boolean supportsCorrection(TicketPromptRequestDbo request) {
+    return harnesses.find(request.requestedEngine().harness())
+        .filter(Harness::enabled).filter(Harness::supportsTextOnly).isPresent();
+  }
+
+  String correct(TicketExecution execution, TicketPromptRequestDbo request,
+      AttemptDiagnostics attempt) {
+    request.correctionOf().orElseThrow();
+    final Completion completion = invoke(execution.board(), request, Access.READ_ONLY,
+        (response, failure, intervals) -> execution.record(response,
+            failure.map(reason -> reason.diagnostic(attempt)), intervals),
+        execution::track, () -> files.textOnly(request), Optional.empty(), Optional.empty(),
+        Attempt.ticket(execution.board().id(), request));
+    final HarnessResult result = completion.result();
+    execution.record(new TicketPromptResponseDbo(request.ticketId(), request.id(), true,
+        result.response(), completion.finished(), result.usedEngine(), result.usage(),
+        Optional.empty(), completion.measurement().map(RunMeasurement::timing)),
+        Optional.empty(), completion.measurement().map(RunMeasurement::intervals)
+            .orElseGet(List::of));
+    return result.response();
+  }
+
   TicketPromptResponseDbo classify(TicketExecution execution, TicketPromptRequestDbo request) {
     final Completion completion = invoke(execution.board(), request, Access.READ_ONLY,
         (response, failure, intervals) -> execution.record(response), execution::track,
-        () -> files.classification(request), Optional.empty(), Optional.of(execution),
+        () -> files.textOnly(request), Optional.empty(), Optional.of(execution),
         Attempt.ticket(execution.board().id(), request));
     final HarnessResult result = completion.result();
     return new TicketPromptResponseDbo(request.ticketId(), request.id(), true,
@@ -189,7 +211,8 @@ public class TicketHarnessRunner {
       } else {
         final Harness harness = harnesses.find(request.requestedEngine().harness())
             .filter(Harness::enabled)
-            .filter(candidate -> request.type() != PromptType.DREAMING
+            .filter(candidate -> request.correctionOf().isPresent()
+                || request.type() != PromptType.DREAMING
                 && request.type() != PromptType.CODE_HEALTH || candidate.supportsBoardMcp())
             .filter(candidate -> access != Access.REPOSITORY_CLEANUP
                 || candidate.supportsRepositoryCleanup())

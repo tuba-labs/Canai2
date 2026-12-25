@@ -1073,6 +1073,125 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  @Tag("native-runtime")
+  void correctsPublishedGoalOnceWithOriginalEvidenceAndImages() throws IOException {
+    doCallRealMethod().when(contracts).forRequest(any(), any(), any());
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = aiTicket(store);
+    final UUID goal = store.goals().add(id, 0, "Tester", "Verify region").id();
+    final UUID wrong = UUID.randomUUID();
+    final String result = """
+        {"goalId":"%s","verdict":"PASSED","comment":"Opened settings","observed":"Oslo"}
+        """.formatted(goal);
+    final String corrected = reviewed(published(withGoals(result), HEAD), SOURCE, BASE)
+        .replace("\"images\":[]", "\"images\":[{\"file\":\"region.png\",\"alt\":\"Region\"}]");
+    final String invalid = corrected.replace(goal.toString(), wrong.toString());
+    when(harness.supportsTextOnly()).thenReturn(true);
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      if (request.operation() == HarnessRequest.Operation.IMPLEMENTATION) {
+        ImageIO.write(new BufferedImage(5, 5, BufferedImage.TYPE_INT_RGB), "png",
+            request.reportDirectory().orElseThrow().resolve("region.png").toFile());
+        return completed(invalid);
+      }
+      assertThat(request.operation()).isEqualTo(HarnessRequest.Operation.TEXT_ONLY);
+      assertThat(request.access()).isEqualTo(Access.READ_ONLY);
+      assertThat(request.workspace()).isEmptyDirectory();
+      assertThat(request.mcp()).isEmpty();
+      assertThat(request.thread()).isEmpty();
+      assertThat(request.reportDirectory()).isEmpty();
+      assertThat(request.prompt()).contains(invalid, "Verify region", "Missing goalId " + goal,
+          "goalResults[0].goalId unexpected ID " + wrong);
+      return completed(corrected);
+    });
+    run(next(""));
+    final TicketGitRepoStorage saved = reopened();
+    final TicketMergeDbo receipt = saved.tested(id, 1).orElseThrow();
+    assertThat(receipt.verified()).contains(HEAD);
+    assertThat(saved.metadata(id).responseVersion()).isOne();
+    assertThat(saved.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    assertThat(saved.aiTests().history(id)).singleElement().satisfies(test -> {
+      assertThat(test.testedGoalText()).isEqualTo("Verify region");
+      assertThat(test.comment()).contains("Oslo");
+    });
+    final UUID exchange = receipt.reportExchange().orElseThrow();
+    assertThat(saved.reportImages().png(id, exchange, "region.png")).isNotEmpty();
+    assertThat(saved.prompts().history(id)).hasSize(2);
+    verify(harness, times(2)).start(any());
+    verify(git, never()).publish(any(), any(), anyString());
+    verify(merges, never()).publish(any(), any(), any(), any());
+    verify(hooks).run(any(), eq(TicketHook.BEGIN_MANUAL_TEST), anyLong(), any(), any());
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void recoversCorrectionReservationWithoutResubmission(boolean answered) throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = create(store, TicketPriority.HIGH).id();
+    when(harness.start(any())).thenReturn(completed("{}"));
+    run(next(""));
+    final UUID first = diagnostic(store, id).id();
+    store.retryInvalidReply(id, store.metadata(id).version(), first, "", Optional.of("Use plan"));
+    final TicketPromptRequestDbo correction = store.startCorrection(
+        store.prompts().currentInvalidReply(id).orElseThrow(), Optional.empty(),
+        store.prompts().find(id, first).orElseThrow().message());
+    if (answered) {
+      store.promptResponses().record(new TicketPromptResponseDbo(id, correction.id(), true,
+          DESIGN, correction.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
+    }
+    final TicketGitRepoStorage restarted = reopened();
+    run(new TicketWorkCandidate(board, restarted, restarted.metadata(id), Tier.RECOVERY,
+        Instant.now(), Instant.MIN));
+    verify(harness).start(any());
+    assertThat(restarted.prompts().history(id)).hasSize(2);
+    if (answered) {
+      assertThat(restarted.metadata(id).ticketSubState())
+          .contains(TicketStatus.RUNNING.substate().IMPLEMENTING);
+    } else {
+      assertThat(restarted.prompts().currentInvalidReply(id).orElseThrow().id())
+          .isEqualTo(correction.id());
+    }
+  }
+
+  @Test
+  void guidedCorrectionsStayBoundToTheFailureAcrossReopens() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = create(store, TicketPriority.HIGH).id();
+    when(harness.supportsTextOnly()).thenReturn(true);
+    when(harness.start(any())).thenReturn(completed("{bad json"),
+        completed("{\"outcome\":\"designed\"}"), completed("{\"outcome\":\"wrong\"}"),
+        completed(DESIGN));
+    run(next(""));
+    assertThat(store.prompts().history(id)).hasSize(2);
+    final UUID first = diagnostic(store, id).id();
+    assertThat(diagnostic(store, id).observed()).contains("Missing designDocument");
+    final long version = store.metadata(id).version();
+    for (int i = 0; i < 2; i++) {
+      store.retryInvalidReply(id, version, first, "", Optional.of("Use the selected region."));
+    }
+    assertThat(reopened().currentRetry(id).orElseThrow().guidance())
+        .contains("Use the selected region.");
+    run(next(""));
+    assertThat(diagnostic(store, id).observed()).contains("Unrecognized outcome");
+    assertThat(store.prompts().history(id)).hasSize(3);
+    assertThatThrownBy(() -> store.retryInvalidReply(id, version, first, "",
+        Optional.of("Repeat"))).isInstanceOf(TicketOptimisticLockingException.class);
+    store.retryInvalidReply(id, store.metadata(id).version(), diagnostic(store, id).id(), "",
+        Optional.of("Use designed."));
+    run(next(""));
+    final TicketGitRepoStorage saved = reopened();
+    assertThat(saved.metadata(id).ticketSubState())
+        .contains(TicketStatus.RUNNING.substate().IMPLEMENTING);
+    final List<TicketPromptExchange> history = saved.prompts().history(id);
+    assertThat(history).hasSize(4);
+    assertThat(saved.prompts().find(id, history.get(2).request().id()).orElseThrow().message())
+        .contains("{bad json", "Use the selected region.", "Missing designDocument");
+    assertThat(saved.prompts().find(id, history.getLast().request().id()).orElseThrow().message())
+        .contains("{bad json", "Use designed.", "Unrecognized outcome");
+    verify(harness, times(4)).start(any());
+  }
+
+  @Test
   void recordsAgentPushWithoutPublicationToolsOrAnotherGitWrite() throws IOException {
     doCallRealMethod().when(contracts).forRequest(any(), any(), any());
     final TicketGitRepoStorage store = tickets.forBoard(board);
@@ -3988,6 +4107,9 @@ class BoardTicketEngineTest {
     final List<HarnessRequest> sent = new ArrayList<>();
     when(harness.start(any())).thenAnswer(call -> {
       final HarnessRequest request = call.getArgument(0);
+      if (request.prompt().startsWith("Correct only")) {
+        return completed("still invalid");
+      }
       sent.add(request);
       if (request.operation() == HarnessRequest.Operation.TEXT_ONLY) {
         assertThat(request.prompt()).contains("Brukawearer", "Enemy-SandMaster", "alternateNames")
@@ -4029,7 +4151,11 @@ class BoardTicketEngineTest {
     });
     final List<HarnessRequest> sent = new ArrayList<>();
     when(harness.start(any())).thenAnswer(call -> {
-      sent.add(call.getArgument(0));
+      final HarnessRequest request = call.getArgument(0);
+      if (request.prompt().startsWith("Correct only")) {
+        return completed("still invalid");
+      }
+      sent.add(request);
       ms.addAndGet(75);
       return completed(switch (sent.size()) {
         case 1 -> "{\"categories\":[\"Regions\",\"Manual\"]}";

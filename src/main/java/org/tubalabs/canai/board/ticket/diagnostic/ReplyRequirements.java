@@ -36,6 +36,9 @@ final class ReplyRequirements {
 
   private static String schema(TicketDiagnosticDbo diagnostic) {
     final String observed = diagnostic.observed();
+    if (observed.startsWith("Correction needs clarification.")) {
+      return "Inspect the reply for the question and enter instructions to clarify it.";
+    }
     if (observed.equals("Missing outcome.") || observed.equals("Unrecognized outcome.")) {
       final String choices = Arrays.stream(diagnostic.expected().split("[^a-z_]+"))
           .filter(OUTCOMES::contains).distinct().collect(Collectors.joining(", "));
