@@ -1837,7 +1837,7 @@ details.dependency-review { margin-block: .6rem; }
   position: fixed;
   z-index: 9;
   width: max-content;
-  max-width: min(40rem, 100vw - 16px);
+  max-width: min(40rem, 100% - 16px);
   overflow: auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;

@@ -38,7 +38,7 @@ import { setupTicketTooltips, removeTicketTooltip } from "/board-tooltip.js";
 const result = document.querySelector("output");
 const board = document.querySelector("main");
 const tooltip = () => board.querySelector('[role="tooltip"]');
-const description = 'Use "PDF" & <print>\n' + "long".repeat(500) + "\nLast line";
+const description = 'Use "PDF" & <print>\n' + "long".repeat(500) + "\nMore detail".repeat(80) + "\nLast line";
 const hover = element => element.dispatchEvent(new PointerEvent("pointerover", {
   bubbles: true, pointerType: "mouse", clientY: element.getBoundingClientRect().top
 }));
@@ -57,8 +57,11 @@ try {
     const tip = tooltip();
     check(tip?.textContent === description && !tip.firstElementChild, "Lost or parsed text");
     const bounds = tip.getBoundingClientRect();
-    check(bounds.left >= 0 && bounds.right <= innerWidth && bounds.bottom <= innerHeight &&
-      tip.scrollWidth === tip.clientWidth && tip.scrollHeight > tip.clientHeight, "Clipped text");
+    check(bounds.left >= 0 && bounds.right <= innerWidth && bounds.bottom <= innerHeight,
+      "Outside viewport " + JSON.stringify(bounds));
+    check(tip.scrollWidth === tip.clientWidth, "Unwrapped text");
+    check(tip.scrollHeight > tip.clientHeight, "Expected vertical overflow");
+    hover(card.querySelector("button"));
     hover(tip);
     check(tooltip() === tip, "Cannot reach tooltip");
     const copy = card.cloneNode(true);

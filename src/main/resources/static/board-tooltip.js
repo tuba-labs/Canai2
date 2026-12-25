@@ -1,5 +1,5 @@
 const title = ".ticket-card-header h3 a";
-const controls = "button, input, label, details, [title], .manual-hook, .whip-bubble";
+const hints = "details, [title], .manual-hook, .whip-bubble";
 
 export function removeTicketTooltip(card) {
   const tip = card.querySelector(".ticket-description-tip");
@@ -15,6 +15,7 @@ function show(card, y) {
   tip.className = "ticket-description-tip";
   tip.id = "description-" + card.dataset.boardCard;
   tip.setAttribute("role", "tooltip");
+  tip.tabIndex = -1;
   tip.textContent = card.dataset.filterDescription;
   card.append(tip);
   link.setAttribute("aria-describedby", tip.id);
@@ -45,8 +46,14 @@ export function setupTicketTooltips(board) {
   board.addEventListener("pointerover", event => {
     if (event.pointerType === "touch" || event.buttons) return;
     const card = event.target.closest("[data-board-card]");
-    if (!card || event.target.closest(controls) || board.hasAttribute("data-whip-mode") ||
-        (event.target.closest("a") && !event.target.matches(title))) return dismiss();
+    if (!card || event.target.closest(hints) || board.hasAttribute("data-whip-mode")) {
+      return dismiss();
+    }
+    // Allow crossing the footer to scroll an open tip, without opening one over a control.
+    if (event.target.closest("button, input, label, a") && !event.target.matches(title)) {
+      if (!current?.querySelector(".ticket-description-tip")) dismiss();
+      return;
+    }
     if (card === current || !card.dataset.filterDescription?.trim()) return;
     dismiss();
     current = card;
@@ -63,16 +70,18 @@ export function setupTicketTooltips(board) {
     current = card;
     show(card);
   });
-  board.addEventListener("focusout", dismiss);
+  board.addEventListener("focusout", event => {
+    if (event.target.matches(title)) dismiss();
+  });
   document.addEventListener("pointerdown", event => {
     if (!event.target.closest(".ticket-description-tip")) dismiss();
   });
   document.addEventListener("keydown", event => {
     if (event.key === "Escape") dismiss();
-    if (!current || !event.target.matches(title) || !current.contains(event.target)) return;
+    if (event.key !== "PageDown" && event.key !== "PageUp") return;
+    if (!current?.contains(event.target) || !event.target.matches(title)) return;
     const tip = current.querySelector(".ticket-description-tip");
-    if (!tip || tip.scrollHeight <= tip.clientHeight) return;
-    if (event.key === "PageDown" || event.key === "PageUp") {
+    if (tip && tip.scrollHeight > tip.clientHeight) {
       event.preventDefault();
       tip.scrollBy(0, tip.clientHeight * (event.key === "PageDown" ? .9 : -.9));
     }
