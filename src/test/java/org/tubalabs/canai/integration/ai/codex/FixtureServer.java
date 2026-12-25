@@ -36,8 +36,11 @@ final class FixtureServer {
       return;
     }
     send("{\"id\":42,\"result\":{\"thread\":{\"id\":\"other\"}}}");
-    send("{\"id\":2,\"result\":{\"approvalPolicy\":\"never\",\"sandbox\":{\"type\":\"readOnly\"},"
-        + "\"thread\":{\"id\":\"" + THREAD + "\"}}}");
+    final String policy = mode.equals("server-write-steer")
+        ? "\"approvalPolicy\":\"on-request\",\"approvalsReviewer\":\"auto_review\","
+            + "\"sandbox\":{\"type\":\"workspaceWrite\"},"
+        : "\"approvalPolicy\":\"never\",\"sandbox\":{\"type\":\"readOnly\"},";
+    send("{\"id\":2,\"result\":{" + policy + "\"thread\":{\"id\":\"" + THREAD + "\"}}}");
     if ((thread.contains("thread/resume") || thread.contains("thread/fork"))
         && !mode.equals("server-no-baseline")) {
       usage("historical", 200, 80, 50);
@@ -57,7 +60,7 @@ final class FixtureServer {
     send("{\"id\":3,\"result\":{\"turn\":{\"id\":\"current\"}}}");
     send("{\"method\":\"turn/completed\",\"params\":{\"threadId\":\"" + THREAD
         + "\",\"turn\":{\"id\":\"other\",\"status\":\"failed\"}}}");
-    if (mode.equals("server-steer")) {
+    if (mode.endsWith("-steer")) {
       steer();
     }
     messages(mode);

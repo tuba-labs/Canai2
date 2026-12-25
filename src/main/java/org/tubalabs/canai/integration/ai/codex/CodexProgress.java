@@ -19,10 +19,27 @@ import org.tubalabs.canai.integration.ai.codex.timing.CodexTiming;
 @RequiredArgsConstructor
 final class CodexProgress {
   private final Consumer<HarnessProgress> updates;
+  private final CodexTiming live;
   private final UUID run = UUID.randomUUID();
   private long reactionSequence;
   private volatile OptionalInt latest = OptionalInt.empty();
   private Optional<UUID> thread = Optional.empty();
+
+  CodexProgress(Consumer<HarnessProgress> updates) {
+    this(updates, new CodexTiming());
+  }
+
+  void command(JsonNode item, String event) {
+    live.command(item, event, live.elapsedMs());
+  }
+
+  boolean report(JsonNode item) {
+    if (item != null && item.has("progress") && (item.has("activity") || item.has("whip"))) {
+      activity(item, live, live.elapsedMs());
+      return true;
+    }
+    return message(item);
+  }
 
   Optional<UUID> thread() {
     return thread;

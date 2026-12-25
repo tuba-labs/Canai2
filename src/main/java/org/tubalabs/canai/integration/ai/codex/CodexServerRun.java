@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -20,6 +21,8 @@ import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.TokenUsage;
+import org.tubalabs.canai.integration.ai.activity.LiveActivity;
+import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
 import org.tubalabs.canai.integration.ai.codex.timing.CodexTelemetry;
 import org.tubalabs.canai.integration.ai.codex.timing.CodexTiming;
 
@@ -31,7 +34,8 @@ final class CodexServerRun implements HarnessRun {
   private final CodexTurnUsage usage;
   private final CompletionStage<HarnessResult> completion;
   private volatile HarnessRun fallback;
-  private volatile RunTiming measured;
+  private final CodexProgress progress;
+  private volatile RunMeasurement measured;
   private CompletableFuture<Void> exit;
   private volatile boolean cancelled;
 
@@ -46,12 +50,13 @@ final class CodexServerRun implements HarnessRun {
     this.timing = timing;
     this.process = process;
     this.usage = usage;
-    server = new CodexServer(process, json, request, usage, media);
+    progress = new CodexProgress(request.progress(), timing);
+    server = new CodexServer(process, json, request, usage, media, progress);
     completion = CompletableFuture.supplyAsync(() -> execute(files, exec),
         Thread::startVirtualThread)
         .whenComplete((result, failure) -> {
           telemetry.ifPresent(CodexTelemetry::close);
-          measured = timing.measure(timing.elapsedMs(), failure != null).timing();
+          measured = timing.measure(timing.elapsedMs(), failure != null);
         })
         .minimalCompletionStage();
   }
@@ -69,8 +74,29 @@ final class CodexServerRun implements HarnessRun {
 
   @Override
   public Optional<RunTiming> timing() {
+    return measurement().map(RunMeasurement::timing);
+  }
+
+  @Override
+  public Optional<RunMeasurement> measurement() {
     final HarnessRun run = fallback;
-    return run == null ? Optional.ofNullable(measured) : run.timing();
+    if (run != null) {
+      return run.measurement();
+    }
+    final RunMeasurement result = measured;
+    return Optional.of(result == null ? timing.measure(timing.elapsedMs(), true) : result);
+  }
+
+  @Override
+  public OptionalInt progress() {
+    final HarnessRun run = fallback;
+    return run == null ? progress.latest() : run.progress();
+  }
+
+  @Override
+  public Optional<LiveActivity> activity() {
+    final HarnessRun run = fallback;
+    return run == null ? timing.current() : run.activity();
   }
 
   @Override

@@ -5,11 +5,15 @@
   <nav class="settings-tabs ticket-tabs" aria-label="Ticket views" role="tablist">
     <a id="ticket-tab" href="#ticket-panel" role="tab" aria-controls="ticket-panel"
        aria-selected="true">Ticket</a>
+    <a id="comments-tab" href="#ticket-comments" role="tab" aria-controls="ticket-comments"
+       aria-selected="false" tabindex="-1"
+       th:text="${feedback != null && !feedback.canComment ? 'AI steering comments' : 'Comments'}"></a>
     <a id="history-tab" href="#ai-history" role="tab" aria-controls="ai-history"
        aria-selected="false" tabindex="-1" th:text="|AI history (${exchangeCount})|"></a>
     <a id="publications-tab" href="#publications" role="tab" aria-controls="publications"
        aria-selected="false" tabindex="-1">Publication log</a>
   </nav>
+  <section th:replace="~{fragments/ticket-feedback :: comments}"></section>
   <section id="ai-history" class="settings-pane" role="tabpanel" hidden
            aria-labelledby="history-tab"
            th:data-url="@{/r/{id}/tickets/{key}/ai-history(id=${board.id},key=${editorTicket.id.value})}">

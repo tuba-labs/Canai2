@@ -17,6 +17,8 @@ public interface TicketCommentService {
   TicketCommentDbo add(TicketId ticket, String userId, String content,
       Optional<TicketCommentDbo.AuthorType> authorType, List<TicketAttachmentUpload> uploads);
 
+  void recordSteering(TicketCommentDbo comment, List<TicketAttachmentUpload> uploads);
+
   Optional<TicketCommentDbo> find(TicketId ticket, UUID id);
 
   List<TicketCommentDbo> list(TicketId ticket);

@@ -1,5 +1,7 @@
 package org.tubalabs.canai.board.ticket.persistence.comments;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -40,15 +42,36 @@ public final class FileComments implements TicketCommentService {
     return board.at(ticket, dir -> {
       final TicketMetadata state = board.metadata(dir);
       final TicketCommentDbo comment = new TicketCommentDbo(ticket, UUID.randomUUID(), userId,
-          content, board.now(), state.status(), state.ticketSubState(), authorType);
-      try (final TicketWrite write = board.writes().begin(ticket, dir)) {
-        records.stage(write, comment, Optional.empty());
-        attachments.stageFeedback(write, dir, ticket, uploads, userId, comment.created(),
-            TicketAttachmentTarget.comment(comment.id()), content);
-        write.update();
-      }
+          content, board.now(), state.status(), state.ticketSubState(), authorType,
+          Optional.empty());
+      save(dir, comment, uploads);
       return comment;
     });
+  }
+
+  @Override
+  public void recordSteering(TicketCommentDbo comment, List<TicketAttachmentUpload> uploads) {
+    board.at(comment.ticketId(), dir -> {
+      final Optional<TicketCommentDbo> prior = find(comment.ticketId(), comment.id());
+      if (prior.isEmpty()) {
+        save(dir, comment, uploads);
+      } else if (!prior.get().equals(comment)) {
+        throw new IllegalArgumentException("That message ID has already been used.");
+      }
+      return null;
+    });
+  }
+
+  private void save(Path dir, TicketCommentDbo comment, List<TicketAttachmentUpload> uploads)
+      throws IOException {
+    final TicketId ticket = comment.ticketId();
+    try (final TicketWrite write = board.writes().begin(ticket, dir)) {
+      records.stage(write, comment, Optional.empty());
+      attachments.stageFeedback(write, dir, ticket, uploads, comment.userId(), comment.created(),
+          TicketAttachmentTarget.comment(comment.id()),
+          comment.assistant() && comment.steering().isPresent() ? "" : comment.content());
+      write.update();
+    }
   }
 
   @Override

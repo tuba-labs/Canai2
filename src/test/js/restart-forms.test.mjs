@@ -22,7 +22,7 @@ function boardTemplate(name) {
   return readFileSync(template, "utf8");
 }
 
-function fixture(posts, file) {
+function fixture(posts, file, width) {
   let html = readFileSync(new URL(file, import.meta.url), "utf8");
   if (file === "responsive.html") {
     const setup = boardTemplate("settings").match(/<dl class="settings-row">[\s\S]*?<\/dl>/);
@@ -32,6 +32,23 @@ function fixture(posts, file) {
     const rewrite = boardTemplate("ticket/register")
       .match(/<dialog id="ticket-rewrite-review"[\s\S]*?<\/dialog>/);
     html = html.replace("<!-- rewrite -->", rewrite[0]);
+  }
+  if (file === "ticket-conversation.html") {
+    const tabs = boardTemplate("../fragments/ticket-history").match(/<nav[\s\S]*?<\/nav>/)[0]
+      .replace(/(id="history-tab"[^>]*>)/, "$1AI history (1)");
+    const view = boardTemplate("../fragments/ticket-feedback")
+      .match(/<section th:fragment="comments"[\s\S]*?<\/section>/)[0]
+      .replace(/<p th:if="[^"]+" role="alert">.*?<\/p>/, "")
+      .replace(/<article[\s\S]*?<\/article>/, "")
+      .replace(/<p th:replace=.*?<\/p>/, "")
+      .replace(/<th:block th:replace=[\s\S]*?<\/th:block>/, () => {
+        const source = boardTemplate("../fragments/markdown");
+        return source.slice(source.indexOf('<div class="markdown-workspace"'), source.indexOf("<script"))
+          .replace('<th:block th:replace="${input}"></th:block>',
+            '<textarea class="markdown-source" id="ticket-comment" name="comment" rows="3"></textarea>')
+          .replace(/<div th:replace=.*?<\/div>/, '<div class="markdown-content"></div>');
+      });
+    html = html.replace("<!-- ticket -->", tabs + view);
   }
   if (file === "investigation-progress.html") {
     const view = boardTemplate("investigation");
@@ -102,6 +119,22 @@ function fixture(posts, file) {
       } else {
         response.writeHead(200, { "X-Canai-Location": page }).end();
       }
+    } else if (url === "/viewport" && width) {
+      // Chrome can clamp the outer window size. Set the content viewport explicitly.
+      response.writeHead(200, { "Content-Type": "text/html" }).end(`
+        <iframe src="${page}" width="${width}" height="840"></iframe><output></output>
+        <script>
+          const frame = document.querySelector("iframe");
+          frame.onload = () => {
+            const result = frame.contentDocument.querySelector("output");
+            const update = () => {
+              document.documentElement.dataset.width = frame.contentWindow.innerWidth;
+              document.querySelector("output").textContent = result.textContent;
+            };
+            new MutationObserver(update).observe(result, { childList: true });
+            update();
+          };
+        </script>`);
     } else if (url === page) {
       response.writeHead(200, { "Content-Type": "text/html" }).end(html);
     } else if (url === "/status" || url === "/session") {
@@ -119,8 +152,8 @@ function fixture(posts, file) {
   return { server, waitForDialogs: html.includes('src="/wait-for-dialogs"') };
 }
 
-async function runBrowser(t, file, posts) {
-  const { server, waitForDialogs } = fixture(posts, file);
+async function runBrowser(t, file, posts, width) {
+  const { server, waitForDialogs } = fixture(posts, file, width);
   server.listen(0, "127.0.0.1");
   t.after(() => server.close());
   await once(server, "listening");
@@ -128,9 +161,9 @@ async function runBrowser(t, file, posts) {
   t.after(() => rmSync(profile, { recursive: true, force: true, maxRetries: 3 }));
   const { stdout } = await promisify(execFile)(browser, [
     "--headless=new", "--no-first-run", "--disable-background-networking", "--disable-extensions",
-    "--user-data-dir=" + profile, "--dump-dom",
+    "--user-data-dir=" + profile, "--dump-dom", "--window-size=800,840",
     ...(waitForDialogs ? [] : ["--virtual-time-budget=5000"]),
-    "http://127.0.0.1:" + server.address().port + page
+    "http://127.0.0.1:" + server.address().port + (width ? "/viewport" : page)
   ], { windowsHide: true, timeout: 30000 });
   return stdout;
 }
@@ -222,6 +255,14 @@ test("validation restores field focus and retains help and draft values", option
   assert.equal(posts[0].data.get("limit"), "18");
   assert.equal(posts[0].data.get("branch"), "draft");
 });
+
+for (const width of [390, 1200]) {
+  test("Ticket conversation at " + width, options, async t => {
+    const stdout = await runBrowser(t, "ticket-conversation.html", [], width);
+    assert.match(stdout, new RegExp('data-width="' + width + '"'));
+    assert.match(stdout, /<output>Passed<\/output>/);
+  });
+}
 
 test("Send and live steering guard delivery and preserve unconfirmed drafts", options, async t => {
   const stdout = await runBrowser(t, "investigation-progress.html", []);

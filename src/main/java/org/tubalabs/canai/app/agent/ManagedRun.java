@@ -13,8 +13,10 @@ import org.tubalabs.canai.app.agent.RunSnapshot.State;
 import org.tubalabs.canai.integration.ai.AgentExitException;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.HarnessSteering.Delivery;
 import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.RunCounters;
+import org.tubalabs.canai.integration.ai.RunUsage;
 import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
 
@@ -25,17 +27,23 @@ final class ManagedRun {
   private final Optional<McpConnection> connection;
   private final PreparationTimer timer;
   private final RunCounters counters;
+  private final SteeringChannel steering;
   private State stopping;
+
+  CompletableFuture<Delivery> send(SteeringChannel.Post post) {
+    return steering.send(post);
+  }
 
   RunSnapshot live() {
     return new RunSnapshot(receipt.id(), receipt.deadline(), State.ACTIVE, run.progress(),
         run.activity(), RunMeasurement.read(run), Optional.empty(), OptionalInt.empty(), null,
-        timer.startup(run.firstModelRequest()));
+        timer.startup(run.firstModelRequest()), RunUsage.EMPTY, steering.state());
   }
 
   synchronized void cancel(State reason) {
     if (stopping == null && !run.completion().toCompletableFuture().isDone()) {
       stopping = reason;
+      steering.close();
       run.cancel();
     }
   }
@@ -57,10 +65,12 @@ final class ManagedRun {
   }
 
   private synchronized RunSnapshot terminal(State outcome, HarnessResult result, Throwable error) {
+    steering.close();
     final State state = stopping == null ? outcome : stopping;
     return new RunSnapshot(receipt.id(), receipt.deadline(), state, OptionalInt.empty(),
         Optional.empty(), RunMeasurement.read(run), Optional.ofNullable(result), exit(error),
-        Instant.now(), timer.startup(run.firstModelRequest()), counters.snapshot());
+        Instant.now(), timer.startup(run.firstModelRequest()), counters.snapshot(),
+        steering.state());
   }
 
   private static OptionalInt exit(Throwable failure) {

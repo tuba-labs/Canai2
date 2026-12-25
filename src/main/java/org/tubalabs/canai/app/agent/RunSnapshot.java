@@ -1,5 +1,6 @@
 package org.tubalabs.canai.app.agent;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -13,13 +14,15 @@ import org.tubalabs.canai.integration.ai.preparation.HarnessStartup;
 public record RunSnapshot(UUID id, Instant deadline, State state, OptionalInt progress,
                           Optional<LiveActivity> activity, Optional<RunMeasurement> measurement,
                           Optional<HarnessResult> result, OptionalInt exitCode, Instant finished,
-                          Optional<HarnessStartup> startup, RunUsage usage) {
+                          Optional<HarnessStartup> startup, RunUsage usage,
+                          @JsonInclude(JsonInclude.Include.NON_NULL)
+                          SteeringChannel.State steering) {
   RunSnapshot(UUID id, Instant deadline, State state, OptionalInt progress,
       Optional<LiveActivity> activity, Optional<RunMeasurement> measurement,
       Optional<HarnessResult> result, OptionalInt exitCode, Instant finished,
       Optional<HarnessStartup> startup) {
     this(id, deadline, state, progress, activity, measurement, result, exitCode, finished, startup,
-        RunUsage.EMPTY);
+        RunUsage.EMPTY, null);
   }
 
   public RunSnapshot {

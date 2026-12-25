@@ -26,6 +26,7 @@ final class CodexServer {
   private final HarnessRequest request;
   private final CodexTurnUsage usage;
   private final Optional<CodexMedia> media;
+  private final CodexProgress progress;
   private UUID thread;
   private String turn;
   private volatile boolean cancelled;
@@ -33,7 +34,8 @@ final class CodexServer {
   private CodexSteering steering;
 
   CodexServer(Process process, ObjectMapper json, HarnessRequest request,
-      CodexTurnUsage usage, Optional<CodexMedia> media) {
+      CodexTurnUsage usage, Optional<CodexMedia> media, CodexProgress progress) {
+    this.progress = progress;
     this.media = media;
     this.json = json;
     rpc = new CodexStdio(process, json, request.media().map(HarnessMedia::maxBytes).orElse(0));
@@ -84,7 +86,7 @@ final class CodexServer {
   private Optional<HarnessResult> listen(BufferedWriter log, String id, CodexSteering input)
       throws IOException {
     final CodexServerTurn current = new CodexServerTurn(thread, id, request, rpc.reader(),
-        usage, media);
+        usage, media, progress);
     while (true) {
       final JsonNode event = rpc.next();
       if (current.terminal(event)) {
@@ -112,9 +114,17 @@ final class CodexServer {
     return Optional.of(current.result());
   }
 
+  private boolean implementation() {
+    return request.operation() == Operation.IMPLEMENTATION;
+  }
+
   private ObjectNode settings() {
-    final ObjectNode params = json.createObjectNode().put("approvalPolicy", "never")
+    final ObjectNode params = json.createObjectNode().put("approvalPolicy",
+        implementation() ? "on-request" : "never")
         .put("cwd", request.workspace().toAbsolutePath().toString());
+    if (implementation()) {
+      params.put("approvalsReviewer", "auto_review");
+    }
     if (request.choice().mode() != null) {
       params.put("model", request.choice().mode().modelName());
     }
@@ -122,7 +132,8 @@ final class CodexServer {
   }
 
   private ObjectNode threadParams() {
-    final ObjectNode params = settings().put("sandbox", "read-only");
+    final ObjectNode params = settings().put("sandbox", implementation()
+        ? "workspace-write" : "read-only");
     request.thread().ifPresent(saved -> params.put("threadId", saved.id().toString())
         .put("excludeTurns", true));
     return params;
@@ -130,7 +141,13 @@ final class CodexServer {
 
   private ObjectNode turnParams() {
     final ObjectNode params = settings().put("threadId", thread.toString());
-    params.putObject("sandboxPolicy").put("type", "readOnly").put("networkAccess", false);
+    final ObjectNode policy = params.putObject("sandboxPolicy").put("networkAccess", false);
+    if (implementation()) {
+      policy.put("type", "workspaceWrite").putArray("writableRoots")
+          .add(request.reportDirectory().orElseThrow().toAbsolutePath().toString());
+    } else {
+      policy.put("type", "readOnly");
+    }
     params.putArray("input").addObject().put("type", "text").put("text", request.prompt());
     final EngineChoice choice = request.choice();
     if (choice.effort() != null) {
@@ -147,10 +164,15 @@ final class CodexServer {
             saved.id().toString().equals(id) == saved.fork()).isPresent()) {
       throw new AgentException("Unexpected Codex thread identity.");
     }
-    if (!"never".equals(result.path("approvalPolicy").textValue())
-        || !"readOnly".equals(result.path("sandbox").path("type").textValue())
-        || result.path("sandbox").path("networkAccess").asBoolean(false)) {
-      throw new AgentException("Codex did not confirm read-only execution.");
+    final JsonNode sandbox = result.path("sandbox");
+    final boolean confirmed = implementation()
+        ? "on-request".equals(result.path("approvalPolicy").textValue())
+            && "auto_review".equals(result.path("approvalsReviewer").textValue())
+            && "workspaceWrite".equals(sandbox.path("type").textValue())
+        : "never".equals(result.path("approvalPolicy").textValue())
+            && "readOnly".equals(sandbox.path("type").textValue());
+    if (!confirmed || sandbox.path("networkAccess").asBoolean(false)) {
+      throw new AgentException("Codex did not confirm the requested permissions.");
     }
     return UUID.fromString(id);
   }

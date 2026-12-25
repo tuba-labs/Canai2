@@ -72,6 +72,13 @@ class CodexCliTest {
             "omit_tools_from=['code_mode','deferred']", "required=true")
         .doesNotContain(connection.token());
     assertThat(process.environment()).containsEntry(McpConnection.TOKEN_ENV, connection.token());
+    final HarnessRequest write = request.toBuilder().workspace(directory.resolve("work"))
+        .operation(HarnessRequest.Operation.IMPLEMENTATION).build();
+    final ProcessBuilder live = cli.implementationServer(write, List.of());
+    assertThat(live.command()).contains("app-server").containsAll(process.command().stream()
+        .filter(arg -> arg.startsWith("mcp_servers.canai=")).toList());
+    assertThat(live.environment()).containsEntry(McpConnection.TOKEN_ENV, connection.token())
+        .containsEntry("CANAI_REPORT_DIR", write.reportDirectory().orElseThrow().toString());
     assertThatThrownBy(() -> cli.appServer(connection)).isInstanceOf(AgentException.class);
   }
 

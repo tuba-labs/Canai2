@@ -20,6 +20,8 @@ public interface AgentServiceMBean {
 
   String inspect(String run);
 
+  String steer(String owner, String run, String post);
+
   String outstanding();
 
   void cancel(String owner, String run);

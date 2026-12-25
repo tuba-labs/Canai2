@@ -1,11 +1,13 @@
 package org.tubalabs.canai.app.agent;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Consumer;
 import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.app.agent.RunSnapshot.State;
 import org.tubalabs.canai.app.restart.RestartAdmission;
@@ -13,6 +15,7 @@ import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.AgentExitException;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
+import org.tubalabs.canai.integration.ai.HarnessSteering.Delivery;
 import org.tubalabs.canai.integration.ai.RunUsage;
 import org.tubalabs.canai.integration.ai.activity.LiveActivity;
 import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
@@ -36,9 +39,34 @@ public final class AgentObservation implements HarnessRun {
     snapshot = initial;
   }
 
+  public boolean listening() {
+    final RunSnapshot current = snapshot;
+    return current.state() == State.ACTIVE && current.steering() != null
+        && current.steering().listening();
+  }
+
+  public Delivery steer(SteeringChannel.Post post) {
+    return listening() ? Delivery.valueOf(api.steer(owner, id.toString(), AgentJson.encode(post)))
+        : Delivery.REJECTED;
+  }
+
   public HarnessResult collect() {
+    return collect(message -> {});
+  }
+
+  public HarnessResult collect(Consumer<SteeringChannel.Message> save) {
     try {
-      while (snapshot.state() == State.ACTIVE && id.equals(snapshot.id())) {
+      int saved = 0;
+      while (id.equals(snapshot.id())) {
+        if (snapshot.steering() != null) {
+          final List<SteeringChannel.Message> messages = snapshot.steering().messages();
+          while (saved < messages.size()) {
+            save.accept(messages.get(saved++));
+          }
+        }
+        if (snapshot.state() != State.ACTIVE) {
+          break;
+        }
         if (admission.detaching()) {
           throw new RunDetached();
         }

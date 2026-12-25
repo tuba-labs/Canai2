@@ -87,9 +87,16 @@ class CodexServerRunTest {
             replies.add(text);
           }
         }));
+    if (mode.equals("server-write-steer")) {
+      request = request.toBuilder().workspace(root.resolve("workspace"))
+          .access(HarnessRequest.Access.WORKSPACE_WRITE)
+          .operation(HarnessRequest.Operation.IMPLEMENTATION).build();
+      Files.createDirectory(request.workspace());
+    }
     response = request.runDirectory().resolve("response.txt");
     final ProcessBuilder command = server(mode);
     when(cli.appServer()).thenReturn(command);
+    when(cli.implementationServer(eq(request), anyList())).thenReturn(command);
     when(cli.process(eq(request), eq(response), anyList()))
         .thenReturn(FixtureCodex.command("complete", response));
     return harness.start(request);
@@ -126,9 +133,10 @@ class CodexServerRunTest {
     return server;
   }
 
-  @Test
-  void routesReceiptsOnOneTurnAndSeparatesRepliesFromTheAnswer() throws Exception {
-    final HarnessRun run = start("server-steer", Optional.empty());
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void routesReceiptsOnOneTurnAndSeparatesRepliesFromTheAnswer(boolean write) throws Exception {
+    final HarnessRun run = start(write ? "server-write-steer" : "server-steer", Optional.empty());
     final HarnessSteering steering = input.get(8, TimeUnit.SECONDS);
     for (final Delivery expected : List.of(Delivery.ACCEPTED, Delivery.UNSUPPORTED,
         Delivery.UNCONFIRMED, Delivery.REJECTED, Delivery.ACCEPTED, Delivery.UNCONFIRMED)) {
@@ -142,6 +150,22 @@ class CodexServerRunTest {
     assertThat(progress).containsExactly("Checking callers");
     final List<String> requests = Files.readAllLines(root.resolve("logs/requests"));
     assertThat(requests).hasSize(10);
+    if (write) {
+      final JsonNode thread = json.readTree(requests.get(2)).path("params");
+      final JsonNode turn = json.readTree(requests.get(3)).path("params");
+      for (final JsonNode params : List.of(thread, turn)) {
+        assertThat(params.path("approvalPolicy").asText()).isEqualTo("on-request");
+        assertThat(params.path("approvalsReviewer").asText()).isEqualTo("auto_review");
+        assertThat(params.path("cwd").asText()).isEqualTo(request.workspace().toString());
+      }
+      assertThat(thread.path("sandbox").asText()).isEqualTo("workspace-write");
+      final JsonNode policy = turn.path("sandboxPolicy");
+      assertThat(policy.path("type").asText()).isEqualTo("workspaceWrite");
+      assertThat(policy.path("networkAccess").asBoolean(true)).isFalse();
+      assertThat(policy.path("writableRoots")).hasSize(1);
+      assertThat(policy.path("writableRoots").get(0).asText())
+          .isEqualTo(request.reportDirectory().orElseThrow().toString());
+    }
     for (final String line : requests.subList(4, 10)) {
       final JsonNode request = json.readTree(line);
       assertThat(request.path("method").asText()).isEqualTo("turn/steer");

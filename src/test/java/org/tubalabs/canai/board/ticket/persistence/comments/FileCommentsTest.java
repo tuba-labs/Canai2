@@ -4,18 +4,55 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.tubalabs.canai.board.ticket.persistence.files.EventFixture.at;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
+import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo.AuthorType;
+import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo.Steering;
 import org.tubalabs.canai.board.ticket.persistence.TicketRepositoryFixture;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 class FileCommentsTest extends TicketRepositoryFixture {
+  @Test
+  void reopensConversationWithAttemptAndUploadIntact() throws IOException {
+    final TicketDbo running = store.tickets().saveTicket(create().toBuilder()
+        .status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
+    final TicketId id = running.id();
+    final TicketCommentDbo old = store.comments().add(id, "Reviewer", "Original");
+    final Steering target = new Steering(UUID.randomUUID(), PromptType.DESIGN, Optional.empty());
+    final TicketCommentDbo question = old.toBuilder().id(UUID.randomUUID()).content("Which?")
+        .authorType(Optional.of(AuthorType.HUMAN)).created(old.created().plusSeconds(1))
+        .steering(Optional.of(target)).build();
+    final TicketCommentDbo reply = question.toBuilder().id(UUID.randomUUID()).content("Europe")
+        .userId("AI").authorType(Optional.of(AuthorType.AI))
+        .created(old.created().plusSeconds(2)).build();
+    final TicketAttachmentUpload file = new TicketAttachmentUpload("a.txt", "text/plain",
+        () -> new ByteArrayInputStream(new byte[]{42}));
+    store.comments().recordSteering(question, List.of(file));
+    store.comments().recordSteering(reply, List.of());
+    final TicketDbo done = store.tickets().saveTicket(running.toBuilder().status(TicketStatus.DONE)
+        .ticketSubState(Optional.empty()).build());
+    open();
+    store.tickets().saveTicket(done.toBuilder().status(TicketStatus.TODO).build());
+    open();
+    store.comments().recordSteering(question, List.of(file));
+    assertThat(store.comments().list(id)).containsExactly(old, question, reply);
+    final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    store.attachments().copyContent(id, file.id(), bytes);
+    assertThat(bytes.toByteArray()).containsExactly(42);
+  }
+
   @Test
   void preservesCommentTextAndCreationStateDuringSubsequentEdits() throws IOException {
     final TicketDbo running = store.tickets()

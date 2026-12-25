@@ -937,7 +937,7 @@ h1 {
   color: var(--ink);
 }
 #composer:focus-within, #composer.drag { border-color: var(--focus-ring); }
-#suggest:disabled, #send:disabled {
+#suggest:disabled, #send:disabled, #comment-action:disabled {
   background: var(--lane);
   border-color: var(--line);
   color: var(--muted);
@@ -3268,6 +3268,14 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
 }
 .ticket-investigation { margin-inline-start: auto; }
 .ticket-tabs a { text-decoration: none; }
+#ticket-comments { padding-block: .9rem; }
+#ticket-comments #history { max-height: 48dvh; overflow: auto; padding: .25rem; }
+#ticket-comments #composer { margin-top: .7rem; }
+#ticket-comments #chat-progress { width: 100%; height: .8rem; }
+#ticket-comments :is(.message-heading, #files button) { overflow-wrap: anywhere; min-width: 0; }
+#ticket-comments .chat-actions { flex-wrap: wrap; }
+#conversation-state, #conversation-error { margin: .75rem 0 0; }
+#conversation-error { color: var(--error); }
 #ai-history, #publications {
   padding-block: .35rem;
   overflow-wrap: anywhere;
