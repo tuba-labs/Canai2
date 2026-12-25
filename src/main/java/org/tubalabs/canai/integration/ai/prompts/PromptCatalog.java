@@ -44,7 +44,7 @@ public final class PromptCatalog {
     investigationProgress = shared("investigation-progress");
     communication = shared("communication");
     questionGuidance = shared("question-guidance");
-    blockingQuestions = shared("blocking-questions") + "\n" + questionGuidance;
+    blockingQuestions = shared("blocking-questions") + " " + questionGuidance;
     progress = shared("progress");
     whip = shared("whip");
     resourceLease = shared("resource-lease");

@@ -3087,7 +3087,8 @@ class InvestigationControllerTest {
     mvc.perform(steer(room.read().revision(), UUID.randomUUID(), "skip"))
         .andExpect(status().isConflict());
     assertThat(check.request().prompt()).contains("A breakdown", instructions, "sample.csv",
-        "meaningful alternatives with their trade-offs", "Recommend an option", "read-only",
+        "trade-offs between meaningful alternatives", "Justify recommendations with evidence",
+        "one typed object per question", "read-only",
         "decisions already made", "available in the repository", "Live investigation progress");
     check.complete("""
         {"answer":"CSV is confirmed. The existing print action respects filters.",

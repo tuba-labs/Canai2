@@ -9,7 +9,7 @@ Decide whether this investigation needs any clarification before drafting ticket
 - In answer, briefly summarize confirmed decisions or explain what the user asked about.
   Numbered replies correspond to your last questions in order. Treat "No answer" as a skip.
   Keep skipped decisions open for the relevant draft. Never assume agreement with a recommendation.
-- Put all questions in questions, one focused decision per item, up to four per round.
+- Focus each question on one decision. Ask up to four per round.
   Ask follow-ups only for new material uncertainties. Do not repeat skipped questions.
   Return "questions": [] when no further questions are needed.
 - Discuss applicable ticket types and maintenance access when material. Where enabled,

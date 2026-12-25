@@ -28,11 +28,15 @@ public final class SavedImplementation {
   }
 
   public static ResponseContract prior(String version) throws IOException {
-    final ReplySchema schema = ReplySchema.read(version)
-        .withWorkflowOutcomes(ReplySchema.read("questions-v1")
-            .withQuestionItems(ReplySchema.read("question-v3")), ReplySchema.read("failure-v1"))
-        .withUsage();
+    final ReplySchema schema = priorWorkflow(version).withUsage();
     return new ResponseContract(ReplyKind.IMPLEMENTATION, version, schema.json());
+  }
+
+  static ReplySchema priorWorkflow(String version) throws IOException {
+    final ReplySchema questions = ReplySchema.read("questions-v1")
+        .withQuestionItems(ReplySchema.read("question-v3-original"));
+    return ReplySchema.read(version)
+        .withWorkflowOutcomes(questions, ReplySchema.read("failure-v1"));
   }
 
   public static ResponseContract review(Map<UUID, String> goals) throws IOException {
