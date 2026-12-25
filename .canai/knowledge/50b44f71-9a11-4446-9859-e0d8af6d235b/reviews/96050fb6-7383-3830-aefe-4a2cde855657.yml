@@ -1,0 +1,16 @@
+id: "96050fb6-7383-3830-aefe-4a2cde855657"
+sequence: 116
+ticket: "CA-261225-APJY7Q"
+proposal: !<create>
+  filename: "85039d16-a799-33a1-810f-6e3cd6f398db.md"
+  categories:
+  - "Board layout"
+  content: "Opening Knowledge from the board always shows Browse grouped by category.\
+    \ Pending proposals have a separate Proposed tab with their count."
+origin:
+  ticketId: "CA-261225-APJY7Q"
+  exchange: "50b44f71-9a11-4446-9859-e0d8af6d235b"
+  source: "7e8dfcd9b01181a2eeebbccfcbec02886288b046"
+summary: "Knowledge opens for browsing even when proposals are pending"
+entryId: "881e7901-fcc7-3184-bba6-9f615ec7bd4e"
+lesson: false
