@@ -6,8 +6,10 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -27,6 +29,7 @@ import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.restart.RestartCheckpoint;
 import org.tubalabs.canai.app.settings.BoardDeploymentChanged;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
+import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo;
 import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo;
 
 @Component
@@ -44,6 +47,7 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
   private final Map<String, Instant> busyUntil = new HashMap<>();
   private final Map<BoardBaseDbo, DeploymentSettingsDbo> commands = new HashMap<>();
   private final Map<BoardBaseDbo, String> messages = new HashMap<>();
+  private final Set<BoardBaseDbo> hiddenActions = new HashSet<>();
   private boolean open;
 
   @Autowired
@@ -76,7 +80,13 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
   private void configure(BoardBaseDbo board) {
     final Check current = checks.get(board.id());
     try {
-      final DeploymentSettingsDbo settings = hooks.load(board).deployment();
+      final BoardHookSettingsDbo configured = hooks.load(board);
+      if (configured.hideDeployNow()) {
+        hiddenActions.add(board);
+      } else {
+        hiddenActions.remove(board);
+      }
+      final DeploymentSettingsDbo settings = configured.deployment();
       if (settings.command().isEmpty()) {
         commands.remove(board);
         messages.remove(board);
@@ -116,6 +126,10 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
       return;
     }
     submit(board, cadence.settings(), false);
+  }
+
+  synchronized boolean showDeployNow(BoardBaseDbo board) {
+    return !hiddenActions.contains(board);
   }
 
   synchronized Optional<Status> display(BoardBaseDbo board, Optional<String> branch) {
@@ -190,6 +204,7 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
     busyUntil.clear();
     commands.clear();
     messages.clear();
+    hiddenActions.clear();
   }
 
   @PreDestroy

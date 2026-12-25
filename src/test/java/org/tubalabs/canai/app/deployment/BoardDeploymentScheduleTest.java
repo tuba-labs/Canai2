@@ -98,6 +98,19 @@ class BoardDeploymentScheduleTest {
   }
 
   @Test
+  void hidingDeployNowKeepsTheScheduledCheckAndOtherBoardsUnchanged() throws IOException {
+    schedule.open();
+    when(hooks.load(board)).thenReturn(new BoardHookSettingsDbo(Map.of(), interval, true));
+    schedule.changed(new BoardDeploymentChanged(board));
+    assertThat(schedule.showDeployNow(board)).isFalse();
+    assertThat(schedule.showDeployNow(other)).isTrue();
+    assertThat(callbacks).hasSize(1);
+    minute();
+    work.remove().run();
+    verify(deployment).run(board, interval, clock, false);
+  }
+
+  @Test
   void manualAndTimedRunsExcludeEachOtherAndRespectRestart() {
     schedule.open();
     schedule.deploy(board);

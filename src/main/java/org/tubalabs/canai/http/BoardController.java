@@ -171,6 +171,7 @@ class BoardController {
     final Optional<BoardSettingsDbo> preferences = overview.settings();
     deployments.display(board, preferences.flatMap(BoardSettingsDbo::testingBranch))
         .ifPresent(status -> model.addAttribute("deployment", status));
+    model.addAttribute("showDeployNow", deployments.showDeployNow(board));
     model.addAttribute("showWhip", preferences.map(BoardSettingsDbo::showWhip).orElse(true));
     model.addAttribute("quickRegister", preferences.map(BoardSettingsDbo::quickRegister)
         .orElse(false));

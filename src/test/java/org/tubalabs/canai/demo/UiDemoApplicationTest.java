@@ -69,14 +69,21 @@ class UiDemoApplicationTest {
     final BoardHookSettingsDbo saved = hooks.load(board);
     final String path = "/r/ui-demo/";
     mvc.perform(get(path)).andExpect(status().isOk())
-        .andExpect(content().string(containsString("settings/hooks#deploymentCommand")));
+        .andExpect(content().string(not(containsString("settings/hooks#deploymentCommand"))))
+        .andExpect(content().string(not(containsString("id=\"deploy-now\""))));
     try {
-      hooks.save(board, saved.toBuilder().deployment(saved.deployment().toBuilder()
-          .command("sh deploy.sh").build()).build());
+      final BoardHookSettingsDbo configured = saved.toBuilder().deployment(saved.deployment()
+          .toBuilder().command("sh deploy.sh").build()).build();
+      hooks.save(board, configured);
       mvc.perform(get(path)).andExpect(status().isOk())
           .andExpect(content().string(containsString("id=\"deploy-now\"")))
+          .andExpect(content().string(containsString("aria-label=\"Deploy now\"")))
           .andExpect(content().string(containsString("data-url=\"/r/ui-demo/deploy\"")));
       mvc.perform(post(path + "deploy")).andExpect(status().isForbidden());
+      hooks.save(board, configured.toBuilder().hideDeployNow(true).build());
+      mvc.perform(get(path)).andExpect(status().isOk())
+          .andExpect(content().string(not(containsString("id=\"deploy-now\""))))
+          .andExpect(content().string(not(containsString("Set up deployment"))));
     } finally {
       hooks.save(board, saved);
     }

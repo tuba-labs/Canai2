@@ -6,9 +6,13 @@ import lombok.Builder;
 
 @Builder(toBuilder = true)
 public record BoardHookSettingsDbo(Map<TicketHook, Hook> commands,
-                                   DeploymentSettingsDbo deployment) {
+                                   DeploymentSettingsDbo deployment, boolean hideDeployNow) {
   public BoardHookSettingsDbo(Map<TicketHook, Hook> commands) {
     this(commands, DeploymentSettingsDbo.OFF);
+  }
+
+  public BoardHookSettingsDbo(Map<TicketHook, Hook> commands, DeploymentSettingsDbo deployment) {
+    this(commands, deployment, false);
   }
 
   public BoardHookSettingsDbo {

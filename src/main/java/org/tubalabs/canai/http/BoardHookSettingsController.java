@@ -63,7 +63,8 @@ class BoardHookSettingsController {
     }
     final BoardHookSettingsDbo saved = hooks.load(board);
     final DeploymentForm form = DeploymentForm.submitted(submitted, saved.deployment());
-    final BoardHookSettingsDbo updated = saved.toBuilder().commands(configured).build();
+    final BoardHookSettingsDbo updated = saved.toBuilder().commands(configured)
+        .hideDeployNow(!"true".equals(submitted.get("showDeployNow"))).build();
     try {
       hooks.save(board, updated.toBuilder().deployment(form.settings()).build());
     } catch (final IllegalArgumentException e) {
@@ -89,6 +90,7 @@ class BoardHookSettingsController {
     return new ModelAndView("board/stage-hooks", status).addObject("board", board)
         .addObject("settingsToken", FormToken.forSession(session))
         .addObject("schedule", DeploymentForm.from(value.deployment()))
+        .addObject("showDeployNow", !value.hideDeployNow())
         .addObject("serverZone", ZoneId.systemDefault().getId())
         .addObject("stages", TicketHook.values()).addObject("commands", value.commands())
         .addObject("placeholders", placeholders.forCommand());

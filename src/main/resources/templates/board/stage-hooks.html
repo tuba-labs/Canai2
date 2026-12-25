@@ -29,7 +29,7 @@
                               th:checked="${schedule.mode == 'DAILY'}">Daily</label>
               </fieldset>
               <p class="settings-note" data-search-description id="schedule-help">
-                With scheduling off, use Deploy now in Ready for RC to run the command on demand.
+                You can run the command on demand even when scheduling is off.
                 Scheduling pauses the Begin manual test hook and keeps its settings.
               </p>
             </div>
@@ -63,6 +63,11 @@
             <div class="settings-control">
               <input type="text" id="deploymentCommand" name="deploymentCommand" spellcheck="false"
                      aria-describedby="command-help" th:value="${schedule.command}" autocomplete="off">
+              <label class="settings-toggle">
+                <input type="checkbox" id="showDeployNow" name="showDeployNow" value="true"
+                       th:checked="${showDeployNow}">
+                <span>Show Deploy now in Ready for RC</span>
+              </label>
               <p class="settings-note" data-search-description id="command-help">
                 Run a trusted script in a clean checkout of the latest testing commit.
                 Deploy now runs even if the commit is unchanged. Scheduled checks batch new merges.

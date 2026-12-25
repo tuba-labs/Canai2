@@ -129,11 +129,16 @@
        th:href="@{/r/{id}/tickets/release-candidate/new(id=${board.id})}">
       <svg th:replace="~{fragments/tickets :: typeIcon('RELEASE_CANDIDATE')}"></svg>
     </a>
-    <button type="button" th:if="${deployment != null}" id="deploy-now"
+    <button type="button" th:if="${deployment != null and showDeployNow}" id="deploy-now"
+            class="lane-icon" aria-label="Deploy now" title="Deploy now"
             th:data-url="@{/r/{id}/deploy(id=${board.id})}" th:disabled="${!deployment.available}"
-            aria-describedby="deployment-status">Deploy now</button>
-    <a th:if="${deployment == null}" class="secondary-action"
-       th:href="@{/r/{id}/settings/hooks#deploymentCommand(id=${board.id})}">Set up deployment</a>
+            aria-describedby="deployment-status">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6 18a5 5 0 0 1-1-9.6 7 7 0 0 1 13.7.7A4.5 4.5 0 0 1 18 18
+                 M12 21V11m-4 4 4-4 4 4"/>
+      </svg>
+    </button>
     <div class="lane-selection">
       <button th:replace="~{fragments/tickets :: selectAll}"></button>
       <details id="manual-test-menu" class="selection-menu" hidden>
