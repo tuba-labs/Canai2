@@ -166,7 +166,7 @@ class PromptSettingsControllerTest {
       assertThat(page.contains("Request a lease first")).as(type.name())
           .isEqualTo(catalog.instructions(type).contains("acquire_resource_lease"));
       assertThat(page.contains("Agent pushes to testing")).as(type.name())
-          .isEqualTo(catalog.instructions(type).contains("git push origin"));
+          .isEqualTo(catalog.instructions(type).contains("Push the merge commit to testing"));
     }
   }
 

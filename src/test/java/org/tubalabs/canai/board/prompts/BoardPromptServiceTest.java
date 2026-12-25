@@ -343,7 +343,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
       settings = settings.toBuilder().showWhip(true).build();
       assertThat(List.of(app, board)).allSatisfy(text -> assertThat(text)
           .containsOnlyOnce("## AI tests").contains("implementation-v18", "goalResults",
-              "git push origin", "testingCommit",
+              "Push the merge commit to testing", "testingCommit",
               goal.toString(), "Open ${ticket}", "UNABLE_TO_TEST", "acquire_resource_lease",
               "report_test_timings").doesNotContain("publish_testing", "refresh_testing"));
     }
@@ -362,7 +362,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     final RenderedPrompt recovery = prompts.render(PromptType.IMPLEMENTATION_RESUME,
         new PromptInput.Saved(ticket.id()));
     assertThat(recovery.text()).contains("implementation-v18", "check remote history",
-        "git push origin", "testingCommit", "goalResults");
+        "report actual commits without pushing again", "testingCommit", "goalResults");
   }
 
   @Test
@@ -415,8 +415,24 @@ class BoardPromptServiceTest extends BoardPromptFixture {
               "merge base to target", "review the diff", "Review all changes")
           .containsOnlyOnce("Resolve attachments relative to operation.boardCheckout")
           .containsOnlyOnce("Lookups are optional")
-          .contains("prepared the ticket branch", "Fetch origin", "Resolve conflicts",
-              "git push origin", "normal push only", "continue independent work");
+          .contains("continue independent work", "testingBranch: `integration/ui`",
+              "return no_changes and skip Git and report");
+      final int start = text.indexOf("## Git");
+      final String git = text.substring(start, text.indexOf("\n## ", start)).strip()
+          .replace("\r\n", "\n");
+      assertThat(git).as("shorter than the original Git walkthrough").hasSizeLessThan(817);
+      assertThat(git.replaceAll("\\s+", " "))
+          .contains("Overrides prior testing tool guidance", "unrelated work and board data",
+              "Commit on the prepared ticket branch", "descriptive messages explaining what "
+                  + "changed and why", "Finish with that branch checked out",
+              "On resume and before retrying an uncertain push, check remote history",
+              "If published, report actual commits without pushing again",
+              "Merge the ticket tip into `testingBranch`", "latest remote tip as first parent",
+              "even if fast-forward is possible", "Resolve conflicts and verify combined changes",
+              "reusing applicable checks", "Push the merge commit to testing without force",
+              "If testing advances first, merge again at its latest tip",
+              "recheck affected behaviour")
+          .doesNotContain("git push", "worktree", "--no-ff", "source", "target", "testingCommit");
     }
     assertThat(prompts.render(PromptType.IMPLEMENTATION_RESUME, input).text())
         .contains("operation.reason", "human test feedback", "preserve both sets of changes",
