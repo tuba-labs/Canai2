@@ -6,19 +6,22 @@
    Application test deployments** on the same board. This works with standalone
    Canai on any supported system. No Canai deployment launcher is required.
 2. Enter a trusted **Deployment command** and timeout in minutes. The default
-   is 60 minutes, independent of the stage hook timeout. For manual deployment
-   leave **Schedule** off. For automatic checks choose **At an interval**
-   (1 minute to 24 hours) or **Daily** (for example, 02:02 in the server time zone).
-3. Leave **Show Deploy now in Ready for RC** checked to show the cloud upload
-   icon on the board. Clearing it hides the button and keeps the schedule and
-   deployment status intact. Save deployments and hooks.
-4. **Deploy now** in **Ready for RC** runs the saved
-   command on the latest testing commit, even with no tickets or an unchanged
-   revision. A manual run and a scheduled check share one slot per board.
-   Scheduling starts off. While enabled, it suspends
-   **Begin manual test** and preserves its command and enabled state. Other stages
-   keep their own hooks. Let previous deployment requests finish before switching.
-   Switching off restores the immediate hook and lets an admitted build finish.
+   is 60 minutes, independent of the stage hook timeout.
+3. Select any combination of triggers, then **Save deployments and hooks**.
+   - **On merge to test** runs after Canai confirms a ticket publication on
+     the testing branch. Merges during a build share one follow-up check.
+   - **On cron** runs in the server time zone. Use minute, hour, day of month,
+     month and weekday. For example, `0 9 * * MON-FRI` runs on weekdays at 09:00.
+     A leading seconds field is optional. Existing daily and interval schedules
+     keep their timing until edited. An interval such as `@every 75m` means
+     75 minutes from startup or a schedule change.
+   - **With manual button** shows **Deploy now** in **Ready for RC**. Turn
+     this off to prevent manual requests while keeping deployment status visible.
+4. Set **Only if new tickets merged** separately for cron and the manual button.
+   It defaults on for cron and off for manual runs. Clear it to allow a rebuild
+   even when the revision is unchanged. Both automatic triggers start off.
+   Enabling either pauses **Begin manual test** and preserves the hook for
+   when both are off. Other stage hooks keep their settings.
 
 The command runs as the Canai user in a temporary, detached Git checkout of the
 selected testing commit. For example, use `powershell.exe -NoProfile -File deploy.ps1`
@@ -28,7 +31,9 @@ checkout without pulling a newer revision. A batch has no individual ticket
 placeholders. Wait for any external build and deployment to complete and exit with
 zero only on success. Keep credentials outside the command and its output.
 
-The first check deploys the remote testing tip. Later checks look for new merge
+All triggers share one slot and one success record per board and testing branch.
+With the merge filter enabled, the first deployment establishes a baseline at
+the remote testing tip. Later checks look for new merge
 commits on the branch’s first-parent history, including merges made outside Canai.
 A direct commit alone does not trigger a build. One build takes the latest tip,
 including any changes since the last merge. A later merge waits for the next check.
@@ -36,9 +41,7 @@ If history no longer contains the deployed revision, check the branch history be
 retrying. Canai keeps the last successful branch, commit and UTC completion time
 locally for each board and testing branch.
 
-Interval checks start one interval after saving a changed schedule or opening the
-runtime. Daily checks wait for the next occurrence. A missing local minute is
-skipped and a repeated minute runs once. Busy and offline checks do not accumulate.
+Busy and offline cron checks do not accumulate.
 Failure leaves the previous success intact and the next check tries again. See
 **Problems** for the last failure and `runs/<board>/deployments/` in the runtime
 directory for build logs. Make scripts safe to retry after an interrupted run.

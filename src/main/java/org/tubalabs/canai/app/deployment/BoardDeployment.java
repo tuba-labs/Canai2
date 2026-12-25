@@ -14,6 +14,7 @@ import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.DeploymentSuccessDbo;
 import org.tubalabs.canai.app.settings.ManualTestHookSuccessDbo;
 import org.tubalabs.canai.app.settings.ManualTestHookSuccesses;
+import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo;
 import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitDeployment;
@@ -34,11 +35,11 @@ final class BoardDeployment {
   private final DeploymentLogs logs;
 
   Optional<String> run(BoardBaseDbo board, DeploymentSettingsDbo plan, Clock clock,
-      boolean manual) {
+      DeploymentTrigger trigger) {
     Optional<Path> output = Optional.empty();
     try {
-      if (plan.command().isBlank() || !manual && !plan.enabled()
-          || !hooks.load(board).deployment().equals(plan)) {
+      final BoardHookSettingsDbo saved = hooks.load(board);
+      if (plan.command().isBlank() || !trigger.enabled(saved) || !saved.deployment().equals(plan)) {
         return Optional.empty();
       }
       if (hooks.launchesCanai(plan)) {
@@ -47,11 +48,19 @@ final class BoardDeployment {
       final Path source = boards.sourceCheckoutDirectory(board);
       final String branch = settings.loadBranches(board).testingBranch()
           .orElseThrow(() -> new DeploymentFailure("Set a testing branch in General."));
+      if (trigger.merge().filter(merge -> !branch.equals(merge.testingBranch())).isPresent()) {
+        return Optional.empty();
+      }
       final String tip = git.fetch(source, boards.remote(board), branch);
-      if (!manual) {
+      if (trigger.merge().filter(merge -> !tip.equals(merge.commit())
+          && !git.includes(source, tip, merge.commit())).isPresent()) {
+        throw new DeploymentFailure("Testing no longer includes the published merge.");
+      }
+      if (trigger.onlyNew(plan)) {
         final Optional<DeploymentSuccessDbo> previous = successes.deployment(board, branch);
         if (previous.isPresent() && !changed(source, previous.orElseThrow().revision(), tip)) {
-          return Optional.empty();
+          return trigger.manual() ? Optional.of("No new tickets merged since the last deployment.")
+              : Optional.empty();
         }
       }
       final ManualTestHookSuccessDbo revision = new ManualTestHookSuccessDbo(branch, tip);

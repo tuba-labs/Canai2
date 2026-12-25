@@ -5,37 +5,52 @@ import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo;
 import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo.Mode;
 
-record DeploymentForm(String mode, String interval, String time, String timeout, String command) {
+record DeploymentForm(boolean onMerge, boolean onCron, String cron, boolean cronOnlyNew,
+                      boolean manualOnlyNew, String timeout, String command) {
   static DeploymentForm from(DeploymentSettingsDbo saved) {
-    return new DeploymentForm(saved.mode().name(), Integer.toString(saved.intervalMinutes()),
-        saved.dailyTime(), Integer.toString(saved.timeoutMinutes()), saved.command());
+    return new DeploymentForm(saved.onMerge(), saved.enabled(), saved.cron(), !saved.cronAlways(),
+        saved.manualOnlyNew(), Integer.toString(saved.timeoutMinutes()), saved.command());
   }
 
   static DeploymentForm submitted(Map<String, String> fields, DeploymentSettingsDbo saved) {
-    final DeploymentForm defaults = from(saved);
-    return new DeploymentForm(fields.getOrDefault("deploymentMode", defaults.mode()),
-        fields.getOrDefault("deploymentInterval", defaults.interval()),
-        fields.getOrDefault("deploymentTime", defaults.time()),
-        fields.getOrDefault("deploymentTimeout", defaults.timeout()),
-        fields.getOrDefault("deploymentCommand", defaults.command()));
+    final boolean scheduled = checked(fields, "deploymentOnCron");
+    return new DeploymentForm(checked(fields, "deploymentOnMerge"), scheduled,
+        scheduled ? fields.getOrDefault("deploymentCron", "") : saved.cron(),
+        scheduled ? checked(fields, "cronOnlyNew") : !saved.cronAlways(),
+        checked(fields, "showDeployNow") ? checked(fields, "manualOnlyNew") : saved.manualOnlyNew(),
+        fields.getOrDefault("deploymentTimeout", Integer.toString(saved.timeoutMinutes())),
+        fields.getOrDefault("deploymentCommand", saved.command()));
   }
 
-  DeploymentSettingsDbo settings() {
-    final Mode selected;
-    try {
-      selected = Mode.valueOf(mode);
-    } catch (final IllegalArgumentException e) {
-      throw new InvalidSetting("deploymentMode", "Choose a deployment schedule.", e);
-    }
-    return new DeploymentSettingsDbo(selected, minutes("deploymentInterval", interval), time,
-        minutes("deploymentTimeout", timeout), command);
+  private static boolean checked(Map<String, String> fields, String name) {
+    return "true".equals(fields.get(name));
   }
 
-  private static int minutes(String field, String value) {
+  DeploymentSettingsDbo settings(DeploymentSettingsDbo saved) {
+    final int minutes;
     try {
-      return Integer.parseInt(value);
+      minutes = Integer.parseInt(timeout);
     } catch (final NumberFormatException e) {
-      throw new InvalidSetting(field, "Use whole minutes for the interval and timeout.", e);
+      throw new InvalidSetting("deploymentTimeout", "Use whole minutes for the timeout.", e);
     }
+    return saved.toBuilder().onMerge(onMerge).mode(mode(saved)).cron(cron)
+        .cronAlways(!cronOnlyNew).manualOnlyNew(manualOnlyNew)
+        .timeoutMinutes(minutes).command(command).build();
+  }
+
+  private Mode mode(DeploymentSettingsDbo saved) {
+    if (!onCron) {
+      return Mode.OFF;
+    }
+    // Preserve elapsed intervals and daily DST handling when editing unrelated settings.
+    if (cron.strip().equals(saved.cron())) {
+      if (saved.enabled()) {
+        return saved.mode();
+      }
+      if (cron.equals("@every " + saved.intervalMinutes() + "m")) {
+        return Mode.INTERVAL;
+      }
+    }
+    return Mode.CRON;
   }
 }

@@ -33,14 +33,16 @@ class DeploymentScheduleTest {
   private final BoardSettingsManager settings = mock(BoardSettingsManager.class);
   private final ScheduledExecutorService timer = mock(ScheduledExecutorService.class);
   private final RestartAdmission admission = new RestartAdmission();
+  private final BoardDeploymentSchedule applications = mock(BoardDeploymentSchedule.class);
   private final TestDeployment deployment = new TestDeployment(
-      mock(BoardDeploymentSchedule.class), launcher, boards, settings, admission);
+      applications, launcher, boards, settings, admission);
   private final DeploymentSchedule schedule =
       new DeploymentSchedule(launcher, settings, deployment, timer);
   private final Optional<String> branch = Optional.of("test");
 
   @BeforeEach
   void configure() throws IOException {
+    when(applications.showDeployNow(board)).thenReturn(true);
     when(launcher.board()).thenReturn(Optional.of(board.id()));
     when(launcher.manages(board)).thenReturn(true);
     when(launcher.installed()).thenReturn(true);

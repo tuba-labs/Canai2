@@ -90,6 +90,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.board.registration.InMemoryBoards;
 import org.tubalabs.canai.app.context.RepositoryContexts;
+import org.tubalabs.canai.app.deployment.TestDeployment;
 import org.tubalabs.canai.app.dream.DreamAgent;
 import org.tubalabs.canai.app.dream.DreamWorker;
 import org.tubalabs.canai.app.health.HealthReviews;
@@ -325,6 +326,7 @@ class BoardTicketEngineTest {
   private final GitWorkspaceCleanup cleanupWorkspaces = mock(GitWorkspaceCleanup.class);
   private Harness harness;
   private TicketStageHooks hooks;
+  private final TestDeployment deployments = mock(TestDeployment.class);
   private final ManualTestHookSuccesses successes = mock(ManualTestHookSuccesses.class);
   private GitMerges merges;
   private GitBranchSync sync;
@@ -441,7 +443,7 @@ class BoardTicketEngineTest {
     final BoardTicketCancellation cancellation =
         new BoardTicketCancellation(cleanup, prompts, hooks, runtime, cleanupWorkspaces);
     final TicketPublication publication =
-        new TicketPublication(settings, hooks, successes, knowledge, dependencies);
+        new TicketPublication(settings, hooks, successes, knowledge, dependencies, deployments);
     final TestingHandoff handoff = new TestingHandoff(boards, merges, git, hooks, publication);
     operations = spy(new MaintenanceOperations(runtime, null, null));
     approvals = new MaintenanceApproval(prompts, operations);
@@ -3130,6 +3132,7 @@ class BoardTicketEngineTest {
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
     verify(hooks).run(any(), eq(TicketHook.BEGIN_MANUAL_TEST), eq(store.metadata(id).version()),
         any(), argThat(work -> work.targetRef().equals(Optional.of(HEAD))));
+    verify(deployments).merged(board, "test", HEAD);
     verify(successes, times(outcome == TicketStageHooks.Outcome.SUCCEEDED ? 1 : 0))
         .record(board, "test", HEAD);
     assertThat(store.leases().current(id)).isEmpty();
@@ -5881,6 +5884,7 @@ class BoardTicketEngineTest {
     verify(merges, times(3)).fetch(any(), any(), eq("test"));
     verify(merges, times(3)).publish(any(), any(), eq(checkpoint.inputs().orElseThrow()), eq(HEAD));
     verify(hooks).run(any(), eq(TicketHook.BEGIN_MANUAL_TEST), anyLong(), any(), any());
+    verify(deployments).merged(board, "test", HEAD);
     verify(successes).record(board, "test", HEAD);
   }
 

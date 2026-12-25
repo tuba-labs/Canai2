@@ -7,6 +7,7 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.tubalabs.canai.app.deployment.TestDeployment;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.ManualTestHookSuccesses;
 import org.tubalabs.canai.board.hooks.TicketHook;
@@ -33,6 +34,7 @@ class TicketPublication {
   private final ManualTestHookSuccesses successes;
   private final TicketKnowledge knowledge;
   private final DependencyGate dependencies;
+  private final TestDeployment deployments;
 
   boolean reviewed(TicketMergePlan plan, MergeRefs refs, String head, boolean recovering)
       throws IOException {
@@ -140,6 +142,9 @@ class TicketPublication {
 
   private void notifyTesting(TicketExecution execution, TicketDbo saved, Path workspace,
       MergeRefs refs, String head) throws IOException {
+    if (refs.tag().isEmpty()) {
+      deployments.merged(execution.board(), refs.targetBranch(), head);
+    }
     final TicketStageHooks.Outcome outcome = hooks.run(execution, TicketHook.BEGIN_MANUAL_TEST,
         saved.version(), workspace,
         PromptWork.builder().sourceRef(Optional.of(refs.source()))

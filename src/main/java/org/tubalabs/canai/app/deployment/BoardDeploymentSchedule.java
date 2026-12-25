@@ -48,6 +48,7 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
   private final Map<BoardBaseDbo, DeploymentSettingsDbo> commands = new HashMap<>();
   private final Map<BoardBaseDbo, String> messages = new HashMap<>();
   private final Set<BoardBaseDbo> hiddenActions = new HashSet<>();
+  private final Map<BoardBaseDbo, DeploymentTrigger> pendingMerges = new HashMap<>();
   private boolean open;
 
   @Autowired
@@ -87,6 +88,9 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
         hiddenActions.remove(board);
       }
       final DeploymentSettingsDbo settings = configured.deployment();
+      if (!settings.onMerge()) {
+        pendingMerges.remove(board);
+      }
       if (settings.command().isEmpty()) {
         commands.remove(board);
         messages.remove(board);
@@ -125,7 +129,20 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
     if (clock.instant().isBefore(due) || !due.isAfter(busyUntil.getOrDefault(id, Instant.MIN))) {
       return;
     }
-    submit(board, cadence.settings(), false);
+    submit(board, cadence.settings(), DeploymentTrigger.CRON);
+  }
+
+  synchronized void merged(BoardBaseDbo board, DeploymentTrigger trigger) {
+    final DeploymentSettingsDbo plan = commands.get(board);
+    if (!open || plan == null || !plan.onMerge()) {
+      return;
+    }
+    if (busy(board)) {
+      // One follow-up fetch covers all merges that arrived during the pinned build.
+      pendingMerges.put(board, trigger);
+    } else {
+      submit(board, plan, trigger);
+    }
   }
 
   synchronized boolean showDeployNow(BoardBaseDbo board) {
@@ -153,14 +170,18 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
     if (busy(board)) {
       return new Status(false, "Deployment already underway.");
     }
-    return submit(board, plan, true);
+    if (!showDeployNow(board)) {
+      return new Status(false, "Manual deployment is disabled.");
+    }
+    return submit(board, plan, DeploymentTrigger.MANUAL);
   }
 
   private boolean busy(BoardBaseDbo board) {
     return Instant.MAX.equals(busyUntil.get(board.id()));
   }
 
-  private Status submit(BoardBaseDbo board, DeploymentSettingsDbo plan, boolean manual) {
+  private Status submit(BoardBaseDbo board, DeploymentSettingsDbo plan,
+      DeploymentTrigger trigger) {
     final String id = board.id();
     final Optional<Permit> reservation = admission.background();
     if (reservation.isEmpty()) {
@@ -173,7 +194,7 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
         try (permit) {
           Optional<String> message = Optional.empty();
           try {
-            message = deployment.run(board, plan, clock, manual);
+            message = deployment.run(board, plan, clock, trigger);
           } finally {
             finished(board, plan, message);
           }
@@ -191,8 +212,12 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
   private synchronized void finished(BoardBaseDbo board, DeploymentSettingsDbo plan,
       Optional<String> message) {
     busyUntil.put(board.id(), clock.instant());
+    final DeploymentTrigger pending = pendingMerges.remove(board);
     if (plan.equals(commands.get(board))) {
       message.ifPresent(text -> messages.put(board, text));
+    }
+    if (pending != null) {
+      merged(board, pending);
     }
   }
 
@@ -203,6 +228,7 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
     checks.clear();
     busyUntil.clear();
     commands.clear();
+    pendingMerges.clear();
     messages.clear();
     hiddenActions.clear();
   }

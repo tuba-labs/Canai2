@@ -28,6 +28,10 @@ public class TestDeployment {
   private final RestartAdmission admission;
   private Optional<Status> last = Optional.empty();
 
+  public void merged(BoardBaseDbo board, String branch, String commit) {
+    applications.merged(board, DeploymentTrigger.merged(branch, commit));
+  }
+
   public boolean showDeployNow(BoardBaseDbo board) {
     return applications.showDeployNow(board);
   }
@@ -68,6 +72,9 @@ public class TestDeployment {
         return UNAVAILABLE;
       }
       final BoardBaseDbo board = registered.orElseThrow();
+      if (!showDeployNow(board)) {
+        return new Status(false, "Manual deployment is disabled.");
+      }
       final Optional<Status> application =
           applications.display(board, settings.loadBranches(board).testingBranch());
       if (application.isPresent()) {

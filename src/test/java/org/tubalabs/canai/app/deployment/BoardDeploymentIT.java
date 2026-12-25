@@ -67,8 +67,8 @@ class BoardDeploymentIT {
       final BoardDeployment deploy = new BoardDeployment(boards, hooks, settings,
           context.getBean(GitMerges.class), context.getBean(GitDeployment.class), successes,
           new DeploymentCommand(), logs);
-      deploy.run(board, plan, Clock.systemUTC(), false);
-      deploy.run(board, plan, Clock.systemUTC(), false);
+      deploy.run(board, plan, Clock.systemUTC(), DeploymentTrigger.CRON);
+      deploy.run(board, plan, Clock.systemUTC(), DeploymentTrigger.CRON);
       assertThat(successes.deployment(board, "test").orElseThrow().revision().commit())
           .isEqualTo(first);
       for (int i = 0; i < 10; i++) {
@@ -78,8 +78,8 @@ class BoardDeploymentIT {
       }
       final String latest = git(publisher, "rev-parse", "HEAD");
       assertThat(git(publisher, "rev-list", "--count", "--merges", "HEAD")).isEqualTo("10");
-      deploy.run(board, plan, Clock.systemUTC(), false);
-      deploy.run(board, plan, Clock.systemUTC(), false);
+      deploy.run(board, plan, Clock.systemUTC(), DeploymentTrigger.CRON);
+      deploy.run(board, plan, Clock.systemUTC(), DeploymentTrigger.CRON);
       assertThat(logs.latestFailure(board)).isEmpty();
       assertThat(successes.deployment(board, "test").orElseThrow().revision().commit())
           .isEqualTo(latest);
@@ -93,7 +93,7 @@ class BoardDeploymentIT {
       }
       final DeploymentSettingsDbo manual = plan.toBuilder().mode(Mode.OFF).build();
       hooks.save(board, new BoardHookSettingsDbo(Map.of(), manual));
-      assertThat(deploy.run(board, manual, Clock.systemUTC(), true))
+      assertThat(deploy.run(board, manual, Clock.systemUTC(), DeploymentTrigger.MANUAL))
           .contains("Deployed test at " + latest.substring(0, 10) + ".");
       try (final Stream<Path> outputs = Files.list(runtime.runs().resolve("demo/deployments"))) {
         assertThat(outputs.toList()).hasSize(3);

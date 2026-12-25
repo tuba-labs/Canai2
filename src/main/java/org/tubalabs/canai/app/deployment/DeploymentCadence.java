@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import org.tubalabs.canai.board.hooks.DeploymentCron;
 import org.tubalabs.canai.board.hooks.DeploymentSettingsDbo;
 
 record DeploymentCadence(DeploymentSettingsDbo settings, ZoneId zone, Instant start) {
@@ -16,6 +17,7 @@ record DeploymentCadence(DeploymentSettingsDbo settings, ZoneId zone, Instant st
         final long elapsed = Duration.between(start, now).dividedBy(interval);
         yield start.plus(interval.multipliedBy(Math.max(0, elapsed) + 1));
       }
+      case CRON -> DeploymentCron.parse(settings.cron()).next(now.atZone(zone)).toInstant();
       case DAILY -> nextDay(now, LocalTime.parse(settings.dailyTime()));
       case OFF -> throw new IllegalStateException("Disabled deployments have no schedule.");
     };

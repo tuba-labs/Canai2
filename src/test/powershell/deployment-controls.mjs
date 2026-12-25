@@ -58,44 +58,28 @@ export async function checkDeploymentControls({ command, evaluate, directory }) 
   assert.equal(await evaluate(`!!document.querySelector("#restartBehaviour") ||
     /Restart behaviour|Drain all work/.test(document.body.textContent)`), false);
   await open("/r/project/settings/hooks", "#deploymentMode");
-  const select = async value => evaluate(`(() => {
-    const mode = document.querySelector("#deploymentMode");
-    mode.querySelector('input[value="${value}"]').click();
-    return [...new FormData(mode.form).keys()].filter(key => key.startsWith("deployment"));
-  })()`);
-  assert.equal(await evaluate('document.querySelector("#deploymentMode input:checked").value'), "OFF");
-  assert.deepEqual(await select("OFF"), ["deploymentMode", "deploymentCommand", "deploymentTimeout"]);
-  assert.equal(await evaluate('document.querySelector("#deploymentCommand").required'), false);
-  assert.deepEqual(await select("INTERVAL"), ["deploymentMode", "deploymentInterval",
-    "deploymentCommand", "deploymentTimeout"]);
-  assert.ok(await evaluate(`document.querySelector("#deploymentInterval").offsetWidth > 0 &&
-    document.querySelector("#manual-hook-schedule").offsetWidth > 0 &&
-    !document.querySelector("#deploymentTime").offsetWidth`));
-  for (const [value, expected] of [[1, "1 minute"], [1440, "24 hours"], [75, "1 hour 15 minutes"]]) {
-    assert.equal(await evaluate(`(() => {
-      const range = document.querySelector("#deploymentInterval");
-      range.value = ${value};
-      range.dispatchEvent(new Event("input"));
-      return document.querySelector("#deploymentDuration").value;
-    })()`), expected);
-  }
-  await evaluate('document.querySelector("#deploymentCommand").value = "powershell.exe -File deploy.ps1"');
-  await command("Emulation.setDeviceMetricsOverride",
-    { width: 690, height: 900, deviceScaleFactor: 1, mobile: false });
-  await capture("board-interval", "[aria-labelledby=project-deployment-title]");
-  assert.deepEqual(await select("DAILY"), ["deploymentMode", "deploymentTime",
-    "deploymentCommand", "deploymentTimeout"]);
-  assert.ok(await evaluate(`!document.querySelector("#deploymentInterval").offsetWidth &&
-    document.querySelector("#deploymentTime").offsetWidth > 0`));
-  await evaluate(`(() => {
-    const time = document.querySelector("#deploymentTime");
-    time.value = "02:02";
-    time.form.requestSubmit();
-  })()`);
+  assert.ok(await evaluate(`(() => {
+    const field = id => document.getElementById(id);
+    const form = field("deploymentCommand").form;
+    if (field("deploymentCommand").required || !field("showDeployNow").checked ||
+        field("deploymentOnCron").checked ||
+        field("deploymentOnMerge").checked || !field("deploymentCron").disabled) return false;
+    field("deploymentOnMerge").click();
+    field("deploymentOnCron").click();
+    field("manualOnlyNew").click();
+    field("deploymentCron").value = "2 2 * * *";
+    field("deploymentCommand").value = "powershell.exe -File deploy.ps1";
+    return field("deploymentCommand").required && field("manual-hook-schedule").offsetWidth > 0 &&
+      ["deploymentOnMerge", "deploymentOnCron", "showDeployNow", "cronOnlyNew", "manualOnlyNew"]
+        .every(key => new FormData(form).get(key) === "true");
+  })()`));
+  await evaluate('document.querySelector("#deploymentCron").form.requestSubmit()');
   await waitFor(`document.querySelector(".settings-saved") &&
-    document.querySelector("#deploymentMode input:checked").value === "DAILY" &&
-    document.querySelector("#deploymentTime").value === "02:02"`);
-  await capture("board-daily", "[aria-labelledby=project-deployment-title]");
+    document.querySelector("#deploymentOnMerge").checked &&
+    document.querySelector("#deploymentOnCron").checked &&
+    document.querySelector("#deploymentCron").value === "2 2 * * *" &&
+    document.querySelector("#manualOnlyNew").checked`);
+  await capture("board-triggers", "[aria-labelledby=project-deployment-title]");
   await command("Emulation.setDeviceMetricsOverride",
     { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
   assert.ok(await evaluate(`document.documentElement.scrollWidth <= innerWidth`));
@@ -133,8 +117,10 @@ export async function checkDeploymentControls({ command, evaluate, directory }) 
     .every(button => !button.disabled) && !document.querySelector("#test-approval").open`));
   await capture("manual-test", "[data-stage=MANUAL_TEST]");
   await open("/r/project/settings/hooks", "#deploymentMode");
-  assert.ok(await evaluate(`document.querySelector("#deploymentMode input:checked").value === "DAILY" &&
-    document.querySelector("#deploymentTime").value === "02:02" &&
+  assert.ok(await evaluate(`document.querySelector("#deploymentOnCron").checked &&
+    document.querySelector("#deploymentOnMerge").checked &&
+    document.querySelector("#manualOnlyNew").checked &&
+    document.querySelector("#deploymentCron").value === "2 2 * * *" &&
     document.querySelector("#deploymentCommand").value === "powershell.exe -File deploy.ps1"`));
   await open("/settings", "#deploymentMinutes");
   await evaluate(`(() => {

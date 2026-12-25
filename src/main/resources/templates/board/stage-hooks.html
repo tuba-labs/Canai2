@@ -18,44 +18,47 @@
         <section class="settings-group" aria-labelledby="project-deployment-title">
           <h2 id="project-deployment-title">Application test deployments</h2>
           <div class="settings-row">
-            <span class="settings-label" id="schedule-label">Schedule</span>
-            <div class="settings-control">
-              <fieldset class="segments" id="deploymentMode" role="radiogroup" aria-labelledby="schedule-label">
-                <label><input type="radio" name="deploymentMode" value="OFF" aria-describedby="schedule-help"
-                              th:checked="${schedule.mode == 'OFF'}">Off</label>
-                <label><input type="radio" name="deploymentMode" value="INTERVAL" aria-describedby="schedule-help"
-                              th:checked="${schedule.mode == 'INTERVAL'}">At an interval</label>
-                <label><input type="radio" name="deploymentMode" value="DAILY" aria-describedby="schedule-help"
-                              th:checked="${schedule.mode == 'DAILY'}">Daily</label>
-              </fieldset>
-              <p class="settings-note" data-search-description id="schedule-help">
-                You can run the command on demand even when scheduling is off.
-                Scheduling pauses the Begin manual test hook and keeps its settings.
-              </p>
-            </div>
-          </div>
-          <div class="settings-row" data-deployment-mode="INTERVAL">
-            <label class="settings-label" for="deploymentInterval">Check every</label>
-            <div class="settings-control">
-              <div class="deployment-slider" data-field-group>
-                <input type="range" min="1" max="1440" step="1" id="deploymentInterval"
-                       name="deploymentInterval" th:value="${schedule.interval}" aria-describedby="interval-help">
-                <output for="deploymentInterval" id="deploymentDuration"
-                        th:text="|${schedule.interval} min|"></output>
+            <span class="settings-label" id="schedule-label">Deploy</span>
+            <div class="settings-control" id="deploymentMode" role="group" aria-labelledby="schedule-label">
+              <label class="settings-toggle">
+                <input type="checkbox" id="deploymentOnMerge" name="deploymentOnMerge" value="true"
+                       th:checked="${schedule.onMerge}">
+                <span>On merge to test</span>
+              </label>
+              <label class="settings-toggle">
+                <input type="checkbox" id="deploymentOnCron" name="deploymentOnCron" value="true"
+                       th:checked="${schedule.onCron}" aria-controls="cron-options">
+                <span id="cron-label">On cron</span>
+              </label>
+              <div class="settings-control" id="cron-options" role="group" aria-labelledby="cron-label">
+                <label for="deploymentCron" class="settings-label">Cron expression</label>
+                <input type="text" id="deploymentCron" name="deploymentCron" th:value="${schedule.cron}"
+                       spellcheck="false" autocomplete="off" aria-describedby="cron-help">
+                <p class="settings-note" data-search-description id="cron-help">
+                  Minute, hour, day, month, weekday in <span th:text="${serverZone}"></span>.
+                  For example, <code>0 9 * * MON-FRI</code> runs weekdays at 09:00.
+                </p>
+                <label class="settings-toggle">
+                  <input type="checkbox" id="cronOnlyNew" name="cronOnlyNew" value="true"
+                         th:checked="${schedule.cronOnlyNew}">
+                  <span>Only if new tickets merged</span>
+                </label>
               </div>
-              <p class="settings-note" data-search-description id="interval-help">
-                From 1 minute to 24 hours. Checks during a deployment are skipped.
-              </p>
-            </div>
-          </div>
-          <div class="settings-row" data-deployment-mode="DAILY">
-            <label class="settings-label" for="deploymentTime">Daily at</label>
-            <div class="settings-control">
-              <input type="time" step="60" id="deploymentTime" name="deploymentTime"
-                     th:value="${schedule.time}" required aria-describedby="daily-help">
-              <p class="settings-note" data-search-description id="daily-help">
-                Server time (<span th:text="${serverZone}"></span>). Missed checks are skipped.
-              </p>
+              <label class="settings-toggle">
+                <input type="checkbox" id="showDeployNow" name="showDeployNow" value="true"
+                       th:checked="${showDeployNow}" aria-controls="manual-options">
+                <span id="manual-label">With manual button</span>
+              </label>
+              <div id="manual-options" role="group" aria-labelledby="manual-label">
+                <label class="settings-toggle">
+                  <input type="checkbox" id="manualOnlyNew" name="manualOnlyNew" value="true"
+                         th:checked="${schedule.manualOnlyNew}">
+                  <span>Only if new tickets merged</span>
+                </label>
+                <p class="settings-note" data-search-description>
+                  Use Deploy now in Ready for RC.
+                </p>
+              </div>
             </div>
           </div>
           <div class="settings-row">
@@ -63,14 +66,9 @@
             <div class="settings-control">
               <input type="text" id="deploymentCommand" name="deploymentCommand" spellcheck="false"
                      aria-describedby="command-help" th:value="${schedule.command}" autocomplete="off">
-              <label class="settings-toggle">
-                <input type="checkbox" id="showDeployNow" name="showDeployNow" value="true"
-                       th:checked="${showDeployNow}">
-                <span>Show Deploy now in Ready for RC</span>
-              </label>
               <p class="settings-note" data-search-description id="command-help">
                 Run a trusted script in a clean checkout of the latest testing commit.
-                Deploy now runs even if the commit is unchanged. Scheduled checks batch new merges.
+                Automatic deployments pause the Begin manual test hook.
                 Use <code>CANAI_TESTING_BRANCH</code> and <code>CANAI_TESTING_COMMIT</code>
                 from the environment. Ticket placeholders are unavailable.
               </p>
@@ -118,7 +116,7 @@
                         aria-describedby="hook-command-help" th:text="${value?.command}"></textarea>
               <p class="settings-note" id="manual-hook-schedule" hidden
                  th:if="${stage.name() == 'BEGIN_MANUAL_TEST'}">
-                Paused while test deployments are scheduled. Switching the schedule off restores this setting.
+                Paused while On merge to test or On cron is selected.
               </p>
               <p data-search-description class="settings-note" th:if="${stage.name() == 'VERIFY_REPAIR'}">
                 Required for Repair build and resume on build conflicts. Use a trusted, non-destructive
