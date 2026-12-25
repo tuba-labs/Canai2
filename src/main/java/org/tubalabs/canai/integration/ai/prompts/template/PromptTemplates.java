@@ -30,6 +30,20 @@ public class PromptTemplates {
     this.inherited = inherited;
   }
 
+  public PromptFragments fragments() {
+    return new PromptFragments(this::get);
+  }
+
+  public CommonInstructions common() throws IOException {
+    return new CommonInstructions(get(PromptType.COMMON_INSTRUCTIONS), catalog, this);
+  }
+
+  public PromptTemplate withoutKnowledge(PromptTemplate template) throws IOException {
+    return new PromptTemplate(template.type(), template.origin(),
+        get(PromptType.KNOWLEDGE_DISABLED).text().strip() + "\n"
+            + CommonInstructions.omitKnowledge(template.text()));
+  }
+
   public List<PromptType> list() {
     return catalog.types();
   }

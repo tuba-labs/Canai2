@@ -25,7 +25,6 @@ public enum PromptType {
   MAINTENANCE_EXECUTE,
   MAINTENANCE_VERIFY,
   TEST_FEATURE,
-  COMMON_INSTRUCTIONS,
   @JsonAlias("MICRO_IMPLEMENTATION")
   IMPLEMENTATION,
   MEMORY_CHOICE,
@@ -40,7 +39,105 @@ public enum PromptType {
   REVERT,
   REVERT_RESUME,
   CANCEL,
-  RELEASE_CANDIDATE;
+  RELEASE_CANDIDATE,
+
+  COMMUNICATION("Communication", "Communication"),
+  BLOCKING_QUESTIONS("Communication", "Blocking questions"),
+  QUESTION_GUIDANCE("Communication", "Question guidance"),
+  LIVE_PROGRESS("Communication", "Live progress", "progress"),
+  WHIP("Communication", "Whip reactions"),
+  REWRITE_PROGRESS("Communication", "Rewrite progress"),
+  LIVE_TICKET_MESSAGE("Communication", "Live ticket messages"),
+  REPLY_CORRECTION("Communication", "Reply corrections"),
+  ADVICE_GUIDANCE("Communication", "Advice", "advice"),
+  COMMON_INSTRUCTIONS("Ticket context", "Common instructions"),
+  CATEGORY_RULES("Ticket context", "Category instruction precedence"),
+  BOARD_KNOWLEDGE("Knowledge", "Board knowledge"),
+  KNOWLEDGE_SUGGESTIONS("Knowledge", "Knowledge suggestions", "implementation-findings"),
+  KNOWLEDGE_USAGE("Knowledge", "Knowledge usage"),
+  PRODUCT_KNOWLEDGE("Knowledge", "Product knowledge criteria"),
+  PRODUCT_EVIDENCE("Knowledge", "Proposal evidence"),
+  KNOWLEDGE_REMOVALS("Knowledge", "Knowledge removals"),
+  KNOWLEDGE_DISABLED("Knowledge", "Disabled board knowledge"),
+  RESOURCE_LEASES("Verification", "Resource leases", "resource-lease"),
+  TEST_TIMINGS("Verification", "Optional test timings"),
+  AI_TESTS("Verification", "AI tests"),
+  AI_REVISION("Verification", "Revise and resend"),
+  MERGE_AI_TESTS("Verification", "Merge AI tests"),
+  GIT("Delivery", "Git", "testing"),
+  PUBLICATION("Delivery", "Publication guidance"),
+  MEDIA_CAPTURE("Delivery", "Screenshots and video"),
+  IMPLEMENTATION_REPORT("Delivery", "Public development report"),
+  SEQUENTIAL_SUBTASKS("Delivery", "Sequential subtask guidance"),
+  INVESTIGATION_COMMUNICATION("Investigation", "Investigation communication", "investigation"),
+  INVESTIGATION_PROGRESS("Investigation", "Investigation progress"),
+  LIVE_DISCUSSION("Investigation", "Live discussion"),
+  DOWNLOADS("Investigation", "Download instructions"),
+  NO_DOWNLOADS("Investigation", "Downloads unavailable"),
+  BOARD_TOOLS("Investigation", "Board tools and proposals"),
+  DISCUSSION_SUGGESTIONS("Investigation", "Discussion knowledge suggestions"),
+  INVESTIGATION_EXPERTISE("Investigation", "Investigation expertise"),
+  INVESTIGATION_LOOKUP("Investigation", "Investigation knowledge lookups"),
+  CLEAR_EXPERTISE("Investigation", "Clear earlier expertise"),
+  RESUME_DISCUSSION("Investigation", "Resume after an interview"),
+  CATEGORY_DISCUSSION("Investigation", "Category discussion"),
+  REFERENCE_GUIDANCE("Investigation", "Referenced evidence"),
+  SELECTED_INVESTIGATIONS("Investigation", "Selected investigation history"),
+  DISCUSSION_LESSONS("Investigation", "Selected Lessons"),
+  HISTORY_GUIDANCE("Investigation", "Earlier discussion"),
+  TICKET_DRAFTS("Ticket drafting", "Sequential and independent ticket drafts"),
+  DRAFT_REPLY("Ticket drafting", "Ticket draft delivery"),
+  PROPOSAL_CATEGORIES("Ticket drafting", "Proposal categories"),
+  TICKET_TYPES("Ticket drafting", "Choosing ticket types"),
+  YOLO_AVAILABLE("Ticket drafting", "Drafting with YOLO available"),
+  YOLO_UNAVAILABLE("Ticket drafting", "Drafting without YOLO"),
+  TEMPLATE_VALUES("Ticket drafting", "Filling ticket templates"),
+  TEMPLATE_GUIDANCE("Ticket drafting", "Following ticket templates"),
+  EXISTING_DEPENDENCIES("Ticket drafting", "Existing ticket prerequisites"),
+  BACKLOG_PLAN("Ticket drafting", "Planning a batch"),
+  BATCH_EXECUTION("Ticket drafting", "Following the approved plan"),
+  BATCH_EDITS("Ticket drafting", "Editing tickets in a batch"),
+  BATCH_CREATION("Ticket drafting", "Creating tickets in a batch"),
+  INTERVIEW_DECISIONS("Ticket drafting", "Interview decisions"),
+  SINGLE_DRAFT("Ticket drafting", "Single ticket request"),
+  BREAKDOWN_DRAFT("Ticket drafting", "Breakdown request");
+
+  private final String group;
+  private final String title;
+  private final String resource;
+
+  PromptType() {
+    this("Standalone prompts", "", "");
+  }
+
+  PromptType(String group, String title) {
+    this(group, title, "");
+  }
+
+  PromptType(String group, String title, String resource) {
+    this.group = group;
+    this.title = title;
+    this.resource = resource;
+  }
+
+  public boolean fragment() {
+    return !title.isEmpty();
+  }
+
+  public String group() {
+    return group;
+  }
+
+  public String title() {
+    return fragment() ? title : filename();
+  }
+
+  String resource() {
+    if (!fragment() || this == COMMON_INSTRUCTIONS) {
+      return filename();
+    }
+    return "shared/" + (resource.isEmpty() ? filename() : resource + ".md");
+  }
 
   public String filename() {
     return name().toLowerCase(Locale.ROOT).replace('_', '-') + ".md";
@@ -106,7 +203,7 @@ public enum PromptType {
   }
 
   public boolean connectsBoard(Harness harness, Access requested, Operation operation) {
-    return harness.supportsBoardMcp() && !yolo() && operation != Operation.TEXT_ONLY
+    return !fragment() && harness.supportsBoardMcp() && !yolo() && operation != Operation.TEXT_ONLY
         && requested != Access.REPOSITORY_CLEANUP;
   }
 

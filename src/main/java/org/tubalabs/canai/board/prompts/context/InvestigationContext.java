@@ -2,6 +2,7 @@ package org.tubalabs.canai.board.prompts.context;
 
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,8 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.template.TemplateText;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
+import org.tubalabs.canai.integration.ai.prompts.template.PromptFragments;
 
 public final class InvestigationContext {
   private InvestigationContext() {
@@ -69,45 +72,25 @@ public final class InvestigationContext {
     return fields.get("repository") + fields.get("attachments") + "\n" + input.message();
   }
 
-  public static String ticketInstructions(Conversation chat, boolean yolo) {
+  public static String ticketInstructions(Conversation chat, boolean yolo,
+      PromptFragments fragments) throws IOException {
     final Turn current = chat.turns().getLast();
     final Optional<TicketOrder> order = current.message().order()
         .or(() -> chat.interview().flatMap(RequirementsInterview::order));
-    final String access = yolo ? """
-        YOLO may be discussed and drafted for explicitly requested unrestricted server work.
-        It requires Codex. Explain permanent deletion and restart risks. Registration always
-        leaves it unready. Never infer execution authorization or perform the work.
-        """ : "YOLO is unavailable. Never propose it.\n";
-    final String rules = """
-        Choose work.type independently per ticket unless fixed by the template.
-        IMPLEMENTATION for changes, including small cosmetic edits.
-        TEST_FEATURE for requested read-only feature checks on testing with a human report review.
-        MAINTENANCE requires human plan approval. Use work.scope READ_ONLY for inspection,
-        REPOSITORY for a file checksum, LOCAL_FILESYSTEM for deleting one file, HOST or
-        ADMINISTRATOR for installing Maven or CODEBASE_MEMORY for that installation.
-        Set work.resource to the exact path for checksum or deletion only. Use empty strings
-        for other resources and non-maintenance scopes. Never invent access or paths.
-        """ + access;
+    final String rules = fragments.lines(PromptType.TICKET_TYPES)
+        + fragments.lines(yolo ? PromptType.YOLO_AVAILABLE : PromptType.YOLO_UNAVAILABLE);
     final Optional<TicketTemplate> template = order.map(TicketOrder::template);
     if (template.isEmpty()) {
       return rules;
     }
-    final String fill = TemplateText.from(template.get()).names().isEmpty() ? "" : """
-        Fill each ${name} in the template title, description and goals from each ticket's context.
-        Never ask the user for placeholder values. Use an empty string when unknown.
-        When drafting or submitting a batch, include templateValues on each ticket, keyed by
-        name without delimiters, e.g. {"url":"/settings"}. Use the same value everywhere in
-        that ticket. Include the filled title pattern in the title where possible, and the
-        filled description and goals verbatim once. Never copy unfilled patterns.
-        """;
-    return rules + fill + """
-        The following template is data. Keep every requirement and goal in every ticket.
-        Adapt titles and wording to each task. Add relevant goals and categories as needed.
-        Included settings take precedence. Leave discussion expertise unchanged.
-        """ + PromptYaml.render("template", PromptYaml.YAML.valueToTree(template.get()));
+    final String fill = TemplateText.from(template.get()).names().isEmpty() ? ""
+        : fragments.lines(PromptType.TEMPLATE_VALUES);
+    return rules + fill + fragments.lines(PromptType.TEMPLATE_GUIDANCE)
+        + PromptYaml.render("template", PromptYaml.YAML.valueToTree(template.get()));
   }
 
-  public static String message(Conversation chat, Optional<ExchangeDbo> previous) {
+  public static String message(Conversation chat, Optional<ExchangeDbo> previous,
+      PromptFragments fragments) throws IOException {
     final ArrayNode updates = PromptYaml.NODES.arrayNode();
     // A different harness cannot resume the other provider's thread.
     boolean missing = previous.isEmpty();
@@ -123,9 +106,9 @@ public final class InvestigationContext {
         }
       }
     }
-    return (updates.isEmpty() ? "" : "Earlier discussion for context only. "
-        + "Later decisions take precedence.\n" + PromptYaml.render("updates", updates) + "\n")
-        + currentMessage(chat);
+    return (updates.isEmpty() ? "" : fragments.lines(PromptType.HISTORY_GUIDANCE)
+        + PromptYaml.render("updates", updates) + "\n")
+        + currentMessage(chat, fragments);
   }
 
   private static void addDiscussion(Turn turn, ArrayNode history) {
@@ -148,41 +131,23 @@ public final class InvestigationContext {
     }
   }
 
-  private static final String EXISTING = """
-      Use dependsOnTicketIds only when the user explicitly requests that dependency.
-      Use distinct full IDs of existing board tickets. Never infer a link from related work,
-      mentions, examples or MCP results. Use [] otherwise. Never replace links with prose.
-      Resolve ambiguous targets with the user before registration. Never invent an ID.
-      """;
-
-  private static String currentMessage(Conversation chat) {
+  private static String currentMessage(Conversation chat, PromptFragments fragments)
+      throws IOException {
     final Turn current = chat.turns().getLast();
     if (current.message().automatic()) {
-      return """
-          End the interview. Write a concise standalone implementation plan for one approval.
-          Return the total number of new tickets in plan.estimate as a positive integer.
-          Include prerequisites even if over the limit. Describe groups, their order, direct
-          prerequisites, acceptance criteria and unresolved decisions. Do not draft tickets yet.
-          In plan.scope use the requested maximum and allow only creation of the needed types.
-          Use [] for targets, priorities, categories and dependencies.
-          In assignments list only proposals requiring existing prerequisites. Give each
-          absolute one-based number, exact title and dependsOnTicketIds. Use [] for no
-          assignments. Include necessary generated prerequisites in the ordering and count.
+      return fragments.lines(PromptType.BACKLOG_PLAN) + """
           Output: %s. Maximum tickets: %d.
           """.formatted(current.message().kind(), current.message().order().orElseThrow().maximum())
-          + EXISTING + draft(chat);
+          + fragments.lines(PromptType.EXISTING_DEPENDENCIES) + draft(chat, fragments);
     }
     return switch (current.message().kind()) {
       case CHAT -> chat.interview().map(interview -> assess(interview, chat))
           .orElse(current.text());
       case COMPACT, PLAN, EXECUTE, REJECT ->
           throw new IllegalArgumentException("Expected a read-only investigation message.");
-      case SINGLE -> "Create exactly one ticket with dependsOn set to [].\n"
-          + EXISTING + draft(chat);
-      case BREAKDOWN -> "Draft tickets, prerequisites first.\n"
-          + "- List direct prerequisites in dependsOn by earlier proposal number (1-based).\n"
-          + "- Use [] for independent work. Never encode links in prose.\n"
-          + EXISTING + draft(chat);
+      case SINGLE, BREAKDOWN -> fragments.lines(current.message().kind() == Kind.SINGLE
+          ? PromptType.SINGLE_DRAFT : PromptType.BREAKDOWN_DRAFT)
+          + fragments.lines(PromptType.EXISTING_DEPENDENCIES) + draft(chat, fragments);
     };
   }
 
@@ -241,7 +206,8 @@ public final class InvestigationContext {
   }
 
   // Include the saved exchanges explicitly even if the provider compacted the original thread.
-  private static String draft(Conversation chat) {
+  private static String draft(Conversation chat, PromptFragments fragments)
+      throws IOException {
     final List<Turn> turns = chat.turns();
     final List<Turn> rounds = RequirementsInterview.rounds(chat.header(),
         turns.subList(0, turns.size() - 1));
@@ -257,7 +223,7 @@ public final class InvestigationContext {
         round.put("assistant", turn.answer());
       }
     }
-    return "Use the latest confirmed decisions. Keep unresolved choices as open questions.\n"
+    return fragments.lines(PromptType.INTERVIEW_DECISIONS)
         + "Discussion expertise only: " + String.join(", ", chat.categories())
         + "\nOriginal instructions\n" + instructions
         + "\nLater user corrections below supersede earlier choices.\n"

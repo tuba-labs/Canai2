@@ -2420,8 +2420,6 @@ class TicketRegistrationControllerTest {
     mvc.perform(get("/r/no-such-progress-board/progress")).andExpect(status().isNotFound());
     final TicketPromptRequestDbo work = store.prompts().create(ticket.id(),
         PromptType.IMPLEMENTATION, engine, "Private prompt", Optional.empty());
-    final TicketPromptRequestDbo merge = store.prompts().create(ticket.id(),
-        PromptType.MERGE, engine, "Private merge", Optional.empty());
     store.promptResponses().record(new TicketPromptResponseDbo(ticket.id(), work.id(), true, """
         {"source":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
          "target":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
@@ -2433,11 +2431,16 @@ class TicketRegistrationControllerTest {
         """, work.timestamp(), Optional.empty(), Optional.empty(), Optional.empty(),
         Optional.of(new RunTiming(90000, 30000, 5000, OptionalLong.of(50000),
             OptionalLong.of(42000), OptionalLong.of(4000)))));
+    // The workflow orders the merge after implementation even on the same clock tick.
+    final TicketDbo merging = store.tickets().saveTicket(running.toBuilder()
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build());
+    final TicketPromptRequestDbo merge = store.startWork(ticket.id(), merging.version(), engine,
+        new RenderedPrompt(PromptType.MERGE, "Private merge", null));
     store.promptResponses().record(new TicketPromptResponseDbo(ticket.id(), merge.id(), true, """
         {"outcome":"merged","summary":"Resolved style conflict.","commits":[]}
         """, merge.timestamp(), Optional.empty(), Optional.empty(), Optional.empty(),
         Optional.of(new RunTiming(10000, 0, 5000, OptionalLong.empty(), OptionalLong.empty()))));
-    store.tickets().saveTicket(running.toBuilder().status(TicketStatus.TEST)
+    store.tickets().saveTicket(merging.toBuilder().status(TicketStatus.TEST)
         .ticketSubState(Optional.empty()).build());
     mvc.perform(get("/r/progress/")).andExpect(status().isOk())
         .andExpect(content().string(not(containsString("<progress"))))
@@ -5229,6 +5232,9 @@ class TicketRegistrationControllerTest {
     mvc.perform(get(home)).andExpect(content().string(containsString(">Create Ticket</a>")))
         .andExpect(content().string(containsString("tickets/new?template=")))
         .andExpect(content().string(containsString("ticket-template-menu")));
+    mvc.perform(get(home).header("Sec-Fetch-Dest", "document"))
+        .andExpect(content().string(containsString("ticket-load-error")))
+        .andExpect(content().string(containsString("tickets/new?template=")));
   }
 
   @Test

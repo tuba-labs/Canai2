@@ -538,7 +538,7 @@ h1 {
 }
 
 .ticket-merge-result { flex-wrap: wrap; overflow-wrap: anywhere; }
-.branch-warning, .publishing-warning, .yolo-warning {
+.branch-warning, .publishing-warning, .yolo-warning, .fragment-warning {
   padding: .65rem .85rem;
   border-inline-start: 3px solid light-dark(#ad6633, #efa764);
   background: light-dark(#fff5e6, #3d3021);
@@ -2931,6 +2931,14 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
   background: var(--selected);
 }
 .prompt-updates a { margin-inline-start: .5rem; }
+.fragment-warning { margin: 0 0 .65rem; font-size: .93rem; }
+.fragment-info { padding-top: .37rem; }
+.fragment-info code, .prompt-part span { margin-inline-start: .5rem; }
+.fragment-consumers div { display: flex; flex-wrap: wrap; gap: .35rem 1rem; font-size: .9rem; }
+.prompt-part { padding-block: .7rem; }
+.prompt-part + .prompt-part { border-top: 1px solid var(--line); }
+.prompt-settings .prompt-part pre { margin-top: .45rem; }
+.prompt-picker select { min-width: 0; }
 .prompt-picker { display: flex; flex-wrap: wrap; gap: .5rem; }
 .prompt-settings select, .prompt-settings textarea, .prompt-settings pre {
   padding: .5rem .65rem;

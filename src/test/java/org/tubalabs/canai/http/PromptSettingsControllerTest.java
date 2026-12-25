@@ -22,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -45,6 +46,7 @@ import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplate.Origin;
 @Tag("automated-integration")
 @SpringBootTest
 @AutoConfigureMockMvc
+@DirtiesContext
 class PromptSettingsControllerTest {
   @MockitoBean
   org.tubalabs.canai.integration.git.GitCheckout git;
@@ -294,6 +296,66 @@ class PromptSettingsControllerTest {
         .andExpect(content().string(containsString("value=\"${blocker}\"")));
     mvc.perform(get(APP).param("type", "MEMORY_CHOICE")).andExpect(status().isNotFound());
     mvc.perform(get("/r/unknown/settings/prompts")).andExpect(status().isNotFound());
+  }
+
+  @Test
+  void fragmentsHaveRecoveryAndScopedPreviews(@Autowired MockMvc mvc,
+      @Autowired AppPromptService app, @Autowired PromptCatalog catalog) throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final Path registration = Files.createDirectories(runtime.resolve("boards/fragments"));
+    Files.createDirectories(registration.resolve("board"));
+    Files.createDirectories(registration.resolve("checkout"));
+    Files.writeString(registration.resolve("settings.yml"), """
+        id: fragments
+        name: Fragments
+        gitPath: fixture
+        """);
+    final String board = "/r/fragments/settings/prompts";
+    for (final String path : List.of(APP, board)) {
+      final String html = page(mvc, path, PromptType.BOARD_KNOWLEDGE);
+      assertThat(html).containsSubsequence("Standalone prompts", "Shared fragments",
+          "Board knowledge", "Knowledge suggestions");
+      assertThat(html).contains("prevent Canai from working correctly", "Restore default",
+          path + "?type=IMPLEMENTATION_RESUME", path + "?type=TEST_FEATURE")
+          .doesNotContain("Expected answer", "View permissions");
+    }
+    final String key = PromptType.BOARD_KNOWLEDGE.name();
+    final MvcResult original = mvc.perform(get(APP).param("type", key)).andReturn();
+    mvc.perform(submit(APP, original, Choice.SAVE).param("text", "App knowledge marker"))
+        .andExpect(status().is3xxRedirection());
+    try {
+      final MvcResult inherited = mvc.perform(get(board).param("type", key)).andReturn();
+      mvc.perform(submit(board, inherited, Choice.SAVE).param("text", "Board knowledge marker"))
+          .andExpect(status().is3xxRedirection());
+      final MvcResult local = mvc.perform(get(board).param("type", key)).andReturn();
+      final String draft = "Unsent ${boardKnowledge}";
+      final MvcResult invalid = mvc.perform(submit(board, local, Choice.SAVE).param("text", draft))
+          .andExpect(status().isBadRequest()).andReturn();
+      assertThat(invalid.getResponse().getContentAsString()).contains(draft, "Restore default",
+          "Board knowledge marker", "aria-invalid=\"true\"", "Use app fragment");
+      assertThat(page(mvc, APP, PromptType.DESIGN)).contains("App knowledge marker")
+          .doesNotContain("Board knowledge marker");
+      assertThat(page(mvc, board, PromptType.IMPLEMENTATION_RESUME))
+          .contains("Board knowledge marker").doesNotContain("App knowledge marker");
+      mvc.perform(submit(board, invalid, Choice.USE_BUNDLED).param("text", "${bad}"))
+          .andExpect(status().is3xxRedirection());
+      final MvcResult restored = mvc.perform(get(board).param("type", key)).andReturn();
+      assertThat(restored.getModelAndView().getModel().get("editorText"))
+          .isEqualTo(catalog.bundled(PromptType.BOARD_KNOWLEDGE).text());
+      mvc.perform(submit(board, restored, Choice.INHERIT)).andExpect(status().is3xxRedirection());
+      assertThat(page(mvc, board, PromptType.DESIGN)).contains("App knowledge marker");
+    } finally {
+      app.reset(PromptType.BOARD_KNOWLEDGE);
+    }
+  }
+
+  @Test
+  void remoteAppEditsCannotChangeSharedYoloGuidance(@Autowired MockMvc mvc) throws Exception {
+    final MvcResult editor = mvc.perform(get(APP).param("type", "COMMUNICATION")).andReturn();
+    for (final Choice action : Choice.values()) {
+      mvc.perform(submit(APP, editor, action).header("Forwarded", "host=example.org")
+          .param("text", "Remote edit")).andExpect(status().isForbidden());
+    }
   }
 
   private static MockHttpServletRequestBuilder submit(String path, MvcResult page, Choice choice) {

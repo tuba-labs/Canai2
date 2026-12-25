@@ -157,6 +157,9 @@ class BoardController {
     creation.ifPresent(value -> model.addAttribute("creation", value));
     model.addAttribute("resumeBoard", true);
     model.addAttribute("ticketLoadError", true);
+    if (!model.containsAttribute("ticketTemplates")) {
+      addTemplates(board, model);
+    }
     return "board/index";
   }
 
@@ -175,16 +178,21 @@ class BoardController {
     return new BoardPlacement(store, dependencies.display(board, store), workers(board));
   }
 
+  // Registration-local templates remain available while the ticket checkout is loading.
+  private void addTemplates(BoardBaseDbo board, Model model) {
+    try {
+      model.addAttribute("ticketTemplates", templates.list(board));
+    } catch (final IOException error) {
+      log.warn("Could not list ticket templates for {}", board.id(), error);
+      model.addAttribute("ticketTemplates", List.of());
+    }
+  }
+
   private void describe(Overview overview, Model model, Optional<UUID> creation) {
     final BoardBaseDbo board = overview.board();
     final String id = board.id();
     model.addAttribute("board", board);
-    try {
-      model.addAttribute("ticketTemplates", templates.list(board));
-    } catch (final IOException error) {
-      log.warn("Could not list ticket templates for {}", id, error);
-      model.addAttribute("ticketTemplates", List.of());
-    }
+    addTemplates(board, model);
     model.addAttribute("boardAppearance", overview.appearance());
     model.addAllAttributes(overview.notices());
     model.addAttribute("branchProblems", overview.problems());

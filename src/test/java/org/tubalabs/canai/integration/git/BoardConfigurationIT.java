@@ -65,6 +65,7 @@ class BoardConfigurationIT {
     first.settings().configuration(first.board()).saveAppearance(
         new BoardAppearanceDbo(BoardTheme.FIREFLY, "", true, true));
     first.prompts().templates().save(TYPE, "Team ${categoryText}");
+    first.prompts().templates().save(PromptType.COMMUNICATION, "Team communication");
     first.confirm(false);
     final Path root = first.data().resolve(CanaiDirectory.NAME);
     for (final String privateFile : List.of("prompts/secret.md", "prompts/.baselines/private.md",
@@ -76,12 +77,13 @@ class BoardConfigurationIT {
     final String initial = publish(first, remote);
     assertThat(run(server, "ls-tree", "-r", "--name-only", initial).output().lines())
         .containsExactlyInAnyOrder(".canai/board-settings.yml", ".canai/appearance.yml",
+            ".canai/prompts/communication.md", ".canai/prompts/.baselines/communication.md",
             ".canai/prompts/category-check.md", ".canai/prompts/.baselines/category-check.md");
     final Client second = connect(home.resolve("receiver"), remote);
     assertThat(second.render()).endsWith("Local Design");
     assertThat(second.settings().loadBranches(second.board()).testingBranch()).isEmpty();
     second.confirm(true);
-    assertThat(second.render()).endsWith("Team Design");
+    assertThat(second.render()).startsWith("Team communication").endsWith("Team Design");
     assertThat(second.settings().boardOverrides(second.board()).quickRegister()).isTrue();
     assertThat(second.settings().loadBranches(second.board()).testingBranch()).contains("test");
     assertThat(second.settings().configuration(second.board()).appearance().theme())
@@ -89,6 +91,7 @@ class BoardConfigurationIT {
     assertThat(second.settings().configuration(second.board()).appearance().autoHideRunning())
         .isTrue();
     first.prompts().templates().reset(TYPE);
+    first.prompts().templates().reset(PromptType.COMMUNICATION);
     final String reset = publish(first, remote);
     assertThat(run(server, "ls-tree", "-r", "--name-only", reset).output())
         .doesNotContain("prompts");

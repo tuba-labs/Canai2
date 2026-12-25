@@ -227,7 +227,8 @@ class TicketStepAttempts {
     final ReplyCorrection correction = new ReplyCorrection(execution, failure);
     final TicketPromptRequestDbo original = correction.original();
     final RenderedPrompt saved = prompts.restore(original);
-    final String message = correction.prompt(original.id(), saved.contract(), guidance);
+    final String message = correction.prompt(original.id(), saved.contract(), guidance,
+        prompts.forBoard(execution.board()).fragments().lines(PromptType.REPLY_CORRECTION));
     final TicketPromptRequestDbo request = execution.owned(() ->
         execution.store().startCorrection(failure,
             guidance.isEmpty() ? Optional.of(diagnostic) : Optional.empty(), message));

@@ -1,6 +1,7 @@
 package org.tubalabs.canai.app.ticket.execution;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -37,6 +38,9 @@ class TicketLaunchTest {
         Path.of("work"), Path.of("output"), Access.WORKSPACE_WRITE)
         .toBuilder().operation(Operation.IMPLEMENTATION).build();
     final Duration timeout = Duration.ofMinutes(2);
+    final TicketPromptRequestDbo fragment = prompt.toBuilder().type(PromptType.GIT).build();
+    assertThatThrownBy(() -> TicketLaunch.prepare(board, fragment, harness, request, timeout))
+        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("fragment");
     final RunSubmission run = TicketLaunch.prepare(board, prompt, harness, request, timeout);
     assertThat(run.steering()).isTrue();
     assertThat(run.mcp().orElseThrow().leases()).isTrue();

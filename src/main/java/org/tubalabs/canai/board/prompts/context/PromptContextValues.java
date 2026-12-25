@@ -8,10 +8,12 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
+import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplate;
 import org.tubalabs.canai.integration.ai.prompts.template.PromptVariables;
 
 /** Projects supplied context fields into the blocks and selections a template can request. */
@@ -25,9 +27,14 @@ final class PromptContextValues {
   }
 
   String render(String name) {
+    return render(name, Optional.empty());
+  }
+
+  String render(String name, Optional<PromptTemplate> rules) {
     final JsonNode value = resolve(name);
     return name.equals("categoryInstructions")
-        ? instructions(value) : PromptYaml.render(name, value);
+        ? CategoryGuidance.render(List.of(), value, List.of(), rules)
+        : PromptYaml.render(name, value);
   }
 
   String ticketWithoutKnowledge() {
@@ -56,10 +63,6 @@ final class PromptContextValues {
 
   private static void collect(JsonNode selection, Set<UUID> ids) {
     selection.findValuesAsText("id").forEach(id -> ids.add(UUID.fromString(id)));
-  }
-
-  static String instructions(JsonNode categories) {
-    return CategoryGuidance.render(List.of(), categories, List.of());
   }
 
   static String sourceName(String name) {

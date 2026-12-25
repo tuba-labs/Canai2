@@ -124,11 +124,6 @@ class PromptDefinitions {
   }
 
   @Bean
-  PromptDefinition commonInstructionsPrompt() {
-    return PromptDefinition.fragment(PromptType.COMMON_INSTRUCTIONS);
-  }
-
-  @Bean
   PromptDefinition implementationPrompt() {
     return new PromptDefinition(PromptType.IMPLEMENTATION, ReplyKind.IMPLEMENTATION);
   }

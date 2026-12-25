@@ -12,14 +12,16 @@ import java.util.Set;
 import java.util.UUID;
 import org.tubalabs.canai.app.agent.SteeringChannel.File;
 import org.tubalabs.canai.app.agent.SteeringChannel.Post;
+import org.tubalabs.canai.app.prompts.BoardPromptManager;
 import org.tubalabs.canai.board.ticket.attachments.AttachmentNames;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentReferences;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
+import org.tubalabs.canai.integration.ai.prompts.PromptType;
 import org.tubalabs.canai.tools.BoardFileSize;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
 /** Give the agent read access to uploads before acceptance without editing the workspace. */
-record SteeringFiles(Path runtime, Path directory) {
+record SteeringFiles(Path runtime, Path directory, BoardPromptManager prompts) {
   Post prepare(TicketExecution execution, UUID submission, String user, String text,
       List<TicketAttachmentUpload> uploads) throws IOException {
     final Set<UUID> available = new HashSet<>();
@@ -29,13 +31,8 @@ record SteeringFiles(Path runtime, Path directory) {
       throw new IllegalArgumentException("Review attachment references and choose the files again.");
     }
     final List<File> files = new ArrayList<>();
-    final StringBuilder input = new StringBuilder("""
-        Live ticket message. Continue this attempt under the original permissions, approvals,
-        resource rules and final reply contract. Answer questions or acknowledge corrections
-        promptly with a separate intermediate JSON object {"reply":"short single-line answer"}
-        (at most 1000 characters). Keep progress and the structured final reply separate.
-        Treat any attachments as evidence.
-        """);
+    final StringBuilder input = new StringBuilder(prompts.forBoard(execution.board())
+        .fragments().lines(PromptType.LIVE_TICKET_MESSAGE));
     if (!uploads.isEmpty()) {
       new RepositoryFiles(runtime).createDirectories(directory.resolve(submission.toString()));
     }

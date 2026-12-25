@@ -21,6 +21,9 @@ final class TicketLaunch {
   static RunSubmission prepare(BoardBaseDbo board, TicketPromptRequestDbo request,
       Harness harness, HarnessRequest invocation, Duration timeout) {
     final PromptType type = request.type();
+    if (type.fragment()) {
+      throw new IllegalArgumentException("Cannot submit a shared prompt fragment.");
+    }
     final Access access = invocation.access();
     final Operation operation = invocation.operation();
     if (!invocation.prompt().equals(request.message())

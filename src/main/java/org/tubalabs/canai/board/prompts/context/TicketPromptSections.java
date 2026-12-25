@@ -19,6 +19,7 @@ import org.tubalabs.canai.board.ticket.memory.TicketMemoryCategoryDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
+import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplate;
 
 /** Loads the independent records used by one ticket prompt. */
 final class TicketPromptSections {
@@ -71,10 +72,10 @@ final class TicketPromptSections {
     };
   }
 
-  String guidance(boolean includeInstructions) {
+  String guidance(boolean includeInstructions, Optional<PromptTemplate> rules) {
     final JsonNode instructions = includeInstructions
         ? section("categoryInstructions") : NODES.arrayNode();
-    return CategoryGuidance.render(categories(), instructions, entries());
+    return CategoryGuidance.render(categories(), instructions, entries(), rules);
   }
 
   private List<PromptEntry> entries() {

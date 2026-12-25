@@ -7,10 +7,12 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.prompts.context.PromptEntry.Kind;
+import org.tubalabs.canai.integration.ai.prompts.template.PromptTemplate;
 
 /** Only selected categories contribute instructions. Links contribute individual entries. */
 @RequiredArgsConstructor
@@ -19,7 +21,8 @@ final class CategoryGuidance {
   private final String description;
   private final Map<Kind, ArrayNode> sections = new EnumMap<>(Kind.class);
 
-  static String render(List<String> selected, JsonNode instructions, List<PromptEntry> entries) {
+  static String render(List<String> selected, JsonNode instructions, List<PromptEntry> entries,
+      Optional<PromptTemplate> rules) {
     final Map<String, CategoryGuidance> groups = new TreeMap<>();
     for (final JsonNode instruction : instructions) {
       final String name = instruction.required("category").textValue();
@@ -44,13 +47,9 @@ final class CategoryGuidance {
     }
     final StringBuilder text = new StringBuilder(entries.isEmpty()
         ? "## Category instructions" : "## Guidance by category");
-    if (guided) {
-      text.append("""
-
-          - Combine all selected guidance. Order implies no priority.
-          - Workflow constraints, human instructions, approved Product knowledge,
-            communication rules and response contracts take precedence""");
-      text.append(entries.isEmpty() ? "." : " over category instructions.");
+    if (guided && rules.isPresent()) {
+      final String scope = entries.isEmpty() ? "" : " over category instructions";
+      text.append("\n").append(rules.get().render(Map.of("categoryScope", scope)).strip());
     }
     groups.values().forEach(group -> group.appendTo(text));
     return text.toString();
