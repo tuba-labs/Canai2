@@ -1952,6 +1952,13 @@ class BoardSettingsControllerTest {
     assertThat(runtime.resolve("boards/team/blog-settings.yml")).doesNotExist();
   }
 
+  private static void assertDestinationSaves(String html, String label) {
+    final String save = "name=\"choice\" value=\"SAVE\">" + label + "</button>";
+    assertThat(html).containsSubsequence("id=\"destination-editor\"", save, "id=\"name\"",
+        "id=\"canaiUrl\"", save, "</form>");
+    assertThat(html.split(save, -1)).hasSize(3);
+  }
+
   @Test
   void notificationsUseLocalPrivateSettingsAndExplicitBoardOverrides(@Autowired MockMvc mvc,
       @Autowired NotificationSettings settings, @Autowired NotificationProblems problems)
@@ -1963,6 +1970,7 @@ class BoardSettingsControllerTest {
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
     assertThat(page.getResponse().getContentAsString()).contains("<h1>Notifications</h1>")
         .doesNotContain("publishBlog", "Blog publishing is off");
+    assertDestinationSaves(page.getResponse().getContentAsString(), "Save destination");
     mvc.perform(post(path).param("destination", id.toString()).param("choice", "SAVE"))
         .andExpect(status().isForbidden());
     mvc.perform(submit(page, path).param("destination", id.toString()).param("choice", "SAVE")
@@ -1985,7 +1993,8 @@ class BoardSettingsControllerTest {
         containsString("id=\"saved-announcements\" role=\"status\">")));
     final String html = mvc.perform(get(boardPath).param("edit", id.toString()))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    assertThat(html).contains("Public news", "Inherited app default", "Save board override",
+    assertDestinationSaves(html, "Save board override");
+    assertThat(html).contains("Public news", "Inherited app default",
             "Send test", "Blog publishing is off.", "Private alerts still work.")
         .doesNotContain("hidden-route", "hidden-credential", "name=\"action\"");
     mvc.perform(submit(page, boardPath).param("choice", "SAVE").param("destination", id.toString())
@@ -2020,6 +2029,7 @@ class BoardSettingsControllerTest {
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     assertThat(override).contains("Board override", "Restore app default", "Test queued")
         .doesNotContain("hidden-route", "hidden-credential", "id=\"saved-announcements\"");
+    assertDestinationSaves(override, "Save destination");
     assertThat(settings.list("other")).containsExactly(inherited);
     mvc.perform(submit(page, boardPath).param("choice", "REMOVE")
             .param("destination", id.toString()).param("revision", local.revision().toString()))

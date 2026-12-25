@@ -11,8 +11,15 @@ const provider = source.matches("select") ? renderAdaptiveChoice(source) : sourc
 const session = choice("#matrix-session");
 const bot = choice("#bot-connection");
 const connect = form.querySelector("#matrix-connect");
-const save = form.querySelector('[value="SAVE"]');
+const saves = form.querySelectorAll('button[value="SAVE"]');
 const initial = value(session);
+
+if (connect) {
+  // Leave Connect first in the submit order so Enter still connects when available.
+  const [top, bottom] = saves;
+  top.type = "button";
+  top.addEventListener("click", () => form.requestSubmit(bottom));
+}
 
 function choice(selector) {
   const list = form.querySelector(selector);
@@ -54,8 +61,10 @@ function updateMatrixRequirements() {
     const button = connect.querySelector('[value="CONNECT"]');
     button.type = connect.hidden ? "button" : "submit";
     button.disabled = connect.hidden;
-    save.classList.toggle("primary-action", connect.hidden);
-    save.classList.toggle("secondary-action", !connect.hidden);
+    for (const save of saves) {
+      save.classList.toggle("primary-action", connect.hidden);
+      save.classList.toggle("secondary-action", !connect.hidden);
+    }
   }
 }
 

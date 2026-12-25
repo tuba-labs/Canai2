@@ -2,6 +2,7 @@
 <meta charset="utf-8">
 <link rel="stylesheet" href="/app.css">
 <form method="post">
+  <button class="primary-action" type="submit" name="choice" value="SAVE">Save</button>
   <label for="provider">Provider</label>
   <select id="provider" name="provider" required>
     <option value="" data-prompt disabled selected>Choose</option>
@@ -29,7 +30,10 @@
     <input id="room" name="room" disabled>
     <input type="checkbox" name="allowPlain" disabled>
   </div>
-  <button>Save</button>
+  <div id="matrix-connect" hidden>
+    <button class="primary-action" type="submit" name="choice" value="CONNECT" disabled>Connect</button>
+  </div>
+  <button class="primary-action" type="submit" name="choice" value="SAVE">Save</button>
 </form>
 <form method="post">
   <details>
@@ -57,6 +61,13 @@
   const provider = form.querySelectorAll("[name=provider]");
   const { botConnection, matrixSession, credential, address } = form.elements;
   const values = name => new FormData(form).getAll(name);
+  const saves = [...form.querySelectorAll('button[value="SAVE"]')];
+  const firstSubmit = () => form.querySelector('button[type="submit"]');
+  const choices = [];
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    choices.push(new FormData(form, event.submitter).getAll("choice").join());
+  });
   check(provider.length === 4 && !values("provider").length, "Initial prompt");
   provider[0].click();
   check(botConnection.length === 3 && botConnection[2].disabled, "Filter after counting");
@@ -68,8 +79,20 @@
   check(botConnection[1].disabled && botConnection[0].checked && credential.required, "Switch");
   provider[2].click();
   check(address.disabled && matrixSession.length === 6 && matrixSession[0].checked, "Matrix");
+  check(firstSubmit().value === "CONNECT" && !firstSubmit().disabled
+    && saves.every(button => button.className === "secondary-action"), "Connect takes priority");
+  for (const button of saves) {
+    button.click();
+    form.elements.matrixPassword.value = "fixture";
+    form.elements.room.value = "!fixture:example.org";
+    button.click();
+    check(!form.elements.matrixPassword.value, "Clear private field after Save");
+  }
+  check(choices.join() === "SAVE,SAVE", "Validate and save without connecting");
   matrixSession[2].click();
   check(values("matrixSession").length === 1 && values("matrixSession")[0] === "", "Manual");
+  check(firstSubmit().value === "SAVE" && saves.every(button => button.className === "primary-action"),
+    "Manual mode restores Save");
   form.reset();
   await Promise.resolve();
   check(!values("provider").length && !values("matrixSession").length
