@@ -1,0 +1,1 @@
+{"entry":"84284010-42e5-34f8-92b5-f785f0a16a45","summary":"Command starts and application readiness are separate events.","content":"Ready for RC may precede deployment. Notify when the deployment command launches, without claiming the application is ready or waiting for external work.","recorded":"2026-12-25T14:36:05.242617600Z"}

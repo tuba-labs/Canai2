@@ -1,0 +1,1 @@
+{"entry":"10dbfe7a-94ba-34aa-9709-4573784f0a7e","summary":"Workspace retention is independent of ticket concurrency.","content":"Workspace pool size limits idle checkouts per board. Unset sizes default to 1, and zero disables retention. Pool capacity never limits concurrent tickets.","recorded":"2026-12-25T14:36:05.253615200Z"}

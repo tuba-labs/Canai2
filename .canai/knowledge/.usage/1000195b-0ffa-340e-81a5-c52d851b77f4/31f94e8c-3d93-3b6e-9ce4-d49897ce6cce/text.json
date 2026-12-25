@@ -1,0 +1,1 @@
+{"entry":"1000195b-0ffa-340e-81a5-c52d851b77f4","summary":"Keep duplicate Sequential subtask histories separate.","content":"Sequential subtasks with identical titles remain distinct ordered items. Preserve each row’s own execution history, including retries, verification evidence and commits.","recorded":"2026-12-25T14:36:05.226100600Z"}

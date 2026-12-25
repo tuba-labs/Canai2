@@ -1,0 +1,1 @@
+{"entry":"6d6814c8-8719-3fbe-bdfd-f3911f638361","summary":"Disclose repository access before sharing existing board overrides","content":"Before first publishing local overrides, disclose that repository readers can see settings, custom prompts and earlier revisions, even on boards already sharing history.","recorded":"2026-12-25T14:36:05.191029600Z"}

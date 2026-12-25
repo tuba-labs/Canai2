@@ -1,0 +1,1 @@
+{"entry":"e3b610ca-63f3-3651-83b6-0831e406224a","summary":"Allow sequential subtasks to complete without changes.","content":"A sequential subtask may report that no change is required and count as completed without creating a commit.","recorded":"2026-12-25T14:36:05.135644100Z"}
