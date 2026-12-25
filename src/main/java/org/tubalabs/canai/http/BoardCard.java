@@ -28,7 +28,8 @@ record BoardCard(TicketMetadata ticket, Instant activity, String description,
                  Optional<TicketAttentionView> attention, Optional<ManualTestCard> manual,
                  Optional<TicketMergeDbo> tested,
                  Dependencies dependencies, TicketRepairView repair, Optional<String> mergeRetry,
-                 Optional<RetrySelection> retry, boolean batchEligible, String subtaskLabel) {
+                 Optional<RetrySelection> retry, boolean batchEligible, String subtaskLabel,
+                 Optional<UUID> paused) {
   static BoardCard read(TicketGitRepoStorage store, TicketMetadata ticket,
       TicketCostEstimator estimator) {
     final Optional<TicketAttentionView> attention = attention(store, ticket);
@@ -42,7 +43,8 @@ record BoardCard(TicketMetadata ticket, Instant activity, String description,
         new MergeRetries(store).progress(ticket),
         retry, retry.filter(item -> item.batchEligible(store, ticket)).isPresent(),
         ticket.type() == TicketType.SEQUENTIAL ? store.subtasks().progress(ticket.id()).label()
-            : "");
+            : "", attention.isEmpty() && ticket.status() == TicketStatus.RUNNING
+            ? store.pausedExchange(ticket.id()) : Optional.empty());
   }
 
   private static Optional<RetrySelection> retry(TicketGitRepoStorage store, TicketMetadata ticket) {

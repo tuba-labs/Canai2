@@ -66,6 +66,18 @@ public final class FileTicketLeases {
     });
   }
 
+  /** Keep a user stop distinct from an agent failure if ownership changes during shutdown. */
+  public void stopping(TicketLeaseDbo lease, UUID exchange) {
+    board.at(lease.ticketId(), dir -> {
+      final TicketLeaseDbo current = requireCurrent(lease);
+      final AgentRun run = current.agent().filter(agent -> agent.exchange().equals(exchange))
+          .orElseThrow(() -> new TicketOptimisticLockingException("Agent exchange changed."));
+      final AgentRun stopping = run.toBuilder().stopping(true).build();
+      write(current.toBuilder().agent(Optional.of(stopping)).build());
+      return null;
+    });
+  }
+
   public TicketLeaseDbo adopt(TicketLeaseDbo previous, UUID instance) {
     return board.at(previous.ticketId(), dir -> {
       final TicketLeaseDbo current = requireCurrent(previous);

@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.history.TicketActivityDbo;
+import org.tubalabs.canai.board.ticket.history.TicketTimeDbo.Phase;
 import org.tubalabs.canai.board.ticket.history.WorkStage;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
 import org.tubalabs.canai.board.ticket.persistence.records.ChildRecords;
@@ -74,13 +75,19 @@ public final class FilePromptResponses implements TicketPromptResponseService {
         throw new IllegalStateException("This exchange already has a response.");
       }
       final TicketMetadata ticket = board.metadata(dir);
-      final boolean blocked = !response.successfullyCalled() && request.type() != PromptType.CANCEL
+      final boolean blocked = !response.successfullyCalled() && !response.paused()
+          && request.type() != PromptType.CANCEL
           && ticket.ticketSubState().filter(step -> FilePromptRequests.matchesStep(request.type(),
               step)).isPresent();
       final boolean interrupted = blocked && request.correctionOf().isPresent();
       final boolean measured = !intervals.isEmpty() && WorkStage.counts(request.type());
-      final Optional<FilePromptDiagnostics.Evidence> evidence = !interrupted && !measured
+      final Optional<FilePromptDiagnostics.Evidence> evidence =
+          !interrupted && !measured && !response.paused()
           ? Optional.empty() : Optional.of(write -> {
+            if (response.paused()) {
+              board.timeLog().stage(write, ticket.id(), ticket.version(), board.now(),
+                  Phase.PAUSED);
+            }
             if (interrupted) {
               invalidReplies.stage(write, new TicketInvalidReplyDbo(ticket.id(), request.id(),
                   ticket.version(), response.message()), Optional.empty());

@@ -37,6 +37,7 @@ import org.tubalabs.canai.app.deployment.TestDeployment;
 import org.tubalabs.canai.app.investigation.InvestigationManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.app.ticket.execution.DependencyGate;
+import org.tubalabs.canai.app.ticket.execution.TicketPauses;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress;
 import org.tubalabs.canai.app.ticket.execution.TicketProgress.Estimate;
 import org.tubalabs.canai.app.ticket.execution.TicketWorkerActivity;
@@ -72,6 +73,7 @@ class BoardController {
   private final BoardOverviewCache overviews;
   private final BoardOpens opens;
   private final TicketProgress progress;
+  private final TicketPauses pauses;
   private final DependencyGate dependencies;
   private final ManualTestHookCoverage hooks;
   private final TestDeployment deployments;
@@ -141,7 +143,8 @@ class BoardController {
       showTickets(board, placement, model, creation,
           hooks.display(board, preferences.flatMap(BoardSettingsDbo::testingBranch)),
           preferences.map(BoardSettingsDbo::aiOnlyTesting).orElse(false),
-          progress.forBoard(id), reviewCounts(board, model), memories.categoryColors(board));
+          progress.forBoard(id), pauses.controls(id), reviewCounts(board, model),
+          memories.categoryColors(board));
       model.addAttribute("ticketToken", FormToken.forSession(session));
     } catch (final IOException | TicketStorageException e) {
       log.error("Could not list tickets for board {}", id, e);
@@ -237,7 +240,8 @@ class BoardController {
 
   record Inputs(BoardPlacement.Revision placement, Map<String, Object> overview,
                 ManualTestHookCoverage.Display coverage, Map<String, Estimate> estimates,
-                Map<String, CardTint> colors, boolean aiOnly, long pricing) {
+                Map<TicketId, TicketPauses.Control> controls, Map<String, CardTint> colors,
+                boolean aiOnly, long pricing) {
   }
 
   Inputs live(Overview overview, BoardPlacement placement, Model model, Optional<UUID> creation,
@@ -251,18 +255,19 @@ class BoardController {
     final Optional<BoardSettingsDbo> preferences = overview.settings();
     final Inputs inputs = new Inputs(placement.revision(), new HashMap<>(model.asMap()),
         hooks.display(board, preferences.flatMap(BoardSettingsDbo::testingBranch)),
-        progress.observe(board.id()), memories.categoryColors(board),
+        progress.observe(board.id()), pauses.controls(board.id()), memories.categoryColors(board),
         preferences.map(BoardSettingsDbo::aiOnlyTesting).orElse(false), cache.pricingRevision());
     if (!inputs.equals(previous)) {
       showTickets(board, placement, model, creation, inputs.coverage(), inputs.aiOnly(),
-          inputs.estimates(), reviews, inputs.colors());
+          inputs.estimates(), inputs.controls(), reviews, inputs.colors());
     }
     return inputs;
   }
 
   private void showTickets(BoardBaseDbo board, BoardPlacement placement, Model model,
       Optional<UUID> creation, ManualTestHookCoverage.Display covered, boolean aiOnlyTesting,
-      Map<String, Estimate> estimates, Map<TicketId, Counts> reviews,
+      Map<String, Estimate> estimates, Map<TicketId, TicketPauses.Control> controls,
+      Map<TicketId, Counts> reviews,
       Map<String, CardTint> colors) {
     final TicketGitRepoStorage repository = placement.store();
     model.addAttribute("ticketDataStale", repository.displayStale());
@@ -289,6 +294,7 @@ class BoardController {
     final Map<TicketId, String> mergeRetries = new HashMap<>();
     final Map<TicketId, String> retries = new HashMap<>();
     final Set<TicketId> busy = new HashSet<>(workers);
+    final Set<TicketId> paused = new HashSet<>();
     final Map<TicketId, TicketRecoveryView> recoveries = new HashMap<>();
     for (final BoardCard card : cards) {
       final TicketMetadata ticket = card.ticket();
@@ -300,6 +306,9 @@ class BoardController {
       card.manual().ifPresent(summary -> manual.put(ticket.id(), summary));
       if (card.tested().filter(covered).isPresent()) {
         hookSucceeded.add(ticket.id());
+      }
+      if (card.paused().isPresent()) {
+        paused.add(ticket.id());
       }
       if (workers.contains(ticket.id())) {
         continue;
@@ -351,9 +360,9 @@ class BoardController {
         .collect(Collectors.groupingBy(ticket ->
             BoardPlacement.lane(ticket, attention.containsKey(ticket.id()))));
     final RunningTickets running = RunningTickets.forLane(
-        lanes.getOrDefault("RUNNING", List.of()), workers, waiting);
+        lanes.getOrDefault("RUNNING", List.of()), workers, waiting, paused);
     model.addAttribute("runningTickets", running);
-    model.addAttribute("boardRows", BoardRows.from(cards, running, estimates, reviews,
+    model.addAttribute("boardRows", BoardRows.from(cards, running, estimates, controls, reviews,
         waiting, titles, promoting, hookSucceeded, included, colors,
         retries, recoveries, busy, aiOnlyTesting));
     model.addAttribute("ticketsByStatus", lanes);

@@ -140,7 +140,8 @@ public final class FilePromptRequests implements TicketPromptService {
     return board.readAt(ticket, dir -> latestForStep(board.metadata(dir), dir)
         .filter(exchange -> exchange.request().correctionOf().isEmpty()
             || invalidReply(ticket, exchange.request().id()).isEmpty())
-        .filter(exchange -> exchange.response().filter(reply -> !reply.successfullyCalled())
+        .filter(exchange -> exchange.response().filter(reply -> !reply.successfullyCalled()
+            && !reply.paused())
             .isPresent() || workFailure(ticket, exchange.request().id()).isPresent()));
   }
 

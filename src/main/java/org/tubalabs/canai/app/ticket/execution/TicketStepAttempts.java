@@ -202,6 +202,10 @@ class TicketStepAttempts {
       if (Thread.currentThread().isInterrupted()) {
         throw e;
       }
+      if (execution.store().pausedExchange(execution.id())
+          .filter(request.id()::equals).isPresent()) {
+        return Optional.empty();
+      }
       if (request.type().yolo()) {
         log.warn("Private YOLO run {} failed for {}", request.id(), execution.id());
       } else {

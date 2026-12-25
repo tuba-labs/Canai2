@@ -324,6 +324,7 @@ class BoardTicketEngineTest {
   private HarnessRunManager runs;
   private TicketHarnessRunner runner;
   private final TicketSteering steering = new TicketSteering();
+  private final TicketPauses pauses = new TicketPauses();
   private final TicketProgress progress = new TicketProgress(mock(ResourceLeaseManager.class));
   private final TestingSnapshot snapshots = mock(TestingSnapshot.class);
   private GitTicketWorkspace git;
@@ -435,7 +436,7 @@ class BoardTicketEngineTest {
     final SubtaskMedia media = new SubtaskMedia(files,
         new ExportStorage(1048576, 2097152, 4194304));
     testing = new TestingOperations(boards, settings, runtime, dependencies, git, merges, media);
-    runner = new TicketHarnessRunner(harnesses, files, boards, progress, runs,
+    runner = new TicketHarnessRunner(harnesses, files, boards, progress, pauses, runs,
         new TicketSessionStore(runtime, RepositoryYaml.builder().build()), testing,
         new TicketKnowledgeUsage(memories), mock(RepositoryContexts.class), steering, prompts);
     final TicketStepAttempts attempts = new TicketStepAttempts(prompts,
@@ -4955,6 +4956,99 @@ class BoardTicketEngineTest {
     } finally {
       reply.cancel();
       engine.stop();
+    }
+  }
+
+  @Test
+  @Timeout(15)
+  void stopsOnlyTheSelectedTurnAndKeepsItPausedUntilExplicitResume() throws Exception {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = create(store, TicketPriority.HIGH).id();
+    final ControlledHarness agent = new ControlledHarness(ENGINE);
+    final ControlledHarness.Run first = agent.expectRun();
+    final ControlledHarness.Run second = agent.expectRun();
+    when(harness.start(any())).thenAnswer(call -> agent.start(call.getArgument(0)));
+    final BoardTicketEngine engine = drainingEngine();
+    try {
+      engine.poll();
+      await().until(() -> pauses.controls(board.id()).containsKey(id));
+      final UUID exchange = pauses.controls(board.id()).get(id).exchange();
+      assertThatThrownBy(() -> pauses.request("other", id, exchange))
+          .isInstanceOf(TicketOptimisticLockingException.class);
+      assertThat(first.cancellationRequested()).isFalse();
+      pauses.request(board.id(), id, exchange);
+      assertThat(first.cancellationRequested()).isTrue();
+      assertThat(pauses.controls(board.id()).get(id).stopping()).isTrue();
+      assertThat(engine.activeTickets(board.id())).contains(id);
+      assertThat(store.pausedExchange(id)).isEmpty();
+      first.fail(new AgentException("Stopped"));
+      await().until(() -> admission.status().workers() == 0);
+      final TicketGitRepoStorage reopened = new TicketGitRepoStorage(store.checkout(),
+          new IdGenerator(), Clock.systemUTC(), () -> settings.loadTicketDefaults(board));
+      assertThat(reopened.pausedExchange(id)).contains(exchange);
+      assertThat(reopened.blocker(id)).isEmpty();
+      assertThat(reopened.timeLog().history(id).getLast().phase())
+          .isEqualTo(TicketTimeDbo.Phase.PAUSED);
+      assertThat(queue.scan(settings.loadScheduling(), Instant.now().plus(Duration.ofDays(1)),
+          key -> false)).isEmpty();
+      final long version = store.metadata(id).version();
+      store.resumePaused(id, version, exchange);
+      assertThatThrownBy(() -> store.resumePaused(id, version, exchange))
+          .isInstanceOf(TicketOptimisticLockingException.class);
+      engine.poll();
+      await().until(() -> pauses.controls(board.id()).containsKey(id));
+      assertThatThrownBy(() -> pauses.request(board.id(), id, exchange))
+          .isInstanceOf(TicketOptimisticLockingException.class);
+      assertThat(second.cancellationRequested()).isFalse();
+      second.reply(QUESTION);
+      await().until(() -> admission.status().workers() == 0);
+      assertThat(store.input().current(id)).isPresent();
+      assertThat(store.prompts().history(id)).hasSize(2);
+    } finally {
+      engine.stop();
+    }
+  }
+
+  @Test
+  @Timeout(30)
+  void preservesAStopDuringManagedImplementationHandover() throws Exception {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    final StartupChecks startup = mock(StartupChecks.class);
+    when(startup.ready()).thenReturn(true);
+    final AgentFixture service = new AgentFixture(home.resolve("service"), harness);
+    final AgentClient client = service.connect(admission, settings);
+    final ControlledHarness.Run run = new ControlledHarness(ENGINE).expectRun();
+    when(harness.start(any())).thenReturn(run);
+    final BoardTicketEngine original = new BoardTicketEngine(startup, settings, queue, workflow,
+        admission, Optional.empty(), Optional.of(client));
+    try {
+      original.poll();
+      await().until(() -> pauses.controls(board.id()).containsKey(id));
+      final UUID exchange = pauses.controls(board.id()).get(id).exchange();
+      pauses.request(board.id(), id, exchange);
+      assertThat(run.cancellationRequested()).isTrue();
+      final WorkDrain drain = new WorkDrain(Optional.of(original), admission, runs, List.of());
+      drain.prepare();
+      drain.checkpoint();
+      run.fail(new AgentException("Stopped"));
+      final RestartAdmission replacement = new RestartAdmission();
+      final AgentClient active = service.connect(replacement, settings);
+      final BoardTicketEngine resumed = new BoardTicketEngine(startup, settings, queue, workflow,
+          replacement, Optional.empty(), Optional.of(active));
+      try {
+        resumed.poll();
+        await().until(() -> store.leases().current(id).isEmpty());
+        assertThat(active.outstanding()).isEmpty();
+        assertThat(store.pausedExchange(id)).contains(exchange);
+        assertThat(store.blocker(id)).isEmpty();
+        resumed.poll();
+        verify(harness).start(any());
+      } finally {
+        resumed.stop();
+      }
+    } finally {
+      original.stop();
     }
   }
 

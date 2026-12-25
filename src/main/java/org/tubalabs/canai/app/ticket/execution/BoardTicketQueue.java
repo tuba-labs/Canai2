@@ -201,7 +201,8 @@ class BoardTicketQueue {
       return Optional.empty();
     }
     final Optional<TicketLeaseDbo> lease = store.leases().current(id);
-    if (TicketWorkEligibility.hasActiveLease(lease, now, cutoff)) {
+    if (TicketWorkEligibility.hasActiveLease(lease, now, cutoff)
+        || ticket.status() == TicketStatus.RUNNING && store.pausedExchange(id).isPresent()) {
       return Optional.empty();
     }
     if (ticket.status() == TicketStatus.TODO) {

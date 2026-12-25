@@ -19,6 +19,9 @@ record ExchangeOutcome(String label, String failure, TicketDiagnosticDbo diagnos
     final TicketId ticket = exchange.request().ticketId();
     final UUID id = exchange.request().id();
     try {
+      if (exchange.response().filter(TicketPromptExchange.Response::paused).isPresent()) {
+        return new ExchangeOutcome("Paused", null, null);
+      }
       final TicketDiagnosticDbo evidence = prompts.diagnostic(ticket, id).orElse(null);
       final Optional<TicketInvalidReplyDbo> invalid = prompts.invalidReply(ticket, id);
       if (invalid.isPresent()) {

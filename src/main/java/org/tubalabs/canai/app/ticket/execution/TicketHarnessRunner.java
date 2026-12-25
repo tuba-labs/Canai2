@@ -52,6 +52,7 @@ public class TicketHarnessRunner {
   private final TicketRunFiles files;
   private final BoardBaseService boards;
   private final TicketProgress progress;
+  private final TicketPauses pauses;
   private final HarnessRunManager runs;
   private final TicketSessionStore sessions;
   private final TestingOperations testing;
@@ -204,6 +205,7 @@ public class TicketHarnessRunner {
         .filter(value -> request.type().supportsSteering() && request.type().access() == access)
         .map(value -> new TicketConversation(value, request, files, prompts));
     AgentObservation remote = null;
+    boolean paused = false;
     try {
       final HarnessRun run;
       final Optional<AgentRun> pending = managed.flatMap(TicketAgentTurn::pending);
@@ -253,6 +255,7 @@ public class TicketHarnessRunner {
           track.accept(process.orElseThrow(), timeout);
         }
         worker.ifPresent(value -> value.preparation().record(value, request, Optional.of(run)));
+        worker.ifPresent(value -> pauses.register(key, request, run, managed));
         if (managed.isPresent() && run instanceof AgentObservation observation) {
           remote = observation;
           result = observation.collect(message ->
@@ -266,6 +269,7 @@ public class TicketHarnessRunner {
         }
         throw e;
       } finally {
+        paused = pauses.finished(key, request.id());
         conversation.ifPresent(value -> steering.close(key, value));
         progress.stop(board.id(), request, run);
         measurement = RunMeasurement.read(run);
@@ -279,11 +283,16 @@ public class TicketHarnessRunner {
         if (remote != null && remote.launchFailed()) {
           phase = HarnessFailure.START;
         }
-        final HarnessFailure failure = phase.details(e, timeout);
-        final TicketPromptResponseDbo response = failed(request, failure.observed())
-            .toBuilder().timestamp(finished(remote))
+        if (remote != null) {
+          paused = paused && remote.cancelled();
+        }
+        final Optional<HarnessFailure> failure = paused ? Optional.empty()
+            : Optional.of(phase.details(e, timeout));
+        final TicketPromptResponseDbo response = failed(request,
+            failure.map(HarnessFailure::observed).orElse("Paused by user."))
+            .toBuilder().paused(paused).timestamp(finished(remote))
             .timing(measurement.map(RunMeasurement::timing)).build();
-        record.accept(response, Optional.of(failure),
+        record.accept(response, failure,
             measurement.map(RunMeasurement::intervals).orElseGet(List::of));
       }
       throw e;

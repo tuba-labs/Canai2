@@ -25,6 +25,8 @@ import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.startup.StartupChecks;
+import org.tubalabs.canai.app.ticket.execution.TicketPauses;
+import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
@@ -49,6 +51,7 @@ class TicketController {
   private final TicketActionManager actions;
   private final TicketDetailPage page;
   private final TicketWorkReports reports;
+  private final TicketPauses pauses;
 
   @GetMapping
   ModelAndView view(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,
@@ -140,6 +143,41 @@ class TicketController {
       redirect.addFlashAttribute("ticketActionError", "Could not save your answer.");
     }
     return "redirect:/r/{id}/tickets/{ticketId}#ticket-input";
+  }
+
+  @PostMapping("/run/{action:pause|resume}")
+  String control(@PathVariable String id, @PathVariable String ticketId,
+      @PathVariable String action, @RequestParam long version, @RequestParam UUID exchange,
+      @RequestParam String from,
+      @RequestParam(name = "ticketToken", defaultValue = "") String token,
+      HttpSession session, RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, token, "Reload the ticket before changing its run.");
+    if (!startup.ready()) {
+      return "redirect:/setup";
+    }
+    final TicketId key = parseTicketId(ticketId);
+    final TicketGitRepoStorage store = tickets.forBoard(findBoard(id));
+    try {
+      if (action.equals("resume")) {
+        store.resumePaused(key, version, exchange);
+      } else {
+        final TicketDbo ticket = store.tickets().find(key).orElseThrow();
+        if (ticket.version() != version || ticket.status() != TicketStatus.RUNNING) {
+          throw new TicketOptimisticLockingException("The ticket changed.");
+        }
+        pauses.request(id, key, exchange);
+      }
+    } catch (final TicketOptimisticLockingException | NoSuchElementException stale) {
+      redirect.addFlashAttribute("ticketActionError",
+          "The run changed or is still stopping. Check the ticket before trying again.");
+    } catch (final RuntimeException unavailable) {
+      log.warn("Could not confirm {} for {}", action, key, unavailable);
+      redirect.addFlashAttribute("ticketActionError",
+          "Could not confirm the change. Check the ticket before trying again.");
+    }
+    // The live board follows shutdown through to Resume, even when the agent takes time to exit.
+    return "detail".equals(from) && action.equals("resume")
+        ? "redirect:/r/{id}/tickets/{ticketId}" : "redirect:/r/{id}/";
   }
 
   @PostMapping("/actions/{action}")
