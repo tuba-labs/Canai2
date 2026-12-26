@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Create follow-up tickets from completed work and add bidirectional See references</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-26T15:20:14.033883900Z">26 Dec 2026 · 15:20 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Create follow-up tickets from completed work and add bidirectional See references</h1>
+    <div class="meta">
+      <span>CA-261226-2YZ6KJ</span>
+      <a href="CA-261226-2YZ6KJ-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Open a completed ticket and choose Create follow-up to start a fresh ticket. The original is linked automatically, and its published testing commit appears in the description when available. Enter the new request and its goals yourself.</p>
+      <p>Use See beside Depends on to find related tickets by ID or title. You can select several tickets, including completed work, and follow the links in either direction.</p>
+      <p>See references are for navigation only. They leave scheduling and AI conversations unchanged. Use Edit references on a completed ticket to update its links while keeping it closed.</p>
+      
+      
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-26T15:20:10.546543800Z">26 Dec 2026 · 15:20 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Create follow-up on a completed ticket opens the normal editable registration form with a blank title and no testable goals.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>When the completed iteration has a published testing merge commit, the description is prefilled with `Follow-up to commit &lt;full commit hash&gt;.` using that commit&#39;s full hash.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A follow-up without a published commit opens with an empty description.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A follow-up automatically selects the original ticket in See, whether or not a commit was published.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The follow-up runs independently of the original ticket and starts a fresh AI conversation.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The follow-up automatically inherits none of the original ticket&#39;s text, requirements, goals, comments or attachments.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Users can find tickets by ID or title and manually add multiple See references, including references to completed tickets.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Saving an automatic or manual See reference makes both tickets navigable from each other through clickable ticket IDs and titles, including on completed ticket details and after reopening the application.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Removing a See reference removes it from both tickets.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Both tickets store direct references that can be resolved without scanning other tickets.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>See references are absent from AI prompt context.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>See references do not create prerequisites, change scheduling or readiness, or alter existing Depends on behaviour.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A See reference to unfinished or failed work does not block execution of an otherwise ready ticket.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Creating a follow-up or manually linking a completed ticket leaves the completed ticket closed.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
