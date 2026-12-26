@@ -142,7 +142,7 @@ class BoardConnectionTest {
 
     final String html = page.getResponse().getContentAsString();
     assertThat(html).contains("Trust this repository in Codex", "Hooks can execute commands",
-        "Canai-managed MCP access works without project trust");
+        "idle pooled checkouts", "Canai-managed MCP access works without project trust");
     assertThat(html.substring(html.indexOf("id=\"trust-codex\"")).split(">", 2)[0])
         .doesNotContain("checked");
     final Path config = Files.createDirectories(runtime.resolve("codex")).resolve("config.toml");

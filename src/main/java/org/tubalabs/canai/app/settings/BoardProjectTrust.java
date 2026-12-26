@@ -12,11 +12,12 @@ import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.integration.ai.codex.trust.CodexTrust;
 import org.tubalabs.canai.integration.ai.codex.trust.CodexTrust.State;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
+import org.tubalabs.canai.integration.git.WorkspacePool;
 import org.tubalabs.canai.tools.RepositoryFiles;
 
 @Service
 @RequiredArgsConstructor
-public final class BoardProjectTrust {
+public final class BoardProjectTrust implements WorkspacePool.Trust {
   public static final class WorkspaceFailure extends GitCheckoutException {
     WorkspaceFailure(Exception cause) {
       super("Could not apply Codex trust. " + HELP, cause);
@@ -42,17 +43,22 @@ public final class BoardProjectTrust {
     try {
       final Path source = boards.sourceCheckoutDirectory(board);
       final Set<Path> paths = new LinkedHashSet<>();
+      final Set<Path> idle;
       if (grant) {
         final RepositoryFiles files = new RepositoryFiles(runtime.path());
         files.requireDirectory(source);
         paths.add(source.toRealPath());
-        for (final Path ticket : files.entries(runtime.runs().resolve(board.id()))) {
+        final Path runs = runtime.runs().resolve(board.id());
+        idle = WorkspacePool.checkouts(files, runs, source, board.gitPath());
+        for (final Path ticket : files.entries(runs)) {
           if (ticket.getFileName().toString().matches("CA-[0-9]{6}-[A-HJ-NP-Z2-9]{6}")) {
             collect(files, ticket, paths, 0);
           }
         }
+      } else {
+        idle = Set.of();
       }
-      trust.change(source, paths, grant);
+      trust.change(source, paths, idle, grant);
       return true;
     } catch (final IOException | RuntimeException failure) {
       return false;
@@ -75,6 +81,14 @@ public final class BoardProjectTrust {
         paths.add(path.resolve("workspace").toRealPath());
       }
     }
+  }
+
+  @Override
+  public synchronized void idle(Path source, Path checkout, boolean parked) throws IOException {
+    if (parked) {
+      new RepositoryFiles(runtime.path()).requireDirectory(checkout.resolve(".git"));
+    }
+    trust.idle(source, checkout, parked);
   }
 
   public synchronized void inherit(Path source, Path workspace) {

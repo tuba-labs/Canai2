@@ -53,7 +53,8 @@ class TicketWorkspaceCleanupTest extends TicketRepositoryFixture {
     final CanaiRuntimeDirectory runtime = new CanaiRuntimeDirectory(checkout.toString(), "");
     final WorkspacePools pools = mock(WorkspacePools.class);
     when(pools.forBoard(board, checkout)).thenReturn(
-        new WorkspacePool(runtime.runs().resolve(board.id()), checkout, board.gitPath(), 1));
+        new WorkspacePool(runtime.runs().resolve(board.id()), checkout, board.gitPath(), 1,
+            mock(WorkspacePool.Trust.class)));
     cleanup = new TicketWorkspaceCleanup(runtime, boards, Optional.empty(), new RestartAdmission(),
         git, pools);
     final TicketDbo ticket = create();

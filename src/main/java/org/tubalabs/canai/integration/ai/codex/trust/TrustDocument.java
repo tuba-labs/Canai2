@@ -8,10 +8,12 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import org.tomlj.Toml;
 import org.tomlj.TomlParseResult;
 import org.tomlj.TomlTable;
@@ -67,11 +69,23 @@ final class TrustDocument {
   }
 
   private boolean managed() {
-    return projects.values().stream().filter(table -> table.contains("trust_level"))
+    return managed(path -> true);
+  }
+
+  private boolean managed(Predicate<Path> selected) {
+    return projects.keySet().stream().filter(selected).map(projects::get)
+        .filter(table -> table.contains("trust_level"))
         .anyMatch(table -> lines.get(index(table)).contains(marker));
   }
 
-  String grant(Set<Path> paths) throws IOException {
+  String grant(Set<Path> workspaces, Set<Path> idle) throws IOException {
+    final Set<Path> paths = new LinkedHashSet<>(workspaces);
+    // Idle checkouts inherit only where the user has made no project decision.
+    for (final Path path : idle) {
+      if (!projects.containsKey(path) || !projects.get(path).contains("trust_level")) {
+        paths.add(path);
+      }
+    }
     for (final Path path : paths) {
       final TomlTable table = projects.get(path);
       if (table == null) {
@@ -107,10 +121,10 @@ final class TrustDocument {
     return projects.containsKey(path) && "trusted".equals(projects.get(path).get("trust_level"));
   }
 
-  String revoke() throws IOException {
+  String revoke(Predicate<Path> selected) throws IOException {
     for (final Map.Entry<Path, TomlTable> entry : projects.entrySet()) {
       final TomlTable table = entry.getValue();
-      if (!table.contains("trust_level")) {
+      if (!selected.test(entry.getKey()) || !table.contains("trust_level")) {
         continue;
       }
       final int index = index(table);
@@ -125,7 +139,7 @@ final class TrustDocument {
       }
     }
     final String result = String.join("", lines);
-    if (new TrustDocument(result, source).managed()) {
+    if (new TrustDocument(result, source).managed(selected)) {
       throw new IOException("Review remaining project trust entries.");
     }
     return result;

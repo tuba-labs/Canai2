@@ -53,6 +53,38 @@ class CodexTrustTest {
   }
 
   @Test
+  void removesOnlyThisBoardsIdleGrantAndKeepsPersonalChoices() throws IOException {
+    final Path config = home.resolve("config.toml");
+    final Path source = home.resolve("source");
+    final Path personal = home.resolve("personal");
+    final Path denied = home.resolve("denied");
+    final Path managed = home.resolve("managed");
+    final Path other = home.resolve("other");
+    final String initial = "[projects.'" + personal + "']\ntrust_level = 'trusted' # user\n"
+        + "[projects.'" + denied + "']\ntrust_level = 'untrusted'\n"
+        + "[projects.'" + managed + "']\nother = 'kept'\n";
+    Files.writeString(config, initial);
+    final CodexTrust trust = new CodexTrust(home.toString(), "");
+    trust.change(source, Set.of(source), Set.of(personal, denied, managed), true);
+    trust.idle(source, other, true);
+    final String granted = Files.readString(config);
+    assertThat(granted).startsWith(initial.substring(0, initial.indexOf("other =")))
+        .contains("inserted", "other = 'kept'");
+    trust.idle(home.resolve("another-board"), managed, false);
+    for (final Path path : List.of(personal, denied)) {
+      trust.idle(source, path, true);
+      trust.idle(source, path, false);
+    }
+    assertThat(Files.readString(config)).isEqualTo(granted);
+    trust.idle(source, managed, false);
+    assertThat(Files.readString(config)).startsWith(initial).doesNotContain("inserted");
+    assertThat(Toml.parse(Files.readString(config))
+        .getString(List.of("projects", other.toString(), "trust_level"))).isEqualTo("trusted");
+    trust.change(source, Set.of(), false);
+    assertThat(Files.readString(config)).isEqualTo(initial);
+  }
+
+  @Test
   void keepsAnExternalRevocationInsideItsProject() throws IOException {
     final Path config = home.resolve("config.toml");
     final Path source = home.resolve("source");
