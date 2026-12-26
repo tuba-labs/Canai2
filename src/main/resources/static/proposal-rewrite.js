@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { openDialog } from "./dialogs.js";
 import { beginModal } from "./modal-progress.js";
 import { mutate } from "./restart.js";
@@ -17,7 +18,8 @@ export function rewriteSelection(queue, rows, category, opener, stage, decisions
   const drafts = rows.map(row => comparison(table.insertRow(), row, refresh));
   function refresh() {
     const included = drafts.filter(draft => draft.box.checked);
-    mark.disabled = !included.length || included.some(draft => !draft.input.value.trim());
+    disableFor(mark, !included.length ? "Select at least one draft."
+      : included.some(draft => !draft.input.value.trim()) && "Fill in each selected draft.");
     mark.textContent = included.length ? "Mark " + included.length
       + (included.length === 1 ? " draft" : " drafts") + " for acceptance" : "Mark drafts for acceptance";
   }
@@ -99,7 +101,7 @@ function rewriteProgress(trigger, count) {
   stop.textContent = "Stop after this proposal";
   stop.hidden = count === 1;
   stop.onclick = () => {
-    stop.disabled = true;
+    disableFor(stop, "A stop has already been requested.");
     stop.textContent = "Stopping after this proposal…";
   };
   content.append(status, bar, stop);

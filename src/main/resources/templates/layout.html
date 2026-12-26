@@ -147,8 +147,10 @@
   <button type="submit" class="secondary-action review-reject" name="decision"
           value="REJECT" formnovalidate>Reject</button>
   <button type="submit" class="secondary-action" name="decision" value="REQUEST_CHANGES"
-          formnovalidate th:disabled="${!enabled}">Request changes</button>
+          formnovalidate th:title="${!enabled ? 'Enable YOLO on this board to continue.' : null}"
+          th:disabled="${!enabled}">Request changes</button>
   <button type="submit" class="primary-action" name="decision" value="APPROVE"
+          th:title="${!enabled ? 'Enable YOLO on this board to continue.' : null}"
           th:disabled="${!enabled}" th:text="${approval}"></button>
 </div>
 <a class="board-back-link" th:fragment="boardBackLink" th:href="@{/r/{id}/(id=${board.id})}"

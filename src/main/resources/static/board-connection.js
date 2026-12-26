@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { revealError, showFieldError } from "./field-errors.js";
 import { clearSubmission } from "./form-errors.js";
 import { beginModal } from "./modal-progress.js";
@@ -22,7 +23,7 @@ let busy = false;
 function lock(active) {
   busy = active;
   for (const part of form.querySelectorAll(".settings-group, .settings-actions")) part.inert = active;
-  button.disabled = active;
+  disableFor(button, active && "Connecting to the board…");
   button.textContent = active ? "Connecting…" : label;
 }
 

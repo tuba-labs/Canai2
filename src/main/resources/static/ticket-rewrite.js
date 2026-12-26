@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { openDialog } from "./dialogs.js";
 import { engineChoices } from "./engine-choices.js";
 import { lockDialog } from "./modal-progress.js";
@@ -94,7 +95,7 @@ if (button && dialog?.showModal) {
     active = undefined;
     bar.hidden = true;
     bar.removeAttribute("value");
-    button.disabled = false;
+    disableFor(button);
     button.textContent = label;
   }
 
@@ -119,7 +120,7 @@ if (button && dialog?.showModal) {
     status.textContent = changes.length ? "Select the changes to apply to your draft."
       : "The rewrite has no changes to suggest.";
     apply.hidden = !changes.length;
-    apply.disabled = !changes.length;
+    disableFor(apply, !changes.length && "The rewrite has no changes.");
   }
 
   button.hidden = false;
@@ -139,7 +140,7 @@ if (button && dialog?.showModal) {
     unlock = lockDialog(dialog);
     dismiss.textContent = "Cancel rewrite";
     bar.hidden = false;
-    button.disabled = true;
+    disableFor(button, "A rewrite is in progress.");
     button.textContent = "Rewriting…";
     try {
       const response = await mutate(form.dataset.rewriteUrl, {
@@ -165,7 +166,8 @@ if (button && dialog?.showModal) {
     }
   });
   list.addEventListener("change", () => {
-    apply.disabled = !choices.some(choice => choice.checkbox.checked);
+    disableFor(apply, !choices.some(choice => choice.checkbox.checked)
+      && "Select at least one change to apply.");
   });
   dismiss.addEventListener("click", () => {
     reset();

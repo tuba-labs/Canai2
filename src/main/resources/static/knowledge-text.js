@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 export function defaultKnowledgeSummary(body) {
   const first = body.split("\n").find(line => line.trim()) ?? "";
   const points = Array.from(first);
@@ -68,7 +69,10 @@ function enableFactRewrite(panel, editor, mode, factLimit, mutate) {
   let busy = false;
 
   function refresh() {
-    button.disabled = busy || !editor.value.trim() || Array.from(editor.value).length <= factLimit;
+    disableFor(button, button.closest?.(".read-only-knowledge:disabled")
+      ? "Enable Knowledge on this board first." : busy ? "A rewrite is in progress."
+      : !editor.value.trim() ? "Enter text to rewrite."
+      : Array.from(editor.value).length <= factLimit && "This text already fits the fact limit.");
   }
 
   function invalidate() {

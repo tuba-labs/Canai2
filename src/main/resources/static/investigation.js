@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { interviewComposer } from "./investigation-interview.js";
 import { setupOrder, creationProgress } from "./investigation-creation.js";
 import { investigationMode, planReview } from "./investigation-yolo.js";
@@ -100,33 +101,41 @@ text.addEventListener("input", trackDraft);
 
 function updateActions() {
   const busy = running();
-  const locked = posting || refreshing || !warning.hidden || sending
-    || Boolean(events && chat.revision === "new");
-  const resuming = latestReview?.pending;
-  byId("send").hidden = busy && !liveChat();
-  byId("send").disabled = locked || byId("send").hidden;
+  const waiting = refreshing ? "Refreshing the conversation…"
+    : posting && "Waiting for the current request to finish.";
+  const lock = (refreshing && waiting)
+    || (!warning.hidden && "Check the conversation and select “I’ve checked” first.")
+    || (sending && "Sending your message…") || waiting
+    || (events && chat.revision === "new" && "Connecting to the saved investigation…");
+  const resuming = latestReview?.pending && "Finish registering the pending tickets first.";
+  const unavailable = lock || (busy && "Wait for the current response to finish.") || resuming;
+  const archived = chat.archived && "Reopen this investigation first.";
+  const send = byId("send");
+  send.hidden = busy && !liveChat();
+  disableFor(send, lock || (send.hidden && unavailable));
   if (liveChat()) text.placeholder = "Add context or ask about the work in progress\u2026";
   expertise.inert = sending || liveChat();
   const suggest = byId("suggest");
-  if (suggest) suggest.disabled = locked || !chat.canSuggest || busy || resuming
-    || chat.archived || Boolean(chat.interview);
+  if (suggest) disableFor(suggest, unavailable || archived
+    || (chat.interview && "Finish or end the current interview first.")
+    || (!chat.canSuggest && "Get an answer in this investigation before creating tickets."));
   const plan = history.querySelector(".yolo-review");
-  if (plan) plan.inert = locked || busy;
-  interview?.controls(locked || busy || resuming || chat.archived);
+  if (plan) plan.inert = Boolean(lock || busy);
+  interview?.controls(unavailable || archived);
   byId("stop").hidden = !busy;
-  byId("stop").disabled = posting || refreshing;
+  disableFor(byId("stop"), waiting);
   const controls = "#chat-menu button, #compact-context, [data-retry-message]";
   for (const control of page.querySelectorAll(controls)) {
-    control.disabled = locked || busy || resuming;
+    disableFor(control, unavailable);
   }
   for (const request of history.querySelectorAll(".save-request")) {
-    request.disabled = locked || resuming;
+    disableFor(request, lock || resuming);
   }
-  if (latestReview) latestReview.area.inert = locked || busy;
+  if (latestReview) latestReview.area.inert = Boolean(lock || busy);
   for (const panel of history.querySelectorAll(".creation-progress")) {
     panel.inert = !warning.hidden || refreshing;
   }
-  if (!warning.hidden) warning.querySelector("button").disabled = refreshing;
+  if (!warning.hidden) disableFor(warning.querySelector("button"), refreshing && waiting);
   if (rejected) {
     const state = refreshing ? "Refreshing the conversation…"
       : rejected.live ? rejected.reason
@@ -627,5 +636,8 @@ if (page.dataset.draft === "true") {
   if (byId("regression-context")) transcript.focus({ preventScroll: true });
   else text.focus();
 } else {
+  for (const action of page.querySelectorAll("#suggest, #trash")) {
+    disableFor(action, "Loading the investigation…");
+  }
   connect();
 }

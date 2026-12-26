@@ -124,17 +124,17 @@
   check(byId("interview-help").textContent === "Sequential ticket · Finish to get a draft for review.",
     "Keep sequential output visible");
   const choices = byId("interview-answer");
-  check(send.disabled && choices.matches("select") && choices.options.length === 4
+  check(send.disabled && send.title.includes("No answer") && choices.matches("select") && choices.options.length === 4
     && !choices.value && choices.validity.valueMissing
     && choices.ariaLabelledByElements[0] === byId("interview-question")
     && byId("interview-recommendation").textContent === "Yes", "Recommendation without default");
   choose(choices, "Other");
-  check(send.disabled && interview.comment.required, "Explain Other");
+  check(send.disabled && send.title.includes("comment") && interview.comment.required, "Explain Other");
   interview.comment.value = "Alternative";
   interview.comment.dispatchEvent(new Event("input", { bubbles: true }));
   choices.focus();
   show();
-  check(!send.disabled && choices === document.activeElement && choices.value === "Other", "Refresh");
+  check(!send.disabled && !send.title && choices === document.activeElement && choices.value === "Other", "Refresh");
   check(!next(), "First step");
   const large = byId("interview-answer");
   check(large.matches("select") && large.options.length === 8 && !large.value, "Seven choices plus prompt");

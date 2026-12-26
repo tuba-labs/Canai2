@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { clearFieldError, revealError, showFieldError } from "./field-errors.js";
 import { mutate } from "./restart.js";
 const picker = document.querySelector("[data-ticket-category-picker]");
@@ -104,7 +105,7 @@ function setupPicker(picker) {
     status.textContent = "Adding category…";
     saving = true;
     input.readOnly = true;
-    add.disabled = true;
+    disableFor(add, "Adding the category…");
     try {
       const canonical = await createCategory(name);
       status.textContent = "";
@@ -117,7 +118,7 @@ function setupPicker(picker) {
     } finally {
       saving = false;
       input.readOnly = false;
-      add.disabled = !input.value.trim();
+      updateAdd();
       if (input.hasAttribute("aria-invalid")) revealError(input);
     }
   }
@@ -133,12 +134,17 @@ function setupPicker(picker) {
     (next || input)?.focus();
   });
 
+  function updateAdd() {
+    disableFor(add, !input.value.trim() && "Enter a category name first.");
+  }
+
   if (input) {
     input.disabled = false;
+    updateAdd();
     input.addEventListener("input", () => {
       showError("");
       status.textContent = "";
-      add.disabled = !input.value.trim();
+      updateAdd();
       suggest(input.value.trim().toLowerCase());
     });
     input.addEventListener("blur", () => suggest(""));

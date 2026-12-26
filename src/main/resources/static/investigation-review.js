@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { confirmRemoval, openDialog } from "./dialogs.js";
 import { proposalOrder } from "./proposal-order.js";
 
@@ -227,8 +228,8 @@ function resume(area, turn, post, source) {
   }
   if (source) {
     const submit = button("Resume Create tickets", async () => {
-      submit.disabled = true;
-      if (!await post("promote", { turn: turn.id, selected: turn.pending })) submit.disabled = false;
+      disableFor(submit, "Registering the pending tickets…");
+      if (!await post("promote", { turn: turn.id, selected: turn.pending })) disableFor(submit);
     });
     area.append(submit);
   }
@@ -345,7 +346,7 @@ export function review(turn, files, board, post, source) {
     preview.hidden = !extra.length;
     preview.textContent = "Also required · " + extra.map(n => titles[n - 1]).join(", ")
       + ". Clear the corresponding links to leave these tickets out.";
-    submit.disabled = !roots.length;
+    disableFor(submit, !roots.length && "Select at least one suggestion to register.");
     createAll.hidden = rows.size < 2;
     actions.hidden = rows.size === 0;
   }

@@ -70,6 +70,12 @@
     }
     await refresh({ running: false, exchange: null });
     check(tabs[1].textContent === "Comments" && action.textContent === "Add comment", "ordinary");
+    const bold = q("[data-marker]");
+    const preview = q("[data-markdown-toggle]");
+    preview.click();
+    check(bold.disabled && bold.title.includes("Preview"), "preview hint");
+    preview.click();
+    check(!bold.disabled && bold.title === "Bold", "formatting hint restored");
     edit("Region");
     field.select();
     q("[data-marker]").click();
@@ -78,17 +84,21 @@
     data.items.add(new File(["Europe"], "regions.txt"));
     field.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true }));
     await refresh({ running: true, stage: "MERGING" });
-    check(action.disabled && q("#conversation-state").textContent.includes("unavailable"), "excluded");
+    check(action.disabled && action.title.includes("unavailable")
+      && action.title === q("#conversation-state").textContent, "excluded");
+    await refresh({ stage: "IMPLEMENTING" });
+    check(action.disabled && action.title.includes("No AI is listening"), "waiting for agent");
     await refresh({ exchange: "first", stage: "Design" });
     check(tabs[1].textContent === "AI steering comments" && action.textContent === "Send"
-      && !action.disabled && field.value === "**Region**" && !panel.hidden, "running");
+      && !action.disabled && !action.title && field.value === "**Region**" && !panel.hidden, "running");
     edit("Which region will the export use by default?");
     for (const outcome of ["REJECTED", "UNCONFIRMED", "ACCEPTED"]) {
       delivery = Promise.withResolvers();
       const count = writes.length;
       action.click();
       await step();
-      check(action.disabled && !q("#chat-progress").hidden && writes.length === count + 1, "pending");
+      check(action.disabled && action.title.includes("confirmation")
+        && !q("#chat-progress").hidden && writes.length === count + 1, "pending");
       check(writes.at(-1).get("exchange") === "first"
         && writes.at(-1).get("attachments").name === "regions.txt", "pinned input");
       if (outcome === "UNCONFIRMED") delivery.reject(Error("offline"));

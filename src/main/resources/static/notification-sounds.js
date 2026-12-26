@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { soundPlayer } from "./notification-audio.js";
 
 const preferences = "canai.sounds.preference.";
@@ -155,7 +156,7 @@ export function setupSounds() {
     for (const group of dialog.querySelectorAll("fieldset")) group.disabled = !!disabled;
     for (const input of dialog.querySelectorAll("input")) input.checked = !!current[input.name];
     for (const preview of dialog.querySelectorAll("[data-preview]")) {
-      preview.disabled = !current.enabled;
+      disableFor(preview, disabled ? message : !current.enabled && "Turn on sounds to preview them.");
     }
   }
   const sounds = notificationSounds(window, soundPlayer(window.AudioContext), render);

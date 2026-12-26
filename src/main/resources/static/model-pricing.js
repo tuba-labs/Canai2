@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { clearFieldError, revealError, showFieldError } from "./field-errors.js";
 import { beginModal } from "./modal-progress.js";
 import { mutate } from "./restart.js";
@@ -44,7 +45,10 @@ function setupPricing(form) {
     const body = new FormData(form);
     const { finish, update } = beginModal(preview ? "Checking subscription and rates…" : "Saving pricing…");
     const controls = form.querySelectorAll("button:enabled, input:enabled, select:enabled");
-    for (const control of controls) control.disabled = true;
+    for (const control of controls) {
+      if (control.matches("button")) disableFor(control, "Wait for the pricing request to finish.");
+      else control.disabled = true;
+    }
     source.hidden = true;
     status.classList.remove("field-error");
     status.textContent = "";
@@ -84,7 +88,10 @@ function setupPricing(form) {
       status.textContent = !preview && error instanceof TypeError
         ? "Could not confirm the save. Check pricing before retrying." : error.message;
     } finally {
-      for (const control of controls) control.disabled = false;
+      for (const control of controls) {
+        if (control.matches("button")) disableFor(control);
+        else control.disabled = false;
+      }
       finish();
       if (issue) {
         showFieldError(issue.field, issue.message);

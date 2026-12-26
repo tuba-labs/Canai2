@@ -343,6 +343,8 @@
               <input type="hidden" name="settingsToken" th:value="${settingsToken}">
               <input type="hidden" name="job" th:value="${row.job.name()}">
               <button class="secondary-action" th:disabled="${row.blocked}"
+                      th:title="${!row.blocked ? null : (row.status == 'Running'
+                        ? 'This job is already running.' : 'Enable Knowledge to run this job.')}"
                       th:attr="aria-label=|Run ${row.job.label} now|">Run now</button>
               <strong th:text="${row.status}"></strong>
               <a th:href="|/r/${board.id}/${row.job.link}|">Results</a>

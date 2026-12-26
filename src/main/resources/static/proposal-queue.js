@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { mutate } from "./restart.js";
 import { openDialog } from "./dialogs.js";
 import { bindKnowledgeText } from "./knowledge-text.js";
@@ -98,10 +99,11 @@ function bindQueue(queue) {
     }
     find("#selection-count").textContent = count + " selected";
     for (const action of ["accept", "rewrite", "reject", "clear"]) {
-      find("#" + action + "-selection").disabled = !count;
+      disableFor(find("#" + action + "-selection"), !count && "Select at least one proposal.");
     }
-    find("#select-matching").disabled = !available.length;
-    find("#select-remaining").disabled = !available.some(row => !decisions.has(row) && !row.finish);
+    disableFor(find("#select-matching"), !available.length && "No matching proposals allow bulk review.");
+    disableFor(find("#select-remaining"), !available.some(row => !decisions.has(row) && !row.finish)
+      && "No matching proposals remain for bulk review.");
   }
 
   function select(predicate, category) {
@@ -186,9 +188,10 @@ function bindQueue(queue) {
     const count = accepts + rejects;
     find("#decision-count").textContent = accepts + " to accept · " + rejects + " to reject"
       + (staged.length > count ? " · " + (staged.length - count) + " need review" : "");
-    find("#undo-decision").disabled = !undo.length;
+    disableFor(find("#undo-decision"), !undo.length && "There are no decisions to undo.");
     const apply = find("#apply-decisions");
-    apply.disabled = !count;
+    disableFor(apply, !count && (staged.length
+      ? "Review the outstanding decisions first." : "Mark proposals for acceptance or rejection first."));
     apply.textContent = count ? "Apply " + count + (count === 1 ? " decision" : " decisions") : "Apply decisions";
   }
 
@@ -275,7 +278,7 @@ function bindQueue(queue) {
     document.querySelector(".knowledge-sections [aria-current]").textContent =
       rows.length ? "Proposed (" + rows.length + ")" : "Proposed";
     find("#category-count").textContent = categories.filter(button => !button.hidden).length - 1;
-    find("#next-category").disabled = !rows.length;
+    disableFor(find("#next-category"), !rows.length && "No pending proposals.");
     if (!rows.length) find("#proposal-empty").textContent = "No pending proposals.";
     if (current.hidden) navigate(categories[0]);
     else filter();

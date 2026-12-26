@@ -212,7 +212,8 @@
   <button type="submit" class="secondary-action" th:disabled="${stopping}"
           th:with="label=${resume ? 'Resume' : (stopping ? 'Stopping...' : 'Stop')}"
           th:attr="aria-label=|${label} ${ticket.id.value}|"
-          th:title="${resume ? 'Queue the paused step again' : 'Stop this run and pause the ticket'}"
+          th:title="${stopping ? 'A stop has already been requested.' :
+            (resume ? 'Queue the paused step again' : 'Stop this run and pause the ticket')}"
           th:text="${label}"></button>
 </form>
 <form th:fragment="investigate(ticket, menu)" method="post"
@@ -312,8 +313,12 @@
       <div class="ticket-feedback-actions">
         <button type="button" class="primary-action" th:if="${cardRetry != null}"
                 th:id="|retry-${ticket.id.value}|" th:text="${cardRetry.label()}"
-                th:disabled="${dependency != null || boardRows.tickets.get(ticket.id).busy
-                    || recovery == null || (recoveryStatus != null && recoveryStatus.confirmation.isEmpty())}"
+                th:with="reason=${dependency != null ? 'Resolve the ticket prerequisites first.'
+                    : (boardRows.tickets.get(ticket.id).busy ? 'Work on this ticket is still in progress.'
+                    : (recovery == null ? 'Open the ticket to review the recovery options.'
+                    : (recoveryStatus != null && recoveryStatus.confirmation.isEmpty()
+                      ? 'Wait for the current recovery to finish.' : null)))}"
+                th:disabled="${reason != null}" th:title="${reason}"
                 th:attr="data-card-retry=${cardRetry.value()},
                          data-url=@{/r/{id}/tickets/retry-card(id=${board.id})},
                          data-confirmation=${recoveryStatus?.confirmation?.orElse(null)}"></button>
@@ -433,6 +438,8 @@
       <input type="hidden" name="version" th:value="${ticket.version}">
       <div th:replace="~{fragments/tickets :: releaseIssues}"></div>
       <button class="secondary-action" type="submit"
+              th:title="${releaseReview == null ? 'Release checks are unavailable.'
+                : (releaseReview.blocked() ? 'Resolve the blocking tickets before releasing.' : null)}"
               th:disabled="${releaseReview == null || releaseReview.blocked()}">Start release</button>
     </form>
   </li>
@@ -490,7 +497,8 @@
           th:action="@{/r/{id}/tickets/{key}/actions/priority(id=${board.id},key=${ticket.id.value})}">
       <th:block th:replace="~{fragments/tickets :: actionFields(${ticket}, ${from})}"></th:block>
       <button th:each="priority : ${priorities}" type="submit" name="value"
-              th:value="${priority.name()}" th:disabled="${priority == ticket.priority}">
+              th:value="${priority.name()}" th:title="${priority == ticket.priority ? 'This is the current priority.' : null}"
+              th:disabled="${priority == ticket.priority}">
         <span th:replace="~{fragments/tickets :: priorityIcon(${priority})}"></span>
         <span th:text="${#strings.capitalize(#strings.toLowerCase(priority.name()))}"></span>
       </button>
@@ -543,6 +551,7 @@
 </th:block>
 <div th:fragment="releasePanel" id="release-review"
      th:attr="data-url=@{/r/{id}/tickets/release-candidate/review(id=${board.id},candidate=${candidate})},
+              data-active-release=${activeRelease != null},
               data-blocked=${activeRelease != null || releaseReview == null || releaseReview.blocked()}">
   <div th:replace="~{fragments/tickets :: releaseIssues}"></div>
   <p class="board-form-error" th:if="${activeRelease != null}">

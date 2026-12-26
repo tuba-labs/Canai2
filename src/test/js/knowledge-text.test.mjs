@@ -20,6 +20,7 @@ function review(mutate, initialMode = "REPLACE") {
       const element = new EventTarget();
       element.querySelector = field;
       element.dataset = {};
+      element.removeAttribute = name => { delete element[name]; };
       fields.set(selector, element);
     }
     return fields.get(selector);

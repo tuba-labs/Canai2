@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { setupEngines } from "./engine-choices.js";
 import { clearFieldError, showFieldError } from "./field-errors.js";
 import { mutate } from "./restart.js";
@@ -97,9 +98,11 @@ function enhanceMcp(form) {
   function update() {
     const edited = saved && (testing.value !== saved.testing);
     unsaved.hidden = !edited;
-    check.disabled = busy;
-    install.disabled = busy || edited || !saved?.result.revision
-        || !["MISSING", "CURRENT"].includes(saved.result.state);
+    const pending = busy && "Wait for the current MCP operation to finish.";
+    disableFor(check, pending);
+    disableFor(install, pending || (edited && "Save the testing branch change first.")
+      || (!saved?.result.revision && "Check status to get the testing branch revision.")
+      || (!["MISSING", "CURRENT"].includes(saved.result.state) && "Resolve the MCP status issue first."));
   }
 
   async function request(publish, cached = false) {

@@ -75,7 +75,10 @@
         <form th:replace="~{fragments/knowledge :: filter}"></form>
       </th:block>
       <fieldset class="read-only-knowledge" th:unless="${unavailable == true}"
-                th:disabled="${knowledgeDisabled == true and tab != 'proposals' and tab != 'browse' and (products or advice or tab == 'merges' or tab == 'removal')}"
+                th:with="locked=${knowledgeDisabled == true and tab != 'proposals' and tab != 'browse'
+                  and (products or advice or tab == 'merges' or tab == 'removal')}"
+                th:title="${locked ? 'Enable Knowledge on this board to make changes.' : null}"
+                th:disabled="${locked}"
                 th:switch="${tab}">
         <th:block th:case="'browse'">
           <section th:replace="~{fragments/knowledge-reader :: browse}"></section>

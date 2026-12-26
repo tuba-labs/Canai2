@@ -88,7 +88,8 @@
           <button class="secondary-action" data-command="AI" data-mode="UNTESTED">AI test all untested</button>
           <button class="secondary-action" data-command="AI" data-mode="FAILED">Retest failed</button>
           <button class="secondary-action" data-command="AI" data-mode="ALL">Retest all</button>
-          <button class="secondary-action" data-command="ACCEPT_AI" th:disabled="${rc.eligible() == 0}"
+          <button class="secondary-action" data-command="ACCEPT_AI" th:title="${rc.eligible() == 0 ? 'No AI-passed goals are waiting for approval.' : null}"
+                  th:disabled="${rc.eligible() == 0}"
                   th:text="|Approve AI-passed goals (${rc.eligible()})|"></button>
         </div>
         <div class="settings-actions">

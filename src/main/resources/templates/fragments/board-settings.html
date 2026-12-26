@@ -90,7 +90,8 @@
              th:text="${(trustFailed == true ? 'Could not change Codex trust. ' : '') + trustHelp}"></p>
           <p th:replace="~{fragments/board-settings :: trustHelp}"></p>
           <button id="trust-action" class="secondary-action" type="submit" form="trust-form"
-                  name="grant" th:value="${!revoke}" th:disabled="${trustState == 'UNAVAILABLE'}"
+                  name="grant" th:value="${!revoke}" th:title="${trustState == 'UNAVAILABLE' ? 'Codex trust status is unavailable.' : null}"
+                  th:disabled="${trustState == 'UNAVAILABLE'}"
                   aria-describedby="codex-trust-help"
                   th:text="${revoke ? 'Revoke board trust' : 'Trust this repository in Codex'}"></button>
         </div>

@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { reviewDeletion } from "./board-deletion.js";
 
 const selection = 'input[type="checkbox"][name="selected"]';
@@ -42,7 +43,7 @@ export function setupTicketSelection(board) {
     if (retry) {
       const count = visibleFailures(root).length;
       retry.textContent = `Retry failed (${count})`;
-      retry.disabled = !count;
+      disableFor(retry, !count && "No visible failed tickets can be retried.");
       retry.hidden = false;
     }
     let restored = 0;
@@ -99,8 +100,9 @@ function updateSelection(lane) {
   button.disabled = !lane.querySelector(checkbox);
   const all = !button.disabled && !lane.querySelector(checkbox + ":not(:checked)");
   button.toggleAttribute("data-all-selected", all);
-  button.title = all ? "Select none" : "Select all";
-  button.setAttribute("aria-label", button.title);
+  const label = all ? "Select none" : "Select all";
+  button.title = button.disabled ? "No visible items can be selected in this column." : label;
+  button.setAttribute("aria-label", label);
 
   const checked = lane.querySelectorAll(checkbox + ":checked");
   const count = checked.length;
@@ -114,7 +116,9 @@ function updateSelection(lane) {
   menu.hidden = false;
   menu.querySelector("[aria-live]").textContent = count + " selected";
   for (const action of menu.querySelectorAll("button")) {
-    action.disabled = action.hasAttribute("data-approve")
-      ? !Array.from(checked).some(box => !box.dataset.aiOnly) : !count;
+    const approve = action.hasAttribute("data-approve");
+    disableFor(action, approve && !Array.from(checked).some(box => !box.dataset.aiOnly)
+      ? "Select a ticket that allows human testing."
+      : !count && "Select at least one item in this column.");
   }
 }

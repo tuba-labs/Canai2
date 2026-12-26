@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { clearFieldError, revealError, showFieldError } from "./field-errors.js";
 import { lessonPicker } from "./instruction-lessons.js";
 import { mutate, MutationBlocked } from "./restart.js";
@@ -35,7 +36,7 @@ function bind(panel) {
     comparison.hidden = true;
     before.textContent = "";
     after.textContent = "";
-    ask.disabled = false;
+    disableFor(ask);
     ask.textContent = "Get suggestion";
     message(text, error);
   }
@@ -62,7 +63,7 @@ function bind(panel) {
     const snapshot = { url: location.href, directory: fields.directory?.value,
       body: JSON.stringify(input) };
     current = snapshot;
-    ask.disabled = true;
+    disableFor(ask, "Preparing a suggestion…");
     try {
       const response = await mutate(panel.dataset.url, {
         method: "POST", progress: "Preparing a suggestion…", trigger: ask,
@@ -81,7 +82,7 @@ function bind(panel) {
       after.textContent = result.markdown;
       comparison.hidden = false;
       comparison.querySelector(".skill-comparison").scrollTop = 0;
-      ask.disabled = false;
+      disableFor(ask);
       ask.textContent = "Ask again";
       message("Suggestion ready for review.");
     } catch (error) {

@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { button, element } from "./investigation-review.js";
 import { beginRequest } from "./request-progress.js";
 import { openReview } from "./investigation-knowledge.js";
@@ -38,7 +39,7 @@ export function categoryRequest(turn, post) {
       let accepted = false;
       error.textContent = "";
       for (const field of dialog.querySelectorAll('[aria-invalid="true"]')) clearFieldError(field);
-      apply.disabled = true;
+      disableFor(apply, "Saving category changes…");
       dialog.inert = true;
       dialog.closedBy = "none";
       try {
@@ -157,7 +158,7 @@ function compare(dialog, data, change, apply, fields) {
   dialog.append(columns);
   if (!other) {
     columns.append(values("Proposed", change.instructions ?? selected.instructions, change.color ?? color));
-    return { update: () => { apply.disabled = false; } };
+    return { update: () => { disableFor(apply); } };
   }
   columns.append(values("Saved · " + other.name, other.instructions, otherColor));
   dialog.append(contents(selected), contents(other),
@@ -186,7 +187,8 @@ function compare(dialog, data, change, apply, fields) {
     fields.resolution = resolution.value;
     const text = data.conflict ? resolution.value
       : change.instructions ?? (selected.instructions.trim() ? selected.instructions : other.instructions);
-    apply.disabled = data.conflict && !resolution.value.trim();
+    disableFor(apply, data.conflict && !resolution.value.trim()
+      && "Resolve the conflicting instructions first.");
     result.replaceChildren(values("Result · " + fields.survivor, text,
       change.color ?? (fields.survivor === selected.name ? color : otherColor)));
   }
@@ -201,11 +203,10 @@ function removal(dialog, data, apply, fields) {
   const item = data.selected;
   dialog.append(values("Remove · " + item.name, item.instructions, data.color), contents(item),
     element("p", "Aliases will be removed. Ticket links remain and missing categories appear in Problems."));
-  apply.disabled = true;
   apply.textContent = "Delete category";
   if (data.ambiguous) {
     dialog.append(element("p", "Assign each entry to one category before deleting."));
-    return { update: () => { apply.disabled = true; } };
+    return { update: () => disableFor(apply, "Assign each entry to one category first.") };
   }
   const entries = item.products.length + item.lessons.length;
   const destination = element("input");
@@ -234,7 +235,9 @@ function removal(dialog, data, apply, fields) {
     target.disabled = permanent.checked;
     destination.disabled = permanent.checked || destination.hidden;
     permanent.disabled = Boolean(fields.destination);
-    apply.disabled = !fields.confirm && !fields.destination;
+    disableFor(apply, !fields.confirm && !fields.destination && (entries
+      ? "Choose a destination or confirm permanent deletion."
+      : "Confirm permanent deletion first."));
     apply.textContent = fields.destination ? "Move entries and delete category" : "Delete category";
   }
   permanent.onchange = target.onchange = destination.oninput = update;

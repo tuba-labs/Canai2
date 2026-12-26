@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { withProgress } from "./request-progress.js";
 
 function message(author, text, html) {
@@ -35,6 +36,10 @@ export function bindAdvice(panel, mutate) {
   let pending = false;
   let timer;
 
+  function disableRequests(reason) {
+    for (const button of buttons) disableFor(button, reason);
+  }
+
   function show(chat) {
     if (revision !== chat.revision) {
       const rows = [];
@@ -54,7 +59,7 @@ export function bindAdvice(panel, mutate) {
     const update = chat.running
       ? (chat.status || "Thinking…") + (estimated ? " · ~" + chat.percent + "%" : "") : "";
     if (status.textContent !== update) status.textContent = update;
-    for (const button of buttons) button.disabled = chat.running;
+    disableRequests(chat.running && "Wait for the current reply before sending another message.");
     if (chat.running && panel.open) timer = setTimeout(() => refresh(), 1500);
   }
 
@@ -64,6 +69,7 @@ export function bindAdvice(panel, mutate) {
     error.textContent = reason;
     error.hidden = false;
     reload.hidden = stale;
+    disableRequests(stale ? reason : "Advice unavailable. Reload the conversation before sending.");
   }
 
   // Serialize snapshots with sends. Closing the panel stops polling, never the accepted turn.
@@ -74,7 +80,7 @@ export function bindAdvice(panel, mutate) {
     if (button && !text) return input.focus();
     pending = true;
     clearTimeout(timer);
-    for (const control of buttons) control.disabled = true;
+    disableRequests(button ? "Sending your advice request…" : "Loading advice…");
     reload.hidden = error.hidden = true;
     if (!button && !revision) status.textContent = "Loading advice…";
     try {
@@ -115,5 +121,6 @@ export function bindAdvice(panel, mutate) {
     clearTimeout(timer);
     if (panel.open) return withProgress(refresh());
   };
+  disableRequests("Open the conversation to load advice.");
   if (panel.open) withProgress(refresh());
 }

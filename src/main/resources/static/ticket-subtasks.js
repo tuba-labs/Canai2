@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { clearFieldError, showFieldError } from "./field-errors.js";
 
 const pageSize = 50;
@@ -77,8 +78,8 @@ export function setupSubtasks(group) {
       clearError();
       show(start);
     });
-    up.disabled = index === 0;
-    down.disabled = index === names.length - 1;
+    disableFor(up, index === 0 && "This is the first subtask.");
+    disableFor(down, index === names.length - 1 && "This is the last subtask.");
     up.addEventListener("click", () => move(index, -1));
     down.addEventListener("click", () => move(index, 1));
     row.querySelector("[data-remove]").addEventListener("click", () => {
@@ -96,8 +97,9 @@ export function setupSubtasks(group) {
       ? "Items " + (first + 1) + " to " + end + " of " + names.length : "No subtasks yet";
     for (const button of editor.querySelectorAll("[data-page]")) {
       button.hidden = names.length <= pageSize;
-      button.disabled = ["first", "previous"].includes(button.dataset.page)
-        ? first === 0 : end === names.length;
+      disableFor(button, ["first", "previous"].includes(button.dataset.page)
+        ? first === 0 && "Already on the first page."
+        : end === names.length && "Already on the last page.");
     }
     list.replaceChildren(...names.slice(first, end).map((name, i) => createRow(name, first + i)));
     list.scrollTop = 0;
