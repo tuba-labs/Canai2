@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.app.agent.AgentClient;
 import org.tubalabs.canai.app.agent.AgentJson;
+import org.tubalabs.canai.app.agent.AgentUpgradeRequired;
 import org.tubalabs.canai.app.agent.RunDetached;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
@@ -439,7 +440,7 @@ public final class InvestigationRoom {
           ? "Context compaction failed. Check the Design engine and run log."
           : e instanceof GitCheckoutException
           ? "Could not update testing. Check remote access, branch and local changes."
-          : e instanceof InvestigationConflict ? e.getMessage()
+          : e instanceof InvestigationConflict || e instanceof AgentUpgradeRequired ? e.getMessage()
           : e instanceof InvalidPromptReplyException && latest.message().kind() == Kind.SEQUENTIAL
           ? "Expected one sequential ticket. Retry or clarify the shared task and item order."
           : e instanceof InvalidPromptReplyException && latest.message().kind().drafting()

@@ -73,6 +73,10 @@ public final class AgentClient {
     return supported(api::executionRequests) && supported(api::forwardsBoardTools);
   }
 
+  public boolean supportsInteractiveMcp() {
+    return supported(api::interactiveMcp);
+  }
+
   AgentServiceMBean service() {
     return api;
   }
@@ -91,10 +95,11 @@ public final class AgentClient {
   }
 
   AgentObservation open(HarnessRequest request, Duration timeout) {
+    // Older agents also write raw chat replies, including signed download URLs, to disk.
     if (request.interactiveMcp()
         && (request.continuation() == null || !request.continuation().attach())
-        && !supported(api::interactiveMcp)) {
-      throw new AgentException("Upgrade the agent to support investigation permissions.");
+        && !supportsInteractiveMcp()) {
+      throw new AgentUpgradeRequired("investigation chat approvals");
     }
     final CallRequest call = CallRequest.of(request, timeout);
     final UUID id = call.run().id();

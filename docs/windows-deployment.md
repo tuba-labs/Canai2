@@ -202,10 +202,14 @@ lock. Standalone application starts retain in-process execution.
 Open **App settings → Board defaults → Agent service**. This is available for both
 **Begin manual test** hook installations and board-managed testing deployments.
 A standalone process has no separate agent. **Agent outdated** means the running
-service cannot forward board tools or accept execution requests. Upgrade it before
-starting new calls. An older build with both capabilities is compatible.
-An unavailable process or a failed
-capability check requires attention to the service logs or local JMX connection.
+service lacks support for execution requests, board tool forwarding or interactive
+MCP approvals. If only approvals are missing, ticket work can continue. Upgrade
+the agent before retrying investigation chat. The agent holds the live Codex
+connection and relays permission requests after launch. Older versions also
+save raw replies that can contain private download links.
+
+For an unavailable process or a failed capability check, inspect the service
+logs and the local JMX connection.
 
 **Upgrade agent** is also available for intentional updates to compatible agents.
 Confirm the interruption across **all boards**. New ticket starts pause immediately.

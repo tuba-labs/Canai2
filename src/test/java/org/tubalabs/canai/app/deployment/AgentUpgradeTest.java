@@ -36,6 +36,20 @@ class AgentUpgradeTest {
   }
 
   @Test
+  void checksInvestigationPermissionsSeparatelyFromTicketSupport() {
+    when(client.canLaunch()).thenReturn(true);
+    when(client.supportsInteractiveMcp()).thenReturn(false, true);
+
+    final AgentUpgrade.Status limited = upgrade.status();
+    assertThat(limited.label()).isEqualTo("Agent outdated");
+    assertThat(limited.message()).contains("investigation chat");
+    assertThat(limited.available()).isTrue();
+    final AgentUpgrade.Status ready = upgrade.status();
+    assertThat(ready.label()).isEqualTo("Agent compatible");
+    assertThat(ready.message()).isEmpty();
+  }
+
+  @Test
   void onlyOneUpgradeAndNoSuccessFromTheSubmissionOrEvenAZeroExit() throws Exception {
     final Target target = mock(Target.class);
     when(installation.verify(pid)).thenReturn(target);

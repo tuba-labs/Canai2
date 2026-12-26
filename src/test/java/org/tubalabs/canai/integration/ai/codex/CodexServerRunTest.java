@@ -201,6 +201,8 @@ class CodexServerRunTest {
     assertThat(approved.getFirst().cost()).isEqualTo("10 credits");
     final List<String> requests = Files.readAllLines(root.resolve("logs/requests"));
     assertThat(requests).hasSize(8);
+    assertThat(json.readTree(requests.getFirst()).at("/params/capabilities/experimentalApi")
+        .booleanValue()).isTrue();
     for (final String line : requests.subList(2, 4)) {
       final JsonNode params = json.readTree(line).path("params");
       assertThat(params.path("approvalsReviewer").asText()).isEqualTo("user");
@@ -298,7 +300,7 @@ class CodexServerRunTest {
         .doesNotContain("delta", "partial", "reasoning", "command");
     final List<String> requests = Files.readAllLines(root.resolve("logs/requests"));
     assertThat(requests).hasSize(4);
-    assertThat(requests.get(0)).contains("\"initialize\"");
+    assertThat(requests.get(0)).contains("\"initialize\"").doesNotContain("experimentalApi");
     assertThat(requests.get(1)).contains("\"initialized\"");
     assertThat(requests.get(2)).contains(resume ? "thread/resume" : "thread/start", "read-only");
     final JsonNode params = json.readTree(requests.get(2)).path("params");

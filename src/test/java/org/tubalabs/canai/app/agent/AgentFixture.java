@@ -1,12 +1,16 @@
 package org.tubalabs.canai.app.agent;
 
+import static org.mockito.AdditionalAnswers.delegatesTo;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 
 import java.io.IOException;
+import java.lang.reflect.UndeclaredThrowableException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import javax.management.ReflectionException;
 import javax.management.remote.JMXConnector;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager;
@@ -37,7 +41,20 @@ public final class AgentFixture {
 
   public AgentClient connect(RestartAdmission gate, BoardSettingsManager settings)
       throws IOException {
-    final AgentClient client = new AgentClient(new LocalJmx<>(mock(JMXConnector.class), service),
+    return connect(gate, settings, service);
+  }
+
+  public AgentClient withoutApprovals(RestartAdmission gate, BoardSettingsManager settings)
+      throws IOException {
+    final AgentServiceMBean previous = mock(AgentServiceMBean.class, delegatesTo(service));
+    doThrow(new UndeclaredThrowableException(new ReflectionException(
+        new NoSuchMethodException("interactiveMcp")))).when(previous).interactiveMcp();
+    return connect(gate, settings, previous);
+  }
+
+  private AgentClient connect(RestartAdmission gate, BoardSettingsManager settings,
+      AgentServiceMBean api) throws IOException {
+    final AgentClient client = new AgentClient(new LocalJmx<>(mock(JMXConnector.class), api),
         gate, settings);
     client.bind();
     return client;
