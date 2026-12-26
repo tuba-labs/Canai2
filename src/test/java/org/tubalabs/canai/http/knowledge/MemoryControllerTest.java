@@ -706,9 +706,10 @@ class MemoryControllerTest {
     final String id = forced.entryId().toString();
     assertThat(forced.forceFact()).isTrue();
     assertThat(forced.memory()).isEqualTo(body);
-    mvc.perform(get(path).param("entry", id))
-        .andExpect(content().string(containsString("name=\"forceFact\" value=\"true\" checked")))
-        .andExpect(content().string(containsString("data-knowledge-preview hidden")));
+    final String checked = "name=\"forceFact\"[^>]*checked=\"checked\"";
+    final String html = mvc.perform(get(path).param("entry", id))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(html).containsPattern(checked).contains("data-knowledge-preview hidden");
     mvc.perform(get(path)).andExpect(content().string(containsString("UI, Facts 1, References 0")));
 
     mvc.perform(post(path).session(session).param("token", token)
@@ -719,10 +720,11 @@ class MemoryControllerTest {
     assertThat(automatic.forceFact()).isFalse();
     assertThat(automatic.revision()).isNotEqualTo(forced.revision());
     mvc.perform(get(path)).andExpect(content().string(containsString("UI, Facts 0, References 1")));
-    mvc.perform(post(path).session(session).param("token", token)
+    final String stale = mvc.perform(post(path).session(session).param("token", token)
         .param("entry", id).param("revision", forced.revision()).param("forceFact", "true")
         .param("categories", "UI").param("body", body)).andExpect(status().isConflict())
-        .andExpect(content().string(containsString("name=\"forceFact\" value=\"true\" checked")));
+        .andReturn().getResponse().getContentAsString();
+    assertThat(stale).containsPattern(checked);
     assertThat(catalog.find(forced.entryId())).contains(automatic);
   }
 

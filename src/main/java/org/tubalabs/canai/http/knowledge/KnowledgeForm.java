@@ -6,13 +6,14 @@ import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 
-record KnowledgeForm(String summary, String categories, String body, boolean forceFact) {
+record KnowledgeForm(String summary, String categories, String body, Boolean forceFact) {
   static final String CHOOSE_CATEGORY = "Choose an existing category to create an entry.";
 
   KnowledgeForm {
     summary = Objects.requireNonNullElse(summary, "");
     categories = Objects.requireNonNullElse(categories, "");
     body = Objects.requireNonNullElse(body, "");
+    forceFact = Boolean.TRUE.equals(forceFact);
   }
 
   KnowledgeForm(MemoryDbo entry) {
