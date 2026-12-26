@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.board.prompts.BoardPromptService.ChatTools;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -15,6 +16,45 @@ import org.tubalabs.canai.integration.ai.prompts.contract.GoalContract;
 import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
 
 class PromptSizeTest extends BoardPromptFixture {
+  @Test
+  void productGuidanceFitsThePreviousBudgetOnFirstAndResumedTurns() throws IOException {
+    final PromptInput.Saved ticket = new PromptInput.Saved(create().id());
+    final PromptInput.Investigation chat = new PromptInput.Investigation("test", "a".repeat(40),
+        Optional.empty(), List.of(), "Question");
+    final List<RenderedPrompt> revised = suggestionPrompts(ticket, chat);
+    final String previous = """
+        Product knowledge (PRODUCT) captures domain rules, user expectations and exceptions.
+        What could a competent developer reasonably decide differently without the user's input?
+        Keep choices that would still matter if the product were rebuilt from scratch. State the
+        expected outcome in the users' vocabulary and include the rationale when supported.
+
+        Routine correctness, implementation details and technical safeguards alone do not qualify.
+        For reliability and recovery, keep only explicit choices between user-visible outcomes.
+        Exclude obvious defects and alternative ways to implement the same outcome.""";
+    appTemplates.save(PromptType.PRODUCT_KNOWLEDGE, previous);
+    final List<RenderedPrompt> original = suggestionPrompts(ticket, chat);
+    for (int i = 0; i < revised.size(); i++) {
+      final RenderedPrompt prompt = revised.get(i);
+      final String before = original.get(i).text().replace("\r\n", "\n");
+      final String after = prompt.text().replace("\r\n", "\n");
+      assertThat(prompt.text()).containsOnlyOnce(catalog.productCriteria());
+      assertThat(before).containsOnlyOnce(previous);
+      assertThat(after).doesNotContain("900 ms", "120 ms", "200 ms", "Use a local cache only",
+          "Keep the board usable during refresh", "Refresh should work correctly");
+      assertThat(bytes(after)).as(prompt.type().name()).isLessThanOrEqualTo(bytes(before));
+      assertThat(prompt.contract().schema()).isEqualTo(original.get(i).contract().schema());
+    }
+  }
+
+  private List<RenderedPrompt> suggestionPrompts(PromptInput.Saved ticket,
+      PromptInput.Investigation chat) throws IOException {
+    return List.of(
+        prompts.discussion(chat, ChatTools.BOARD, false, false, Optional.empty()),
+        prompts.discussion(chat, ChatTools.BOARD, true, false, Optional.empty()),
+        prompts.render(PromptType.IMPLEMENTATION, ticket),
+        prompts.render(PromptType.IMPLEMENTATION_RESUME, ticket));
+  }
+
   @Test
   void compareRenderedInputs() throws IOException {
     final TicketDbo ticket = create();
@@ -38,7 +78,7 @@ class PromptSizeTest extends BoardPromptFixture {
     final PromptInput.Investigation chat = new PromptInput.Investigation("test", "a".repeat(40),
         Optional.empty(), List.of(), "Question");
     measure(prompts.render(PromptType.INVESTIGATION_INTERVIEW, chat), "## Final reply");
-    measure(prompts.discussion(chat, BoardPromptService.ChatTools.BOARD, false, false,
+    measure(prompts.discussion(chat, ChatTools.BOARD, false, false,
         Optional.empty()), "## Final reply");
   }
 

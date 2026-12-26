@@ -98,6 +98,71 @@ class InvestigationPromptTest extends BoardPromptFixture {
   }
 
   @Test
+  void separatesRefreshEvidenceFromTheRequirement() throws IOException {
+    final String request = "Keep the board usable during refresh except during maintenance"
+        + " so I can finish edits.";
+    final String evidence = "Caching cut refresh from 900 ms to 120 ms.";
+    final Investigation input = new Investigation("test", "a".repeat(40), Optional.empty(),
+        List.of(), request + " " + evidence);
+    final RenderedPrompt prompt = prompts.discussion(input, ChatTools.BOARD, false, false,
+        Optional.empty());
+    assertThat(prompt.text().replaceAll("\\s+", " ")).contains(
+        "State the outcome in the user's words. Keep scope, exceptions and supported rationale.",
+        "Put mechanisms, constraints, measurements and comparisons in evidence only unless "
+            + "the user explicitly requires them.", input.message());
+    final PromptReply.Answer answer = (PromptReply.Answer) prompt.validateReply("""
+        {"answer":"%s","saveRequest":{"kind":"PRODUCT","category":"Board",
+         "summary":"Editing during refresh","quote":"%s","source":"Chat",
+         "justification":"Blocking edits during ordinary refresh would interrupt work.",
+         "content":"%s"}}
+        """.formatted(evidence, request, request));
+    assertThat(answer.saveRequest().content()).isEqualTo(request)
+        .doesNotContain("Caching", "900", "120", "faster");
+  }
+
+  @Test
+  void explicitRefreshConstraintsSurviveInChatButInterviewsCannotProposeThem()
+      throws IOException {
+    final String request = "Use a local cache only. Refresh within 200 ms and at least"
+        + " twice as fast as the previous release.";
+    final Investigation input = new Investigation("test", "a".repeat(40), Optional.empty(),
+        List.of(), request);
+    final String reply = """
+        {"answer":"Understood","saveRequest":{"kind":"PRODUCT","category":"Board",
+         "summary":"Refresh limits","quote":"%s","source":"Chat",
+         "justification":"Remote caching or meeting just one speed limit is ruled out.",
+         "content":"%s"}}
+        """.formatted(request, request);
+    final RenderedPrompt chat = prompts.discussion(input, ChatTools.BOARD, true, false,
+        Optional.empty());
+    assertThat(chat.text()).contains("the user explicitly requires them", request);
+    final PromptReply.Answer answer = (PromptReply.Answer) chat.validateReply(reply);
+    assertThat(answer.saveRequest().content()).isEqualTo(request);
+
+    final RenderedPrompt interview = prompts.render(PromptType.INVESTIGATION_INTERVIEW, input);
+    assertThat(interview.text()).doesNotContain(catalog.productCriteria(), "saveRequest");
+    assertThat(interview.validateReply("""
+        {"answer":"Understood","questions":[]}
+        """)).isInstanceOf(PromptReply.Interview.class);
+    assertThatThrownBy(() -> interview.validateReply(
+        reply.replace("\"saveRequest\"", "\"questions\":[],\"saveRequest\"")))
+        .isInstanceOf(InvalidPromptReplyException.class);
+  }
+
+  @Test
+  void genericExpectationsNeedNoProductSuggestion() throws IOException {
+    final Investigation input = new Investigation("test", "a".repeat(40), Optional.empty(),
+        List.of(), "Refresh should work correctly.");
+    final RenderedPrompt chat = prompts.discussion(input, ChatTools.BOARD, false, false,
+        Optional.empty());
+    assertThat(chat.text()).contains("Skip generic expectations", "Default to no Product proposal",
+        input.message());
+    assertThat(chat.validateReply("""
+        {"answer":"No refresh policy was specified."}
+        """)).isEqualTo(new PromptReply.Answer("No refresh policy was specified."));
+  }
+
+  @Test
   void removingOneRedundantFieldDoesNotJustifyAUniversalPersistenceRule() throws IOException {
     final Investigation input = new Investigation("test", "a".repeat(40), Optional.empty(),
         List.of(), "We removed a redundant Title field. What does that imply for other fields?");
