@@ -12,7 +12,7 @@ import org.tubalabs.canai.integration.ai.HarnessThread;
 /** Live calls carry no credentials or Java callbacks in the serialized request. */
 @JsonIgnoreProperties(ignoreUnknown = true)
 record CallRequest(RunSubmission run, Optional<HarnessThread> thread, UUID conversation,
-                   int mediaBytes, String continuation) {
+                   int mediaBytes, String continuation, boolean interactiveMcp) {
   static CallRequest of(HarnessRequest request, Duration timeout) {
     final Continuation state = request.continuation();
     final UUID id = state == null ? UUID.randomUUID() : state.id();
@@ -21,6 +21,7 @@ record CallRequest(RunSubmission run, Optional<HarnessThread> thread, UUID conve
         request.runDirectory().toAbsolutePath().toString(), request.access(), request.operation(),
         timeout, request.responseText().isPresent(), Optional.empty(), request.repositoryFork());
     return new CallRequest(run, request.thread(), request.conversation(),
-        request.media().map(HarnessMedia::maxBytes).orElse(0), state == null ? "" : state.data());
+        request.media().map(HarnessMedia::maxBytes).orElse(0), state == null ? "" : state.data(),
+        request.responseText().filter(HarnessRequest.ResponseText::interactiveMcp).isPresent());
   }
 }

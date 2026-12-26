@@ -34,6 +34,10 @@ record ChatLinks(BoardBaseDbo board, Conversation chat, Optional<String> commit)
     if (image) {
       return Optional.empty();
     }
+    if (destination.matches("provider:[0-9a-f-]{36}")) {
+      return Optional.of("/r/" + board.id() + "/investigations/" + chat.header().id()
+          + "/provider/" + destination.substring("provider:".length()));
+    }
     final Matcher match = FILE.matcher(destination);
     if (match.matches() && commit.isPresent() && !match.group(1).contains("..")
         && !match.group(1).startsWith("/") && !match.group(1).contains("\\")) {

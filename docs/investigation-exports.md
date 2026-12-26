@@ -13,6 +13,21 @@ about a private ticket gets only the generator and media lookup, with no board t
 publication access. Its files stay with the local conversation. YOLO execution,
 interviews and ticket requests do not receive these tools.
 
+## Connected tools and temporary downloads
+
+In ordinary Codex investigation chat, ask for one action, such as generating
+one crowd chant. If the tool requests confirmation, check the tool, action
+and any quoted cost. **Allow once** can spend credits or use a connected
+account. **Decline** refuses the request. Anyone with board access can
+respond. The first response wins and the conversation continues. Stop
+discards pending requests. There is no need to enable YOLO.
+
+Open a temporary download in the answer promptly. The browser goes to the
+provider. Canai keeps signed destinations in memory for up to 24 hours and
+retains the latest 100 per conversation. The provider can expire a link
+sooner, and restarting Canai clears the links. Saved discussion and exports
+contain only references. The download does not create a Canai attachment.
+
 ## Images and video
 
 Ask the chat to generate and attach an image or a short video. Availability

@@ -29,6 +29,8 @@
   Object.defineProperty(navigator, "locks", {value: undefined});
   const writes = [];
   const running = {
+    approvals: [{id: "one", tool: "ElevenLabs", action: "Generate one chant? <b>Test</b>",
+      cost: "10 credits"}],
     title: "Long investigation title ".repeat(8), revision: "running",
     preview: {attempt: "attempt"}, progress: {attempt: "attempt", message: "Reading", percent: 0},
     history: [{id: "one", kind: "CHAT", status: "RUNNING", input: "First message", commit: "",
@@ -104,6 +106,30 @@
   q("#chat-unconfirmed button").click();
   check(!send.disabled && !send.title && writes.length === 3 && document.activeElement === field,
     "Review must return to the draft without sending");
+  for (const [theme, label, decision] of [["dark", "Allow once", "ALLOW_ONCE"],
+      ["light", "Decline", "DECLINE"]]) {
+    document.documentElement.dataset.theme = theme;
+    const area = q("#tool-permission");
+    check(!area.hidden && area.textContent.includes("ElevenLabs") && !area.querySelector("b")
+      && area.textContent.includes("10 credits") && area.scrollWidth <= area.clientWidth,
+      "Show the tool, cost and plain text action without overflow");
+    reply = Promise.withResolvers();
+    const count = writes.length;
+    const choice = [...area.querySelectorAll("button")].find(item => item.textContent === label);
+    choice.click();
+    choice.click();
+    await wait(200);
+    const write = writes.at(-1);
+    check(modal() && choice.disabled && writes.length === count + 1
+      && write.url.endsWith("/permission") && write.body.get("decision") === decision
+      && write.body.get("request") === running.approvals[0].id, "One decision per request");
+    running.approvals = decision === "DECLINE" ? [] : [{...running.approvals[0], id: "two"}];
+    reply.resolve(new Response(null, {status: 204}));
+    await wait(250);
+    window.dispatchEvent(new Event("online"));
+    await wait(200);
+  }
+  check(q("#tool-permission").hidden && !modal(), "Clear decided permissions");
   q("output").textContent = "Passed";
 </script>
 </html>

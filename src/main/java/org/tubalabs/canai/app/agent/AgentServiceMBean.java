@@ -34,6 +34,10 @@ public interface AgentServiceMBean {
 
   String events(String owner, String run, int offset);
 
+  boolean interactiveMcp();
+
+  boolean decideMcp(String owner, String run, String request, boolean allow);
+
   byte[] media(String owner, String run, int index);
 
   String warm(String owner, String harness, String engine, String map);

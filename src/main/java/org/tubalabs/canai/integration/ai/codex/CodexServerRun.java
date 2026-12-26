@@ -28,6 +28,7 @@ import org.tubalabs.canai.integration.ai.codex.timing.CodexTiming;
 
 @Slf4j
 final class CodexServerRun implements HarnessRun {
+  private final boolean interactive;
   private final CodexTiming timing;
   private final Process process;
   private final CodexServer server;
@@ -47,6 +48,7 @@ final class CodexServerRun implements HarnessRun {
   CodexServerRun(Process process, CodexRunFiles files, ObjectMapper json, HarnessRequest request,
       CodexTiming timing, Optional<CodexTelemetry> telemetry, Optional<CodexMedia> media,
       CodexTurnUsage usage, Exec exec) {
+    interactive = request.interactiveMcp();
     this.timing = timing;
     this.process = process;
     this.usage = usage;
@@ -114,7 +116,11 @@ final class CodexServerRun implements HarnessRun {
     try {
       final Optional<HarnessResult> result = exchange(files);
       if (result.isPresent()) {
-        Files.writeString(files.response(), result.get().response(), StandardOpenOption.CREATE_NEW);
+        // Chat responses may contain temporary bearer links. Only the room saves a safe copy.
+        if (!interactive) {
+          Files.writeString(files.response(), result.get().response(),
+              StandardOpenOption.CREATE_NEW);
+        }
         return result.get();
       }
       synchronized (this) {

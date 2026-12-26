@@ -56,9 +56,14 @@ record AgentAccess(PromptType type, Harness harness) {
             (streaming ? "Codex blocks network access for streamed shell commands. " : "")
                 + "For command-line runs, network limits follow the harness configuration."
                 + " These limits do not isolate the model provider or connected tools."),
-        new Permission("Approvals", "No interactive approval", SANDBOX,
-            "To keep the run unattended, Codex rejects requests that need a person."
-                + " Other harnesses apply their own approval policy."));
+        type == PromptType.INVESTIGATION && "codex".equals(harness.id())
+            ? new Permission("Approvals", "One MCP action at a time", CANAI,
+                "Anyone with board access can allow or decline a tool request in chat."
+                    + " Actions can spend credits or use connected accounts."
+                    + " Shell, file and network restrictions stay in place.")
+            : new Permission("Approvals", "No interactive approval", SANDBOX,
+                "To keep the run unattended, Codex rejects requests that need a person."
+                    + " Other harnesses apply their own approval policy."));
   }
 
   private List<Permission> write() {

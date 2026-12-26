@@ -2,6 +2,7 @@ package org.tubalabs.canai.app.investigation;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -45,11 +46,11 @@ import org.tubalabs.canai.board.memories.EntryDecision;
 import org.tubalabs.canai.board.memories.InvestigationKnowledge;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
-import org.tubalabs.canai.board.ticket.evidence.EvidenceText;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessRequest.ResponseText;
 import org.tubalabs.canai.integration.ai.HarnessSteering.Delivery;
+import org.tubalabs.canai.integration.ai.McpApproval;
 import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
@@ -71,6 +72,7 @@ public final class InvestigationRoom {
   private final Optional<AgentClient> agent;
   private final Runnable remove;
   private final Map<UUID, CreationWorker> creations = new HashMap<>();
+  private final TemporaryDownloads downloads = new TemporaryDownloads();
   private Thread worker;
   private boolean stopping;
   private long change;
@@ -81,6 +83,10 @@ public final class InvestigationRoom {
   private String messageId;
   private AnswerPreview preview;
   private long previewRevision;
+
+  public Optional<URI> providerLink(UUID key) {
+    return downloads.find(key);
+  }
 
   public synchronized boolean running() {
     return worker != null;
@@ -153,7 +159,7 @@ public final class InvestigationRoom {
           throw new InvestigationConflict("This attempt no longer accepts live input.");
         }
         discussion.requireAvailable();
-        if (store.local() && !text.equals(EvidenceText.withoutCredentials(text))) {
+        if (TemporaryDownloads.sensitive(text)) {
           throw new IllegalArgumentException("Remove credentials before sending.");
         }
         final InvestigationMessage message = new InvestigationMessage(Kind.CHAT, text, uploads,
@@ -161,6 +167,12 @@ public final class InvestigationRoom {
         receipt = discussion.send(submission, store.stageInput(chat, submission, message));
       }
       return receipt.join();
+    }
+  }
+
+  public synchronized void decideMcp(UUID request, boolean allow) {
+    if (stopping || discussion == null || !discussion.decide(request, allow)) {
+      throw new InvestigationConflict("This tool request is no longer pending.");
     }
   }
 
@@ -274,7 +286,7 @@ public final class InvestigationRoom {
     if (message.kind().yolo() && !store.local()) {
       throw new InvestigationConflict("This action is unavailable in YOLO investigations.");
     }
-    if (store.local() && !text.equals(EvidenceText.withoutCredentials(text))) {
+    if (TemporaryDownloads.sensitive(text)) {
       throw new IllegalArgumentException("Remove credentials before sending.");
     }
     final Permit permit = admission.interactive(operation, board);
@@ -407,7 +419,7 @@ public final class InvestigationRoom {
     };
     final InvestigationRunner.Updates updates = new InvestigationRunner.Updates(
         report -> progress(exchange, report), listener, () -> discard(exchange), timer, resume,
-        permit::allowHandover);
+        permit::allowHandover, downloads);
     Optional<UUID> thread = Optional.empty();
     boolean detached = false;
     String error = "Operation interrupted.";
@@ -422,7 +434,7 @@ public final class InvestigationRoom {
       detached = admission.detachingCalls();
     } catch (final IOException | RuntimeException e) {
       if (!store.local() && !Thread.currentThread().isInterrupted()) {
-        log.warn("Investigation {} attempt failed", id, e);
+        log.warn("Investigation {} attempt failed ({})", id, e.getClass().getSimpleName());
       }
       error = latest.message().kind().yolo() ? interruption(latest.message())
           : latest.message().kind() == Kind.COMPACT
@@ -731,13 +743,15 @@ public final class InvestigationRoom {
     try (final Permit permit = admission.read().orElseThrow()) {
       final Optional<Conversation> chat = previousSnapshot == snapshot ? Optional.empty()
           : Optional.of(read());
-      return new Signal(change, snapshot, progress, chat, new Preview(Optional.ofNullable(attempt),
-          previewRevision, preview == null ? "" : preview.answer()));
+      return new Signal(change, snapshot, progress, chat,
+          discussion == null ? List.of() : discussion.approvals(),
+          new Preview(Optional.ofNullable(attempt),
+              previewRevision, preview == null ? "" : TemporaryDownloads.preview(preview.answer())));
     }
   }
 
   public record Signal(long version, long snapshot, HarnessProgress progress,
-                       Optional<Conversation> chat, Preview preview) {
+                       Optional<Conversation> chat, List<McpApproval> approvals, Preview preview) {
   }
 
   public record Preview(Optional<UUID> attempt, long revision, String answer) {

@@ -110,6 +110,9 @@ function updateActions() {
   const resuming = latestReview?.pending && "Finish registering the pending tickets first.";
   const unavailable = lock || (busy && "Wait for the current response to finish.") || resuming;
   const archived = chat.archived && "Reopen this investigation first.";
+  for (const control of page.querySelectorAll("#tool-permission button")) {
+    disableFor(control, lock);
+  }
   const send = byId("send");
   send.hidden = busy && !liveChat();
   disableFor(send, lock || (send.hidden && unavailable));
@@ -171,7 +174,7 @@ function reconcile(action, conflict) {
 
 async function post(action, data, report, progressOptions) {
   if (posting || refreshing || (!warning.hidden && action !== "stop") || !chat
-      || (running() && !["stop", "steer", "knowledge", "knowledge/decision", "category"].includes(action))) {
+      || (running() && !["stop", "steer", "permission", "knowledge", "knowledge/decision", "category"].includes(action))) {
     return false;
   }
   const before = chat.revision;
@@ -436,7 +439,28 @@ function renderProgress({ message, percent, attempt }) {
   if (status.textContent !== label) status.textContent = label;
 }
 
+function showPermission(prompt) {
+  const area = byId("tool-permission");
+  if (!area || area.dataset.request === prompt?.id) return;
+  area.replaceChildren();
+  area.hidden = !prompt;
+  if (!prompt) {
+    delete area.dataset.request;
+    return;
+  }
+  area.dataset.request = prompt.id;
+  area.append(element("strong", "Allow " + prompt.tool + "?"), element("p", prompt.action));
+  if (prompt.cost) area.append(element("p", "Cost · " + prompt.cost));
+  const actions = element("div", "", "chat-actions");
+  const decide = decision => post("permission", { request: prompt.id, decision });
+  actions.append(button("Allow once", () => decide("ALLOW_ONCE"), "primary-action"),
+    button("Decline", () => decide("DECLINE"), "secondary-action"));
+  area.append(element("small", "This may spend credits or use a connected account. "
+    + "Anyone on this board can decide. The first response counts."), actions);
+}
+
 function show(next) {
+  showPermission(next.approvals?.[0]);
   showExpertise(next.categories);
   byId("chat-actions").hidden = false;
   notifyChanges(next);

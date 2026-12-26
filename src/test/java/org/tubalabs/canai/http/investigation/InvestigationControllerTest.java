@@ -109,6 +109,7 @@ import org.tubalabs.canai.app.ticket.execution.WorkDrain;
 import org.tubalabs.canai.app.usage.UsageHistory;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.investigation.Conversation;
+import org.tubalabs.canai.board.investigation.DiscussionText;
 import org.tubalabs.canai.board.investigation.ExchangeDbo;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
@@ -162,6 +163,7 @@ import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.HarnessSteering.Delivery;
 import org.tubalabs.canai.integration.ai.HarnessThread;
+import org.tubalabs.canai.integration.ai.McpApproval;
 import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.TokenCost;
 import org.tubalabs.canai.integration.ai.TokenUsage;
@@ -1808,6 +1810,74 @@ class InvestigationControllerTest {
     final UUID file = chat.files().findFirst().orElseThrow().id();
     mvc.perform(get(path + "/files/" + file)).andExpect(status().isOk())
         .andExpect(content().bytes(new byte[]{0, -1}));
+  }
+
+  private MockHttpServletRequestBuilder permission(MockHttpSession visitor, UUID id,
+      String decision) {
+    return post(path + "/permission").session(visitor)
+        .header("X-Canai-Token", FormToken.forSession(visitor))
+        .param("request", id.toString()).param("decision", decision);
+  }
+
+  @Test
+  void visitorsDecideOnceAndStopRetiresTheNextPrompt(@Autowired MockMvc mvc) throws Exception {
+    final Pending run = discussion(mvc, "Generate one chant");
+    final HarnessRequest.ResponseText listener = run.request().responseText().orElseThrow();
+    assertThat(run.request().interactiveMcp()).isTrue();
+    final MockHttpSession visitor = new MockHttpSession();
+    final List<Boolean> decisions = new ArrayList<>();
+    final UUID key = UUID.randomUUID();
+    listener.approvals(List.of(new McpApproval(key, "ElevenLabs", "Generate", "10 credits")),
+        (request, allow) -> decisions.add(allow));
+    mvc.perform(get(path + "/snapshot").session(visitor))
+        .andExpect(jsonPath("$.approvals[0].id").value(key.toString()))
+        .andExpect(jsonPath("$.approvals[0].cost").value("10 credits"));
+    mvc.perform(post(path + "/permission").session(visitor).param("request", key.toString())
+        .param("decision", "ALLOW_ONCE")).andExpect(status().isForbidden());
+    mvc.perform(permission(visitor, key, "ALLOW_ONCE")).andExpect(status().isNoContent());
+    final UUID next = UUID.randomUUID();
+    listener.approvals(List.of(new McpApproval(next, "ElevenLabs", "Generate", "10 credits")),
+        (request, allow) -> decisions.add(allow));
+    mvc.perform(permission(visitor, key, "ALLOW_ONCE")).andExpect(status().isConflict());
+    try (final ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+      final Future<Integer> first = pool.submit(() -> mvc.perform(permission(session, next,
+          "DECLINE")).andReturn().getResponse().getStatus());
+      final Future<Integer> second = pool.submit(() -> mvc.perform(permission(visitor, next,
+          "DECLINE")).andReturn().getResponse().getStatus());
+      assertThat(List.of(first.get(), second.get())).containsExactlyInAnyOrder(204, 409);
+    }
+    assertThat(decisions).containsExactly(true, false);
+    final UUID late = UUID.randomUUID();
+    listener.approvals(List.of(new McpApproval(late, "Calendar", "Create event", "")),
+        (request, allow) -> decisions.add(allow));
+    room.stop(room.read().revision());
+    mvc.perform(permission(visitor, late, "ALLOW_ONCE")).andExpect(status().isConflict());
+    assertThat(finished().turns().getLast().attempt().status()).isEqualTo(Status.STOPPED);
+    assertThat(decisions).containsExactly(true, false);
+  }
+
+  @Test
+  void signedDownloadIsTransientAndAbsentFromExports(@Autowired MockMvc mvc,
+      @Autowired InvestigationView view) throws Exception {
+    assertThatThrownBy(() -> room.send(room.read().revision(), Kind.CHAT,
+        "https://audio.example/sound?sig=private", List.of(), Optional.empty()))
+        .isInstanceOf(IllegalArgumentException.class);
+    final Pending run = discussion(mvc, "Generate one chant");
+    final String url = "https://audio.example/chant.mp3?expires=123&sig=private%2Bsecret";
+    run.complete(new JsonMapper().createObjectNode().put("answer",
+        "[Download chant](" + url + ")\nBearer hiddenToken").toString(), thread);
+    final Conversation chat = finished();
+    final Conversation.Turn turn = chat.turns().getLast();
+    assertThat(turn.answerFiles()).isEmpty();
+    assertThat(turn.answer()).contains("provider:").doesNotContain("private", "hiddenToken");
+    assertThat(String.join("\n", DiscussionText.messages(chat)))
+        .doesNotContain("private", "hiddenToken");
+    final String html = snapshot(view, chat).history().getLast().html();
+    assertThat(html).contains("Download chant", path + "/provider/").doesNotContain("private");
+    final String href = html.split("href=\"")[1].split("\"")[0];
+    mvc.perform(get(href)).andExpect(status().isFound()).andExpect(redirectedUrl(url))
+        .andExpect(header().string("Cache-Control", "no-store"));
+    mvc.perform(get(path + "/provider/" + UUID.randomUUID())).andExpect(status().isGone());
   }
 
   private Pending discussion(MockMvc mvc, String question) throws Exception {

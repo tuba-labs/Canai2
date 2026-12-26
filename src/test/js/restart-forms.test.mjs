@@ -316,6 +316,11 @@ test("Send and live steering guard delivery and preserve unconfirmed drafts", op
   assert.match(stdout, /<output>Passed<\/output>/);
 });
 
+test("Phone investigation tool permissions", options, async t => {
+  const stdout = await runBrowser(t, "investigation-progress.html", [], 375);
+  assert.match(stdout, /<output>Passed<\/output>/);
+});
+
 test("unsafe submissions lock navigation until completion or confirmed background execution", options, async t => {
   const posts = [];
   const stdout = await runBrowser(t, "request-progress.html", posts);

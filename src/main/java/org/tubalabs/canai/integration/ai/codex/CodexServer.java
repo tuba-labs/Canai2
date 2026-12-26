@@ -32,6 +32,7 @@ final class CodexServer {
   private volatile boolean cancelled;
   private boolean submitted;
   private CodexSteering steering;
+  private CodexApprovals approvals;
 
   CodexServer(Process process, ObjectMapper json, HarnessRequest request,
       CodexTurnUsage usage, Optional<CodexMedia> media, CodexProgress progress) {
@@ -87,8 +88,26 @@ final class CodexServer {
       throws IOException {
     final CodexServerTurn current = new CodexServerTurn(thread, id, request, rpc.reader(),
         usage, media, progress);
+    final CodexApprovals pending = request.interactiveMcp()
+        ? new CodexApprovals(rpc, request.responseText().orElseThrow(), thread, id) : null;
+    synchronized (this) {
+      if (cancelled) {
+        throw new CancellationException();
+      }
+      approvals = pending;
+    }
+    try (pending) {
+      return events(log, id, input, current, pending);
+    }
+  }
+
+  private Optional<HarnessResult> events(BufferedWriter log, String id, CodexSteering input,
+      CodexServerTurn current, CodexApprovals pending) throws IOException {
     while (true) {
-      final JsonNode event = rpc.next();
+      final JsonNode event = rpc.next(pending);
+      if (pending != null) {
+        pending.observe(event);
+      }
       if (current.terminal(event)) {
         final String status = event.path("params").path("turn").path("status").asText();
         log.write(json.writeValueAsString(Map.of("turnId", id, "status", status)) + "\n");
@@ -122,7 +141,12 @@ final class CodexServer {
     final ObjectNode params = json.createObjectNode().put("approvalPolicy",
         implementation() ? "on-request" : "never")
         .put("cwd", request.workspace().toAbsolutePath().toString());
-    if (implementation()) {
+    if (request.interactiveMcp()) {
+      params.put("approvalsReviewer", "user");
+      params.putObject("approvalPolicy").putObject("granular")
+          .put("sandbox_approval", false).put("rules", false).put("skill_approval", false)
+          .put("request_permissions", false).put("mcp_elicitations", true);
+    } else if (implementation()) {
       params.put("approvalsReviewer", "auto_review");
     }
     if (request.choice().mode() != null) {
@@ -169,12 +193,20 @@ final class CodexServer {
         ? "on-request".equals(result.path("approvalPolicy").textValue())
             && "auto_review".equals(result.path("approvalsReviewer").textValue())
             && "workspaceWrite".equals(sandbox.path("type").textValue())
-        : "never".equals(result.path("approvalPolicy").textValue())
+        : readOnlyPolicy(result)
             && "readOnly".equals(sandbox.path("type").textValue());
     if (!confirmed || sandbox.path("networkAccess").asBoolean(false)) {
       throw new AgentException("Codex did not confirm the requested permissions.");
     }
     return UUID.fromString(id);
+  }
+
+  private boolean readOnlyPolicy(JsonNode result) {
+    if (!request.interactiveMcp()) {
+      return "never".equals(result.path("approvalPolicy").textValue());
+    }
+    return "user".equals(result.path("approvalsReviewer").textValue())
+        && settings().get("approvalPolicy").equals(result.path("approvalPolicy"));
   }
 
   private Optional<JsonNode> reply(int id) throws IOException {
@@ -217,6 +249,9 @@ final class CodexServer {
 
   synchronized void cancel() {
     cancelled = true;
+    if (approvals != null) {
+      approvals.close();
+    }
     if (turn != null) {
       interruptTurn();
     }
