@@ -293,7 +293,9 @@ class MemoryControllerTest {
         .andExpect(content().string(containsString("data-rewrite-url=\"" + url + "\"")))
         .andExpect(content().string(containsString("data-fact-limit=\"4\"")))
         .andExpect(content().string(containsString("17 characters")));
-    final String create = mvc.perform(get(path + "/new")).andExpect(status().isOk())
+    knowledge.forBoard(board).createCategory("UI");
+    final String create = mvc.perform(get(path + "/new").param("category", "UI"))
+        .andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
     assertThat(create).contains("data-fact-limit=\"4\"").doesNotContain("data-rewrite-fact");
     mvc.perform(post(url).session(session).param("token", "wrong").param("body", "Draft"))
@@ -665,28 +667,46 @@ class MemoryControllerTest {
     final String html = mvc.perform(get(path)).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
     assertThat(html).contains("class=\"board-back-link\" href=\"/r/empty/\"", "No entries yet",
-        "Product knowledge", "Lessons", "AI suggestions require approval", path + "/new");
+        "Product knowledge", "Lessons", "AI suggestions require approval")
+        .doesNotContain(path + "/new");
     assertThat(html.indexOf("class=\"board-back-link\"")).isLessThan(html.indexOf("<h1>Knowledge"));
-    final String draft = mvc.perform(get(path + "/new")).andExpect(status().isOk())
-        .andReturn().getResponse().getContentAsString();
-    assertThat(draft).containsOnlyOnce(">Create entry</button>")
-        .doesNotContain(">Save entry</button>");
-    for (final String invalid : List.of("", " UI, ui ", "UI, Board")) {
+    catalog.createCategory("UI");
+    for (final String invalid : List.of("", "Missing", "UI, Board")) {
+      final String filtered = mvc.perform(get(path + "/entries").param("category", invalid))
+          .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+      assertThat(filtered).doesNotContain(path + "/new");
+      mvc.perform(get(path + "/new").param("category", invalid))
+          .andExpect(status().isBadRequest());
       mvc.perform(post(path + "/new").session(session).param("token", token)
-          .param("categories", invalid)
+          .param("category", invalid).param("categories", "UI")
           .param("body", "Draft text.")).andExpect(status().isBadRequest())
-          .andExpect(content().string(containsString("aria-invalid=\"true\"")))
-          .andExpect(content().string(containsString("categories-help knowledge-error")))
+          .andExpect(content().string(containsString("Choose an existing category")))
           .andExpect(content().string(containsString("Draft text.")));
     }
+    mvc.perform(get(path)).andExpect(content().string(
+        containsString("data-new-entry=\"" + path + "/new?category=UI\"")));
+    mvc.perform(get(path + "/entries").param("category", "ui").param("text", "Keep"))
+        .andExpect(content().string(containsString(path + "/new?category=UI&amp;text=Keep")));
+    final String draft = mvc.perform(get(path + "/new").param("category", "ui"))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(draft).contains("New entry in UI", "name=\"category\" value=\"UI\"")
+        .containsSubsequence(">Create entry</button>", "name=\"body\"", ">Create entry</button>")
+        .doesNotContain("name=\"categories\"", ">Save entry</button>");
+    mvc.perform(post(path + "/new").session(session).param("token", token)
+        .param("category", "UI").param("summary", "Keep filters").param("body", " "))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("Enter the entry text.")))
+        .andExpect(content().string(containsString("New entry in UI")))
+        .andExpect(content().string(containsString("Keep filters")));
     assertThat(catalog.getMemories()).isEmpty();
     final String fact = "📝".repeat(199);
     final MvcResult created = mvc.perform(post(path + "/new").session(session)
         .param("token", token).param("summary", "Keep filters")
-        .param("categories", " UI ").param("body", fact)).andReturn();
+        .param("category", " ui ").param("categories", "Board").param("body", fact)
+        .param("text", "Keep")).andReturn();
     final MemoryDbo entry = catalog.getMemories().iterator().next();
     final String url = path + "?entry=" + entry.entryId();
-    assertThat(created.getResponse().getRedirectedUrl()).isEqualTo(url);
+    assertThat(created.getResponse().getRedirectedUrl()).isEqualTo(url + "&category=UI&text=Keep");
     assertThat(entry.category()).containsExactly("UI");
     assertThat(entry.isFact()).isTrue();
     final Path file = boards.boardCheckoutDirectory(board).resolve(CanaiDirectory.NAME)
@@ -775,12 +795,13 @@ class MemoryControllerTest {
       @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
       throws Exception {
     final BoardBaseDbo board = register(boards, "fallback");
+    final MemoryService catalog = knowledge.forBoard(board);
+    catalog.createCategory("Board");
     final MockHttpSession session = new MockHttpSession();
     mvc.perform(post("/r/fallback/knowledge/new").session(session)
         .param("token", FormToken.forSession(session)).param("summary", "  ")
-        .param("categories", "Board").param("body", "\n \r\nFirst label\r\nMore detail"))
+        .param("category", "Board").param("body", "\n \r\nFirst label\r\nMore detail"))
         .andExpect(status().is3xxRedirection());
-    final MemoryService catalog = knowledge.forBoard(board);
     catalog.refresh();
     assertThat(catalog.getMemories()).extracting(MemoryDbo::memorySummary)
         .containsExactly("First label");
@@ -861,7 +882,8 @@ class MemoryControllerTest {
     reviews.submit(new MemoryProposal.Create("filter.md", List.of("UI"), "Keep filters."),
         Optional.of(ticket.id()));
     final MemorySuggestionService.Queue queue = reviews.queue();
-    mvc.perform(get(path + "/new")).andExpect(content().string(containsString("Timing")))
+    mvc.perform(get(path + "/new").param("category", "Empty")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Timing")))
         .andExpect(content().string(containsString("Empty")))
         .andExpect(content().string(containsString("Proposed (1)")));
     mvc.perform(get("/r/advice/tickets/new")).andExpect(status().isOk())

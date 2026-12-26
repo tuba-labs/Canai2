@@ -3,6 +3,7 @@ import { saveAttachment } from "./restart-forms.js";
 
 const search = document.querySelector("#reader-search");
 const reader = document.querySelector("#knowledge-reader");
+const create = document.querySelector("#reader-new-entry");
 const sections = Array.from(reader.querySelectorAll("[data-section]"), section => ({
   section,
   name: section.querySelector("h2").textContent.toLowerCase(),
@@ -16,6 +17,12 @@ const sections = Array.from(reader.querySelectorAll("[data-section]"), section =
 
 function filter() {
   const category = reader.querySelector("button[aria-current]").value;
+  if (create) {
+    const url = sections[category]?.section.dataset.newEntry;
+    create.hidden = !url;
+    if (url) create.href = url;
+    else create.removeAttribute("href");
+  }
   const query = search.value.trim().toLowerCase();
   let count = 0;
   for (const { section, name, hasInstructions, entries } of sections) {

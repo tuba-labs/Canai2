@@ -101,7 +101,9 @@ class EntryController {
     try {
       final MemoryService catalog = knowledge.forBoard(board);
       final List<String> categories = catalog.listCategories();
-      final List<String> names = form.validate(true, categories);
+      final KnowledgeFilter resolved = filter.resolve(catalog.aliases(), categories);
+      final List<String> names = creating ? form.validateNewEntry(resolved, categories)
+          : form.validate(true, categories);
       final Optional<MemoryDbo> current = entry.flatMap(catalog::find);
       if (!creating && current.isEmpty()) {
         return entries.editor(board, session, id.toString(), false, filter)
@@ -117,8 +119,7 @@ class EntryController {
           .toBuilder().entryId(id).build();
       catalog.saveReviewed(result, revision);
       redirect.addAttribute("entry", id);
-      filter.resolve(catalog.aliases(), categories).afterSave(redirect, names,
-          result.memorySummary(), result.memory());
+      resolved.afterSave(redirect, names, result.memorySummary(), result.memory());
     } catch (final KnowledgeForm.Invalid e) {
       final ModelAndView view = entries.editor(board, session, id.toString(), creating, filter);
       return KnowledgePage.error(view, HttpStatus.BAD_REQUEST, e.getMessage())
