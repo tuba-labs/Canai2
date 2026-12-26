@@ -77,7 +77,8 @@ public class InvestigationRunner {
   private final RepositoryContexts contexts;
 
   record Updates(Consumer<HarnessProgress> progress, HarnessRequest.ResponseText responseText,
-                 Runnable discard, PreparationTimer timer, Optional<InvestigationResume> resume) {
+                 Runnable discard, PreparationTimer timer, Optional<InvestigationResume> resume,
+                 Runnable handoverReady) {
   }
 
   public boolean canCompact(Conversation chat) {
@@ -139,6 +140,8 @@ public class InvestigationRunner {
         : previous.flatMap(ExchangeDbo::thread).map(id -> new HarnessThread(id, fork));
     final Harness harness = harnesses.find(choice.harness()).filter(Harness::enabled)
         .orElseThrow(() -> new AgentException("Investigation engine unavailable."));
+    final Consumer<HarnessRun> observing = harness.supportsHandover()
+        ? started.andThen(run -> updates.handoverReady().run()) : started;
     final Path checkout = boards.sourceCheckoutDirectory(board);
     final Path directory = logs.directory(board, turn.investigationId())
         .resolve(latest.attempt().id().toString());
@@ -149,7 +152,7 @@ public class InvestigationRunner {
       final HarnessResult result = runs.converse(board, harness, managed(harness, board, store, chat,
           updates, request.toBuilder().timer(Optional.of(updates.timer())).build(),
           Optional.empty(), Optional.empty(), references), updates.discard(),
-          started, Optional.empty(), attempt(board, chat, choice, "INVESTIGATION_COMPACTION"));
+          observing, Optional.empty(), attempt(board, chat, choice, "INVESTIGATION_COMPACTION"));
       if (result.threadId().filter(session::equals).isEmpty()) {
         throw new AgentException("Compaction returned a different investigation session.");
       }
@@ -175,7 +178,7 @@ public class InvestigationRunner {
         && !fork && thread.isEmpty()
         ? ordinary.toBuilder().repositoryFork(contexts.fork(board, ordinary,
             Optional.of(prepared.commit()), rendered.type())).build() : ordinary;
-    return discuss(board, store, chat, updates, started, outputs, references, request, harness,
+    return discuss(board, store, chat, updates, observing, outputs, references, request, harness,
         rendered);
   }
 

@@ -28,6 +28,7 @@ class RestartAdmissionTest {
   void upgradeReservesAllWorkerStartsAndWaitsWithoutDetaching() throws Exception {
     final Permit worker = admission.worker().orElseThrow();
     final Permit chat = admission.interactive(Operation.INVESTIGATION);
+    chat.allowHandover();
     final Permit upgrade = admission.reserveUpgrade().orElseThrow();
     assertThat(admission.reserveUpgrade()).isEmpty();
     assertThat(admission.worker()).isEmpty();
@@ -37,6 +38,7 @@ class RestartAdmissionTest {
       final Future<?> drain = blocked(threads, () -> admission.prepare(false));
       assertThat(admission.status().phase()).isEqualTo(Phase.TICKETS);
       assertThat(admission.detaching()).isFalse();
+      assertThat(admission.detachingCalls()).isFalse();
       worker.close();
       assertThat(drain.isDone()).isFalse();
       chat.close();
@@ -47,6 +49,37 @@ class RestartAdmissionTest {
     upgrade.close();
     assertThat(admission.worker()).isEmpty();
     assertThat(admission.status().reason()).isEqualTo("Maintenance");
+  }
+
+  @Test
+  void onlyRetainedTurnsCanPassPreparationAndTheyStayConnectedUntilWritesFinish()
+      throws Exception {
+    final Permit retained = admission.interactive(Operation.INVESTIGATION);
+    final Permit local = admission.interactive(Operation.INVESTIGATION);
+    retained.allowHandover();
+    try (final ExecutorService tasks = Executors.newVirtualThreadPerTaskExecutor()) {
+      final Future<?> preparing = blocked(tasks, admission::prepare);
+      assertThat(admission.status().operations()).containsEntry(Operation.INVESTIGATION, 2);
+      assertThat(admission.detachingCalls()).isFalse();
+      local.close();
+      preparing.get(2, TimeUnit.SECONDS);
+      assertThat(admission.status().operations()).containsEntry(Operation.INVESTIGATION, 1);
+      assertThat(admission.status().aiPaused()).isFalse();
+      assertThat(admission.detachingCalls()).isFalse();
+      final Permit write = admission.write().orElseThrow();
+      final Permit delivery = admission.reconciliation().orElseThrow();
+      admission.request();
+      final Future<?> sealing = blocked(tasks, admission::seal);
+      assertThat(admission.detachingCalls()).isFalse();
+      write.close();
+      assertThat(admission.detachingCalls()).isFalse();
+      delivery.close();
+      assertThat(admission.detachingCalls()).isTrue();
+      assertThat(sealing.isDone()).isFalse();
+      retained.close();
+      sealing.get(2, TimeUnit.SECONDS);
+      assertThat(admission.read()).isEmpty();
+    }
   }
 
   @Test

@@ -289,7 +289,7 @@ public final class InvestigationRoom {
           : Optional.empty();
       worker = Thread.ofVirtual().start(() -> {
         try (permit) {
-          execute(current, timer, authorization, Optional.empty());
+          execute(current, timer, authorization, Optional.empty(), permit);
         }
       });
     } catch (final IOException | RuntimeException | Error e) {
@@ -316,7 +316,7 @@ public final class InvestigationRoom {
       publish("Reconnecting to the running investigation…");
       worker = Thread.ofVirtual().start(() -> {
         try (permit) {
-          execute(current, new PreparationTimer(), Optional.empty(), Optional.of(saved));
+          execute(current, new PreparationTimer(), Optional.empty(), Optional.of(saved), permit);
         }
       });
     } catch (final RuntimeException | Error failure) {
@@ -396,7 +396,8 @@ public final class InvestigationRoom {
   }
 
   private void execute(Conversation current, PreparationTimer timer,
-      Optional<YoloInvestigation.Attempt> authorization, Optional<InvestigationResume> resume) {
+      Optional<YoloInvestigation.Attempt> authorization, Optional<InvestigationResume> resume,
+      Permit permit) {
     final Conversation.Turn latest = current.turns().getLast();
     final UUID exchange = latest.attempt().id();
     final ResponseText listener = discussion != null ? discussion : (key, delta) -> {
@@ -405,7 +406,8 @@ public final class InvestigationRoom {
       }
     };
     final InvestigationRunner.Updates updates = new InvestigationRunner.Updates(
-        report -> progress(exchange, report), listener, () -> discard(exchange), timer, resume);
+        report -> progress(exchange, report), listener, () -> discard(exchange), timer, resume,
+        permit::allowHandover);
     Optional<UUID> thread = Optional.empty();
     boolean detached = false;
     String error = "Operation interrupted.";
@@ -417,7 +419,7 @@ public final class InvestigationRoom {
       }
       error = "";
     } catch (final RunDetached held) {
-      detached = admission.detaching();
+      detached = admission.detachingCalls();
     } catch (final IOException | RuntimeException e) {
       if (!store.local() && !Thread.currentThread().isInterrupted()) {
         log.warn("Investigation {} attempt failed", id, e);

@@ -267,23 +267,42 @@ class InvestigationControllerTest {
     path = "/r/" + id + "/investigations/" + key;
   }
 
-  @Test
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
   @org.junit.jupiter.api.Timeout(15)
-  void collectsTheSameInvestigationAfterHandover(@Autowired InvestigationManager manager,
+  void collectsTheSameInvestigationAfterHandover(boolean duringPreparation,
+      @Autowired InvestigationManager manager,
       @Autowired RestartAdmission admission, @Autowired DeploymentLifecycle lifecycle,
       @Autowired BoardSettingsManager settings) throws Exception {
     final AgentFixture service = new AgentFixture(registration.resolve("agent"), harness);
     final AgentClient original = service.connect(admission, settings);
     when(harnesses.find("fixture")).thenReturn(Optional.of(service.remote(original, harness)));
-    room.send(room.read().revision(), Kind.CHAT, "What is open?", List.of(), Optional.empty());
-    final Pending held = pending.poll(5, TimeUnit.SECONDS);
-    assertThat(held).isNotNull();
-    final UUID attempt = room.read().latest().orElseThrow().attempt().id();
+    final UUID attempt;
     try {
+      final Pending held;
+      if (duringPreparation) {
+        try (final ExecutorService tasks = Executors.newVirtualThreadPerTaskExecutor()) {
+          final Future<?> preparing;
+          try (final Permit worker = admission.worker().orElseThrow()) {
+            preparing = tasks.submit(() -> {
+              lifecycle.prepare();
+              return null;
+            });
+            await().until(admission::detaching);
+            held = startManagedChat();
+          }
+          preparing.get(5, TimeUnit.SECONDS);
+        }
+      } else {
+        held = startManagedChat();
+        lifecycle.prepare();
+      }
+      attempt = room.read().latest().orElseThrow().attempt().id();
+      assertThat(original.pendingCalls()).isEmpty();
       held.request().responseText().orElseThrow().reply("Checking the queue");
       await().until(() -> room.read().latest().orElseThrow().live().stream()
           .anyMatch(entry -> entry.text().equals("Checking the queue")));
-      lifecycle.prepare();
+      lifecycle.relinquish();
       assertThat(original.pendingCalls()).hasSize(1);
       assertThat(held.completion()).isNotDone();
       held.complete(ANSWER, thread);
@@ -302,6 +321,13 @@ class InvestigationControllerTest {
     assertThat(replacement.pendingCalls()).isEmpty();
     verify(harness).start(any());
     verify(git).refresh(any(), any(), any(), any());
+  }
+
+  private Pending startManagedChat() throws Exception {
+    room.send(room.read().revision(), Kind.CHAT, "What is open?", List.of(), Optional.empty());
+    final Pending held = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(held).isNotNull();
+    return held;
   }
 
   @ParameterizedTest
