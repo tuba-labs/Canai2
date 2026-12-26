@@ -14,6 +14,7 @@
   restore();
   document.addEventListener("DOMContentLoaded", () => {
     const toggle = document.getElementById("theme-toggle");
+    if (!toggle) return;
 
     function render() {
       const dark = root.dataset.theme === "dark";

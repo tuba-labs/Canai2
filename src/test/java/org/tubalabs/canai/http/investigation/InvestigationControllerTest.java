@@ -1335,7 +1335,8 @@ class InvestigationControllerTest {
     final UUID key = UUID.fromString(url.substring(url.lastIndexOf('/') + 1));
     final String page = body(mvc.perform(get(draft).session(session))
         .andExpect(status().isOk()).andReturn());
-    assertThat(page).contains("data-draft=\"true\"", "investigation-engine");
+    assertThat(page).contains("data-draft=\"true\"", "investigation-engine",
+        "id=\"product-draft\"", "data-force-fact=\"false\"");
     assertThat(page).contains("expertise-category", ">UI</option>", ">Accessibility</option>");
     mvc.perform(post(url + "/messages").session(session).param("ticketToken", token)
         .param("revision", "new").param("text", "Question").param("categories", "Invented"))

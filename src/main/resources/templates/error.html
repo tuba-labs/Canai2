@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="|${heading} · Canai|">Canai</title>
+  <link rel="icon" type="image/svg+xml" th:href="@{/canai-mark.svg}">
+  <script th:src="@{/theme.js}"></script>
+  <link rel="stylesheet" th:href="@{/app.css}">
+</head>
+<body>
+<main class="page-error">
+  <a class="brand" th:href="@{/}"><img th:src="@{/canai-mark.svg}" alt="">Canai</a>
+  <h1 th:text="${heading}">Canai couldn’t load this page</h1>
+  <p th:text="${detail}"></p>
+  <p class="error-reference">
+    <strong th:text="|HTTP ${status}|"></strong>
+    <span th:if="${timestamp}" th:text="${#dates.format(timestamp, 'yyyy-MM-dd HH:mm:ss z')}"></span>
+  </p>
+  <nav aria-label="Recovery">
+    <a class="primary-action" th:if="${retry}" href="">Try again</a>
+    <a th:class="${retry} ? 'secondary-action' : 'primary-action'"
+       th:href="${boardId != null} ? @{/r/{id}/(id=${boardId})} : @{/}"
+       th:text="${boardId != null} ? 'Back to board' : 'All boards'"></a>
+  </nav>
+</main>
+</body>
+</html>

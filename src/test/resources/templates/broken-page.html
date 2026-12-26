@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Exceed Jetty's response buffer before the simulated template failure. -->
+<p th:text="${'partial content'.repeat(10000)}"></p>
+<div th:replace="~{broken-page :: missingFragment}"></div>
+</body>
+</html>
