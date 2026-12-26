@@ -184,7 +184,7 @@
     <path class="select-none" d="m11 7 6 6m0-6-6 6"/>
   </svg>
 </button>
-<details th:fragment="ticketMenu(ticket)" class="ticket-menu" th:id="|menu-${ticket.id.value}|">
+<details th:fragment="ticketMenu(ticket, control)" class="ticket-menu" th:id="|menu-${ticket.id.value}|">
   <summary class="lane-icon" title="Ticket actions" th:id="|actions-${ticket.id.value}|"
            th:attr="aria-label=|Actions for ${ticket.id.value}|">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -199,6 +199,9 @@
             th:value="${ticket.id.value}"
             title="Copy the ticket ID, title and description">Copy ticket</button>
     <form th:replace="~{fragments/tickets :: investigate(${ticket}, true)}"></form>
+    <th:block th:if="${control != null}">
+      <form th:replace="~{fragments/tickets :: runControl(${ticket}, ${control}, null, 'board')}"></form>
+    </th:block>
   </div>
 </details>
 <form th:fragment="runControl(ticket, control, paused, from)" method="post"
@@ -209,7 +212,8 @@
   <input type="hidden" name="version" th:value="${ticket.version}">
   <input type="hidden" name="exchange" th:value="${resume ? paused : control.exchange}">
   <input type="hidden" name="from" th:value="${from}">
-  <button type="submit" class="secondary-action" th:disabled="${stopping}"
+  <button type="submit" th:disabled="${stopping}" th:id="|${resume ? 'resume' : 'stop'}-${ticket.id.value}|"
+          th:class="${from == 'detail' || resume ? 'secondary-action' : null}"
           th:with="label=${resume ? 'Resume' : (stopping ? 'Stopping...' : 'Stop')}"
           th:attr="aria-label=|${label} ${ticket.id.value}|"
           th:title="${resume ? 'Queue the paused step again' : 'Stop this run and pause the ticket'}"
@@ -234,6 +238,7 @@
                frozen=${manual && boardRows.tickets.get(ticket.id).inCandidate},
                card=${manual ? manualTests.get(ticket.id) : null},
                summary=${boardRows.tickets.get(ticket.id).card},
+               stopControl=${stage == 'RUNNING' && summary.paused.isEmpty() ? boardRows.tickets.get(ticket.id).control : null},
                subtasks=${summary.subtasks.orElse(null)},
                dependency=${dependencyBlocks?.get(ticket.id)},
                repair=${ticketRepairs?.get(ticket.id)},
@@ -258,7 +263,7 @@
                data-retry=${boardRows.tickets.get(ticket.id).retry},
                data-response-version=${manual ? ticket.responseVersion : null}">
     <header class="ticket-card-header">
-      <details th:replace="~{fragments/tickets :: ticketMenu(${ticket})}"></details>
+      <details th:replace="~{fragments/tickets :: ticketMenu(${ticket}, ${stopControl})}"></details>
       <span class="ticket-card-type" role="img" th:unless="${type == 'IMPLEMENTATION'}"
             th:with="label=${ {'SEQUENTIAL':'Sequential subtasks',
                               'MAINTENANCE':'Maintenance', 'YOLO':'YOLO', 'DREAMING':'Dreaming',
@@ -283,8 +288,8 @@
       <span th:if="${summary.paused.isPresent()}" th:text="|Paused · ${step}|"></span>
       <span th:if="${summary.paused.isEmpty() && (waiting != null or step != null) and repair?.pending() != true}"
             th:text="${retry ?: (waiting ?: step)}"></span>
-      <th:block th:if="${stage == 'RUNNING' || summary.paused.isPresent()}">
-        <form th:replace="~{fragments/tickets :: runControl(${ticket}, ${boardRows.tickets.get(ticket.id).control}, ${summary.paused.orElse(null)}, 'board')}"></form>
+      <th:block th:if="${summary.paused.isPresent()}">
+        <form th:replace="~{fragments/tickets :: runControl(${ticket}, null, ${summary.paused.get()}, 'board')}"></form>
       </th:block>
       <a th:if="${repair != null && !#lists.isEmpty(repair.history)}"
          th:href="@{/r/{id}/tickets/{key}#ticket-repair(id=${board.id},key=${ticket.id.value})}"

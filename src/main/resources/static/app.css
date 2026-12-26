@@ -3431,10 +3431,9 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
   color: var(--green);
   font-size: 1rem;
 }
-.ticket-run-control { margin: 0; }
-.ticket-run-control button { font-size: .82rem; padding: .15rem .55rem; }
-.ticket-card .ticket-run-control { margin-inline-start: auto; }
-.ticket-investigation { margin-inline-start: auto; }
+.ticket-card-meta > .ticket-run-control,
+.ticket-editor-id > :is(.ticket-investigation, .ticket-feedback-actions) { margin-inline-start: auto; }
+.ticket-card-meta > .ticket-run-control button { font-size: .82rem; padding: .15rem .55rem; }
 .ticket-tabs a { text-decoration: none; }
 #ticket-comments { padding-block: .9rem; }
 #ticket-comments #history { max-height: 48dvh; overflow: auto; padding: .25rem; }
