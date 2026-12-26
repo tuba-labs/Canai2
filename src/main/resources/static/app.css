@@ -1062,14 +1062,6 @@ h1 {
   height: 2.4rem;
   cursor: pointer;
 }
-.answer-suggestions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .4rem;
-  width: 100%;
-}
-.answer-suggestions button { overflow-wrap: anywhere; white-space: normal; }
 .interview-comment summary { width: fit-content; cursor: pointer; color: var(--green); }
 .interview-comment textarea { display: block; margin-top: .35rem; font: inherit; }
 textarea#interview-answer, .interview-comment textarea {
