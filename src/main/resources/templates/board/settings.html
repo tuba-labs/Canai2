@@ -243,7 +243,9 @@
             <div class="settings-control">
               <fieldset class="segments" id="runningPlacement" role="radiogroup" aria-labelledby="running-label">
                 <label><input type="radio" required aria-describedby="running-help"
-                              th:field="*{runningPlacement}" value="SWIMLANE">Swimlane</label>
+                              th:field="*{runningPlacement}" value="SWIMLANE">Top swimlane</label>
+                <label><input type="radio" required aria-describedby="running-help"
+                              th:field="*{runningPlacement}" value="BOTTOM_SWIMLANE">Bottom swimlane</label>
                 <label><input type="radio" required aria-describedby="running-help"
                               th:field="*{runningPlacement}" value="FIRST_COLUMN">First column</label>
                 <label><input type="radio" required aria-describedby="running-help"
@@ -256,6 +258,7 @@
               </p>
               <p data-search-description class="settings-note" id="running-help">
                 Choose where everyone on this board sees running tickets.
+                The bottom swimlane stays visible and scrolls separately from the board.
               </p>
             </div>
           </div>

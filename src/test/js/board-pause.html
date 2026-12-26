@@ -8,6 +8,7 @@
        data-instance="fixture" data-display-scope="isolated" hidden><strong></strong><span></span></div>
 </header>
 <main data-board-id="fixture">
+  <div class="board-scroll">
   <p id="board-poll-warning" hidden>Could not refresh.</p>
   <dialog id="test-approval"><textarea></textarea></dialog>
   <div id="board-overview">Last view</div>
@@ -23,14 +24,19 @@
     <section class="lane" data-stage="MANUAL_TEST"><h2>Ready for RC</h2></section>
   </div>
   <output></output>
+  </div>
+  <div class="board-bottom">
+    <section class="board-running" style="height: 50rem">Running</section>
+  </div>
 </main>
 <script type="module">
 const result = document.querySelector("output");
 const notice = document.getElementById("board-warning");
 const filter = document.getElementById("ticket-filter");
 const view = document.getElementById("board-overview");
+const bottom = document.querySelector(".board-bottom");
 const current = document.documentElement.outerHTML.replace("Last view", "Current view")
-  .replace("To do (1)", "Updated (1)");
+  .replace("To do (1)", "Updated (1)").replace(">Running</section>", ">Running (1)</section>");
 const streaming = innerWidth > 600;
 const opening = document.querySelector("main").hasAttribute("data-resume");
 if (opening) {
@@ -95,6 +101,7 @@ try {
     document.dispatchEvent(new Event("visibilitychange"));
   }
   check(attempts === 1 && (loading || view).isConnected && notice.hidden, "No silent return");
+  bottom.scrollTop = 100;
   window.setTimeout = (fn, ms, ...args) => {
     if (attempts <= 3 && ms === 1000 * 2 ** (attempts - 1)) {
       timers.push({ fn, ms });
@@ -126,6 +133,8 @@ try {
   await until(() => !(loading || view).isConnected);
   check(notice.hidden && document.getElementById("board-overview").textContent === "Current view",
     "Missing fresh view");
+  check(bottom.textContent.trim() === "Running (1)" && bottom.scrollTop === 100,
+    "Lost Running update or scroll position");
   if (!opening) {
     check(filter.isConnected && filter.value === "my unsent filter", "Lost filter");
     check(dialog.open && draft.value === "draft" && document.activeElement === draft, "Lost draft or focus");

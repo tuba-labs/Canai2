@@ -243,7 +243,29 @@ body:has(> .investigation, > main[data-board-id], > .knowledge-page, .board-sett
   height: 100dvh;
   grid-template-rows: auto minmax(0, 1fr);
 }
-main[data-board-id] { overflow: auto; }
+main[data-board-id] {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+}
+.board-scroll {
+  flex: 1;
+  padding: .85rem var(--gutter);
+  overflow: auto;
+}
+.board-bottom:has(> .board-running:not([hidden])) {
+  flex: none;
+  height: min(15rem, 40%);
+  margin: 0 var(--gutter) .85rem;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+.board-bottom > .board-running {
+  min-height: 100%;
+  align-content: start;
+  margin-bottom: 0;
+}
 
 /* Leave room for the page even when board tabs wrap across many rows. */
 body:has(> main[data-board-id], > .knowledge-page, .board-settings-nav, .ticket-views) .board-tabs {

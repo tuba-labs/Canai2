@@ -678,7 +678,8 @@ class BoardSettingsControllerTest {
     final String html = page.getResponse().getContentAsString().replaceAll("\\s+", " ");
     final String panel = html.substring(html.indexOf("data-settings-panel=\"appearance\""),
         html.indexOf("data-settings-panel=\"jobs\""));
-    assertThat(html.split("name=\"runningPlacement\"", -1)).hasSize(5);
+    assertThat(html.split("name=\"runningPlacement\"", -1))
+        .hasSize(RunningPlacement.values().length + 1);
     assertThat(html).containsOnlyOnce("name=\"showWhip\"")
         .containsOnlyOnce("name=\"autoHideRunning\"")
         .containsOnlyOnce("name=\"autoHideNeedsInput\"").doesNotContain("Save board layout");
@@ -711,16 +712,16 @@ class BoardSettingsControllerTest {
     mvc.perform(multipart(save).session(session).param("settingsToken", token)
             .param("theme", "FIREFLY").param("autoHideNeedsInput", "on")
             .param("autoHideRunning", "on")
-            .param("runningPlacement", "LAST_COLUMN").param("_showWhip", "on"))
+            .param("runningPlacement", "BOTTOM_SWIMLANE").param("_showWhip", "on"))
         .andExpect(redirectedUrl(path + "#appearance"));
     final String saved = mvc.perform(get(path)).andReturn().getResponse().getContentAsString();
     assertThat(saved).containsPattern("name=\"theme\"[^>]*value=\"FIREFLY\"[^>]*checked")
         .containsPattern("name=\"autoHideNeedsInput\"[^>]*checked")
         .containsPattern("name=\"autoHideRunning\"[^>]*checked")
-        .containsPattern("value=\"LAST_COLUMN\"[^>]*checked")
+        .containsPattern("value=\"BOTTOM_SWIMLANE\"[^>]*checked[^>]*>Bottom swimlane")
         .doesNotContainPattern("name=\"showWhip\"[^>]*checked");
     final BoardSettingsDbo updated = original.toBuilder().showWhip(false)
-        .runningPlacement(Optional.of(RunningPlacement.LAST_COLUMN)).build();
+        .runningPlacement(Optional.of(RunningPlacement.BOTTOM_SWIMLANE)).build();
     assertThat(settings.boardOverrides(board)).isEqualTo(updated);
     mvc.perform(submit(page, path).param("section", "DEFAULTS").param("_markReadyByDefault", "on"))
         .andExpect(redirectedUrl(path + "#board-defaults"));
@@ -1089,7 +1090,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(not(containsString("Drain all work"))))
         .andExpect(content().string(matchesPattern(
             "(?s).*value=\"SWIMLANE\"[^>]*name=\"runningPlacement\""
-                + " checked=\"checked\">Swimlane</label>.*")))
+                + " checked=\"checked\">Top swimlane</label>.*")))
         .andExpect(content().string(containsString("value=\"BEFORE_NEEDS_INPUT\"")))
         .andExpect(content().string(containsString(">First column</label>")))
         .andExpect(content().string(containsString(
