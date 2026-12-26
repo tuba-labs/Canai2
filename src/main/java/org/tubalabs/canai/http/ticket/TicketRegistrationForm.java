@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.Builder;
 import org.springframework.validation.BindingResult;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.CardColor;
@@ -22,6 +23,7 @@ import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 
+@Builder(toBuilder = true)
 record TicketRegistrationForm(
     String title,
     String description,
@@ -35,6 +37,7 @@ record TicketRegistrationForm(
     TicketEngineSelection implementationEngine,
     List<String> categoryIds,
     List<String> dependsOn,
+    List<String> see,
     UUID rewriteKey,
     String ticketType,
     String scope,
@@ -54,6 +57,7 @@ record TicketRegistrationForm(
     categoryIds = categoryIds == null ? List.of() : categoryIds.stream()
         .filter(Objects::nonNull).distinct().toList();
     dependsOn = dependsOn == null ? List.of() : List.copyOf(dependsOn);
+    see = see == null ? List.of() : see.stream().distinct().toList();
     rewriteKey = rewriteKey == null ? UUID.randomUUID() : rewriteKey;
   }
 
@@ -71,7 +75,7 @@ record TicketRegistrationForm(
             .orElse(TicketEngineSelection.EMPTY),
         defaults.suggestedImplementationEngine().map(TicketEngineSelection::from)
             .orElse(TicketEngineSelection.EMPTY),
-        List.of(), List.of(), null, type, Maintenance.Scope.READ_ONLY.name(), "", "");
+        List.of(), List.of(), List.of(), null, type, Maintenance.Scope.READ_ONLY.name(), "", "");
   }
 
   static TicketRegistrationForm from(TicketDbo ticket, List<String> categoryIds,
@@ -82,7 +86,7 @@ record TicketRegistrationForm(
         Boolean.toString(ticket.skipDesign()), Boolean.toString(ticket.aiTests()),
         TicketEngineSelection.from(ticket.suggestedDesignEngine()),
         TicketEngineSelection.from(ticket.suggestedImplementationEngine()), categoryIds,
-        dependencies.stream().map(TicketId::value).toList(), null, ticket.type().name(),
+        dependencies.stream().map(TicketId::value).toList(), List.of(), null, ticket.type().name(),
         ticket.maintenance().map(value -> value.scope().name()).orElse(null),
         ticket.maintenance().map(Maintenance::resource).orElse(null), subtasks);
   }
@@ -95,7 +99,8 @@ record TicketRegistrationForm(
             + "and executable version. Leave agent settings and indexing unchanged."
             + (yolo ? " Place the executable in ~/.local/bin." : ""),
         "", TicketPriority.MEDIUM.name(), "", "false", "false", defaults.aiTests(),
-        defaults.designEngine(), defaults.implementationEngine(), List.of(), List.of(), null,
+        defaults.designEngine(), defaults.implementationEngine(),
+        List.of(), List.of(), List.of(), null,
         yolo ? "YOLO" : "MAINTENANCE", yolo ? null : "CODEBASE_MEMORY", "", "");
   }
 
@@ -104,7 +109,7 @@ record TicketRegistrationForm(
     return new TicketRegistrationForm(draft.title(), draft.description(), "",
         TicketPriority.MEDIUM.name(), "", "false", "false", defaults.aiTests(),
         defaults.designEngine(),
-        defaults.implementationEngine(), List.of(), List.of(), null, draft.type().name(),
+        defaults.implementationEngine(), List.of(), List.of(), List.of(), null, draft.type().name(),
         Maintenance.Scope.READ_ONLY.name(), "", "");
   }
 

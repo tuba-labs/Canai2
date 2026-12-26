@@ -1,7 +1,6 @@
 package org.tubalabs.canai.http.ticket;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
@@ -26,7 +25,7 @@ final class TicketDependencyFields {
   private final DependencyGate dependencies;
   private final Optional<TicketWorkerActivity> activity;
 
-  ModelAndView render(ModelAndView view, BoardBaseDbo board, List<String> links,
+  ModelAndView render(ModelAndView view, BoardBaseDbo board, TicketRegistrationForm form,
       TicketMetadata owner, TicketGitRepoStorage pinned) {
     if (owner != null && owner.status() != TicketStatus.TODO) {
       view.addObject("writeProtected", true);
@@ -41,8 +40,9 @@ final class TicketDependencyFields {
         return view.addObject("dependenciesUnavailable", true);
       }
       final TicketGitRepoStorage store = display.orElseThrow();
+      SeeFields.populate(view, store, form.see());
       final DependencyGate.Snapshot snapshot = dependencies.display(board, store);
-      for (final String link : links) {
+      for (final String link : form.dependsOn()) {
         try {
           final TicketId id = new TicketId(link);
           if (store.historyLoading(id)) {

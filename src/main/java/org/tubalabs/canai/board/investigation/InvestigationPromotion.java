@@ -130,6 +130,9 @@ public final class InvestigationPromotion {
         if (editor.rewrite().registered().isPresent()) {
           throw new InvestigationConflict("This draft has already been registered.");
         }
+        if (!editor.see().isEmpty()) {
+          tickets.references().validate(editor.see());
+        }
         links.addAll(editor.links());
         edit.validate(chat, editor.uploads());
       } else {
@@ -150,8 +153,12 @@ public final class InvestigationPromotion {
   }
 
   public record Registration(Selection selection, TicketDraft draft, List<TicketId> links,
-                             List<TicketAttachmentUpload> uploads, TicketRewriteDraft rewrite)
-      implements Review {
+                             List<TicketAttachmentUpload> uploads, TicketRewriteDraft rewrite,
+                             List<TicketId> see) implements Review {
+    public Registration(Selection selection, TicketDraft draft, List<TicketId> links,
+        List<TicketAttachmentUpload> uploads, TicketRewriteDraft rewrite) {
+      this(selection, draft, links, uploads, rewrite, List.of());
+    }
   }
 
   public static final class ProposalNumber extends JsonDeserializer<Integer> {

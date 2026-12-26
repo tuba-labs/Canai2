@@ -191,6 +191,7 @@ class InvestigationPromotionTest extends TicketRepositoryFixture {
   @Test
   void resumesFullEditorWithUploadsRewritesAndReadyOptions() throws IOException {
     final TicketId required = create().id();
+    final TicketId related = create().id();
     final TicketRewriteDraft rewrite = new TicketRewriteDraft(store.tickets().newDraftId());
     final TicketPromptRequestDbo request = rewrite.begin(
         new RenderedPrompt(PromptType.TICKET_REWRITE, "Rewrite", null), ENGINE);
@@ -203,7 +204,7 @@ class InvestigationPromotionTest extends TicketRepositoryFixture {
     final Selection edit = new Selection(1, fields.title(), fields.text(), List.of(),
         List.of(), Set.of(), List.of(), true, true, true);
     final Registration editor = new Registration(edit, fields, List.of(required), List.of(extra),
-        rewrite);
+        rewrite, List.of(related));
     final PromotionDbo receipt = new PromotionDbo(turn, UUID.randomUUID(), 1,
         rewrite.candidate(), false);
     final InvestigationStore chat = new InvestigationStore(checkout);
@@ -220,6 +221,7 @@ class InvestigationPromotionTest extends TicketRepositoryFixture {
     assertThat(ticket.priority()).isEqualTo(TicketPriority.HIGH);
     assertThat(ticket.branchName()).isEqualTo("canai/" + id + "_custom");
     assertThat(store.dependencies().list(id)).containsExactly(required);
+    assertThat(store.references().list(related)).containsExactly(id);
     assertThat(store.prompts().history(id).getFirst().response().orElseThrow().id())
         .isEqualTo(request.id());
     final ByteArrayOutputStream bytes = new ByteArrayOutputStream();

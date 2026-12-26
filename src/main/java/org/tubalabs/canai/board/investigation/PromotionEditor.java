@@ -33,6 +33,10 @@ final class PromotionEditor {
     for (final TicketId link : edit.links()) {
       files.save(directory.resolve("links").resolve(index++ + ".yml"), link);
     }
+    int references = 0;
+    for (final TicketId link : edit.see()) {
+      files.save(directory.resolve("see").resolve(references++ + ".yml"), link);
+    }
     new InvestigationAttachments(files).stage(directory, owner, edit.uploads());
     int position = 0;
     for (final TicketPromptAttempt attempt : edit.rewrite().history()) {
@@ -40,7 +44,7 @@ final class PromotionEditor {
     }
     files.save(directory.resolve("editor.yml"), new Fields(draft.priority(), draft.branchSuffix(),
         draft.designEngine(), draft.implementationEngine(), index, position, edit.uploads().size(),
-        draft.type(), draft.maintenance().orElse(null), draft.color().orElse(null)));
+        draft.type(), draft.maintenance().orElse(null), draft.color().orElse(null), references));
   }
 
   Optional<Registration> read(PromotionDbo receipt, Selection selection) throws IOException {
@@ -60,6 +64,10 @@ final class PromotionEditor {
     for (int index = 0; index < fields.links(); index++) {
       links.add(files.read(directory.resolve("links").resolve(index + ".yml"), TicketId.class));
     }
+    final List<TicketId> see = new ArrayList<>();
+    for (int index = 0; index < fields.references(); index++) {
+      see.add(files.read(directory.resolve("see").resolve(index + ".yml"), TicketId.class));
+    }
     final List<TicketAttachmentUpload> uploads = new ArrayList<>();
     for (final InvestigationFileDbo file :
         new InvestigationAttachments(files).list(directory, receipt.id())) {
@@ -77,11 +85,11 @@ final class PromotionEditor {
       history.add(files.read(attempts.resolve(position + ".yml"), TicketPromptAttempt.class));
     }
     return Optional.of(new Registration(selection, draft, links, uploads,
-        TicketRewriteDraft.restore(receipt.ticketId(), Optional.empty(), history)));
+        TicketRewriteDraft.restore(receipt.ticketId(), Optional.empty(), history), see));
   }
 
   private record Fields(TicketPriority priority, String branchSuffix, EngineChoice design,
                         EngineChoice implementation, int links, int attempts, int uploads,
-                        TicketType type, Maintenance maintenance, CardColor color) {
+                        TicketType type, Maintenance maintenance, CardColor color, int references) {
   }
 }

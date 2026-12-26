@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<a th:fragment="followUp" class="secondary-action" th:if="${editorTicket.status.name() == 'DONE'}"
+   th:href="@{/r/{id}/tickets/new(id=${board.id},followUp=${editorTicket.id.value})}">Create follow-up</a>
+<div class="settings-row" th:fragment="see(selected, editable)">
+  <span class="settings-label" id="see-label">See</span>
+  <div class="settings-control ticket-wide-control" aria-labelledby="see-label" data-dependencies>
+    <p class="settings-note" th:if="${!editable && #lists.isEmpty(selected)}">None</p>
+    <div th:each="link : ${selected}" data-reference>
+      <input th:if="${editable}" type="checkbox" name="see" checked th:value="${link}"
+             th:aria-label="|Keep reference to ${link}|">
+      <a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${link})}"
+         th:text="${seeTitles == null ? link : link + ' · ' + seeTitles.get(link)}"></a>
+    </div>
+    <a th:unless="${editable}" th:href="@{/r/{id}/tickets/{key}/see(id=${board.id},key=${editorTicket.id.value})}">Edit references</a>
+    <th:block th:if="${editable}">
+      <input type="hidden" name="originalSee" th:each="link : ${originalSee}" th:value="${link}">
+      <input type="search" id="see-search" autocomplete="off" aria-label="Find a ticket to reference"
+             placeholder="Find by ticket ID or title" aria-describedby="see-help">
+      <p class="settings-note" id="see-help">Links appear on both tickets. They don’t affect scheduling or AI prompts.</p>
+      <p class="settings-note" th:if="${seePartial == true || seeTargets == null}">
+        Only loaded tickets are available. Try again when the board has loaded.
+      </p>
+      <div data-targets>
+        <div th:each="target : ${seeTargets}" hidden
+             th:unless="${(editorTicket != null && editorTicket.id == target.id) || selected.contains(target.id.value)}">
+          <label>
+            <input type="checkbox" name="see" th:value="${target.id.value}">
+            <span th:text="${target.title}"></span>
+          </label>
+          <a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${target.id.value})}"
+             th:text="${target.id.value}"></a>
+        </div>
+      </div>
+      <p class="settings-note" role="status" data-match-count></p>
+    </th:block>
+  </div>
+</div>
+</body>
+</html>

@@ -7068,6 +7068,31 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void seeDoesNotBlockOrResumeTheReferencedConversation() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId failed = dependent(store, "Obsolete instructions", true);
+    when(harness.start(any())).thenReturn(completed("invalid"));
+    run(next(""));
+    store.archiveInvalidReply(failed, store.metadata(failed).version(),
+        store.blocker(failed).orElseThrow().reference());
+    final TicketId unfinished = dependent(store, "Unfinished prerequisite", true, failed);
+    final TicketId fresh = dependent(store, "New instructions", true);
+    store.references().replace(fresh, List.of(), List.of(unfinished, failed));
+    assertThat(eligible()).containsExactly(fresh);
+    when(harness.start(any())).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      assertThat(request.thread()).isEmpty();
+      assertThat(request.prompt()).contains("New instructions")
+          .doesNotContain(failed.value(), unfinished.value(), "Obsolete instructions",
+              "Unfinished prerequisite");
+      return completed(QUESTION);
+    });
+    run(next(""));
+    assertThat(store.input().current(fresh)).isPresent();
+    assertThat(store.metadata(failed).status()).isEqualTo(TicketStatus.DONE);
+  }
+
+  @Test
   void ordersAChainParallelSiblingsAndTheirJoinByVerifiedChanges() throws IOException {
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId a = dependent(store, "CA-261218-7E4A8B", false);

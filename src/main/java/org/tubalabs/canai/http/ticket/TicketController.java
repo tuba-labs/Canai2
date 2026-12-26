@@ -2,6 +2,7 @@ package org.tubalabs.canai.http.ticket;
 
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
@@ -82,6 +83,50 @@ class TicketController {
               .filter(blocker -> blocker.reference().equals(idValue)).isPresent()).isPresent());
     }
     return result;
+  }
+
+  @GetMapping("/see")
+  ModelAndView references(@PathVariable String id, @PathVariable String ticketId,
+      HttpSession session) throws IOException {
+    if (!startup.ready()) {
+      return new ModelAndView("redirect:/setup");
+    }
+    final BoardBaseDbo board = findBoard(id);
+    final TicketGitRepoStorage store = tickets.display(board);
+    final TicketId key = parseTicketId(ticketId);
+    if (store.historyLoading(key)) {
+      throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "History is loading");
+    }
+    final TicketDbo ticket = store.tickets().find(key)
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    final List<String> see = SeeFields.selected(store, key);
+    final ModelAndView view = new ModelAndView("board/ticket/see").addObject("board", board)
+        .addObject("editorTicket", ticket).addObject("originalSee", see)
+        .addObject("ticketToken", FormToken.forSession(session));
+    SeeFields.populate(view, store, see);
+    return view;
+  }
+
+  @PostMapping("/see")
+  String saveReferences(@PathVariable String id, @PathVariable String ticketId,
+      @RequestParam(defaultValue = "") List<String> originalSee,
+      @RequestParam(defaultValue = "") List<String> see,
+      @RequestParam(defaultValue = "") String ticketToken, HttpSession session,
+      RedirectAttributes redirect) throws IOException {
+    FormToken.require(session, ticketToken, "Reopen the ticket.");
+    if (!startup.ready()) {
+      return "redirect:/setup";
+    }
+    final TicketGitRepoStorage store = tickets.forBoard(findBoard(id));
+    try {
+      store.references().replace(parseTicketId(ticketId),
+          originalSee.stream().map(TicketId::new).toList(),
+          see.stream().map(TicketId::new).toList());
+      redirect.addFlashAttribute("ticketSaved", true);
+    } catch (final TicketOptimisticLockingException | IllegalArgumentException e) {
+      redirect.addFlashAttribute("ticketActionError", e.getMessage());
+    }
+    return "redirect:/r/{id}/tickets/{ticketId}";
   }
 
   @GetMapping("/subtask-images/{imageId}")

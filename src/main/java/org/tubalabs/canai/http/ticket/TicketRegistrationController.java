@@ -46,6 +46,7 @@ import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketFields;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
@@ -59,6 +60,7 @@ import org.tubalabs.canai.board.ticket.recovery.RecoveryRequest;
 import org.tubalabs.canai.board.ticket.template.TemplateText;
 import org.tubalabs.canai.board.ticket.template.TicketTemplate;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.http.FormError;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
@@ -122,6 +124,40 @@ class TicketRegistrationController {
     final Choices choices = page.choices(board);
     return page.render(board, session, TicketRegistrationForm.installCodebase(choices, yolo),
         choices, HttpStatus.OK);
+  }
+
+  @GetMapping(value = "/new", params = "followUp")
+  ModelAndView followUp(@PathVariable String id, @RequestParam String followUp,
+      HttpSession session) throws IOException {
+    if (!startup.ready()) {
+      return new ModelAndView("redirect:/setup");
+    }
+    final BoardBaseDbo board = findBoard(id);
+    final TicketId key = TicketController.parseTicketId(followUp);
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final String description;
+    try {
+      description = store.readSnapshot(key, () -> followUpDescription(store, key));
+    } catch (final NoSuchElementException missing) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown ticket", missing);
+    }
+    final Choices choices = page.choices(board);
+    final TicketRegistrationForm form = TicketRegistrationForm.empty(choices).toBuilder()
+        .description(description).see(List.of(key.value())).build();
+    return page.render(board, session, form, choices, HttpStatus.OK);
+  }
+
+  private static String followUpDescription(TicketGitRepoStorage store, TicketId key) {
+    final TicketMetadata original = store.metadata(key);
+    if (original.status() != TicketStatus.DONE) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
+    final int iteration = original.responseVersion();
+    return store.tested(key, iteration)
+        .filter(merge -> merge.publicationIteration().orElse(iteration) == iteration)
+        .filter(merge -> merge.inputs().filter(refs -> refs.tag().isEmpty()).isPresent())
+        .flatMap(TicketMergeDbo::verified)
+        .map(commit -> "Follow-up to commit " + commit + ".").orElse("");
   }
 
   @GetMapping("/new")
@@ -327,6 +363,7 @@ class TicketRegistrationController {
       @RequestParam(name = "ticketToken", defaultValue = "") String token,
       @RequestParam(name = "version", defaultValue = "0") long version,
       @RequestParam(name = "childrenRevision", defaultValue = "") String childrenRevision,
+      @RequestParam(defaultValue = "") List<String> originalSee,
       HttpServletRequest request, HttpSession session, Principal user, Model model,
       RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reopen the Register ticket form.");
@@ -368,6 +405,7 @@ class TicketRegistrationController {
       if (!saved.revision().equals(childrenRevision)) {
         return conflict(redirect);
       }
+      model.addAttribute("originalSee", originalSee);
       model.addAttribute("editorTicket", current);
       model.addAttribute("exchangeCount", editing.prompts().history(key).size());
       model.addAttribute("editorVersion", version);
@@ -421,12 +459,14 @@ class TicketRegistrationController {
       return page.render(board, session, form, choices, HttpStatus.BAD_REQUEST);
     }
     try {
+      final List<TicketId> see = form.see().stream().map(TicketId::new).toList();
       final List<TicketId> links = form.dependsOn().stream().map(TicketId::new).toList();
       final String userId = user == null ? "System" : user.getName();
       if (editing != null) {
         editing.edit(key, new TicketGitRepoStorage.Edit(version, childrenRevision,
             draft.orElseThrow(), form.categoryIds(), children.goals(), children.uploads(),
-            children.retained(), userId, links));
+            children.retained(), userId, links),
+            originalSee.stream().map(TicketId::new).toList(), see);
         redirect.addFlashAttribute("ticketSaved", true);
         return new ModelAndView("redirect:/r/{id}/tickets/{ticketId}");
       }
@@ -436,7 +476,7 @@ class TicketRegistrationController {
       final TicketId registered;
       if (suggestion.isPresent()) {
         registered = source.register(suggestion.get(), draft.orElseThrow(), form.categoryIds(),
-            children, pending, userId, links);
+            children, pending, userId, links, see);
         if (!registerAnother) {
           return new ModelAndView("redirect:/r/{id}/tickets/" + registered.value());
         }
@@ -447,7 +487,7 @@ class TicketRegistrationController {
         synchronized (store.dependencies()) {
           registered = pending.register(attempts -> store.register(fields, form.categoryIds(),
               children.goalTexts(), children.uploads(), userId, attempts, Optional.empty(), links,
-              requestFor).id());
+              requestFor, ignored -> {}, see).id());
         }
       }
       if (requestFor.isPresent()) {

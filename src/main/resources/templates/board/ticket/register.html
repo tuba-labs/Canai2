@@ -11,6 +11,7 @@
   </p>
   <div class="ticket-card-meta ticket-editor-id" th:if="${editorTicket != null}">
     <code th:text="${editorTicket.id.value}"></code>
+    <a th:replace="~{fragments/ticket-references :: followUp}"></a>
     <a th:if="${sourceInvestigation != null}"
        th:href="@{/r/{id}/investigations/{key}(id=${board.id},key=${sourceInvestigation})}">Source investigation</a>
     <span th:if="${pausedExchange == null && feedback != null && !#strings.isEmpty(feedback.stage)}"
@@ -433,6 +434,7 @@
           </div>
         </div>
       </div>
+      <div th:replace="~{fragments/ticket-references :: see(${form.see}, ${writeProtected != true})}"></div>
     </fieldset>
     <details class="settings-group ticket-engine-options"
              th:attr="data-board-engines=${board.id},open=${suggestion != null ? 'open' : null}">

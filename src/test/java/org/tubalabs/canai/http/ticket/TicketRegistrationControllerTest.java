@@ -4599,6 +4599,84 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void followUpUsesOnlyThePublishedIterationAndSavesMutualReferences(
+      @Autowired MockMvc mvc, @Autowired BoardBaseService boards, @Autowired BoardTicketManager all)
+      throws Exception {
+    registerBoard("follow", "Follow", true);
+    final BoardBaseDbo board = boards.find("follow").orElseThrow();
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDraft draft = new TicketDraft("Original title", "Obsolete requirements",
+        TicketPriority.HIGH, false, engine, engine);
+    final TicketDbo first = store.register(draft, List.of(), List.of("Old goal"), List.of(), "Sam");
+    final TicketId key = first.id();
+    store.addHumanComment(key, first.version(), "Sam", "Old comment", List.of());
+    store.attachments().add(key, "Sam", "original.txt", "text/plain",
+        new ByteArrayInputStream(new byte[]{1}));
+    final String hash = "a1".repeat(20);
+    final MergeRefs refs = new MergeRefs("feature", "b".repeat(40), "test", "c".repeat(40),
+        Optional.empty());
+    final TicketDbo testing = store.beginManualTest(store.beginIntegration(first.toBuilder()
+        .status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().MERGING)).build(),
+        new TicketMergeDbo(key, TicketMergeDbo.key(key), refs.source(), Optional.of(refs),
+            Optional.of(hash))));
+    final TicketDbo done = store.tickets().saveTicket(testing.toBuilder()
+        .status(TicketStatus.DONE).build());
+    final TicketId second = store.tickets().saveTicket(store.tickets().createTicket(draft)
+        .toBuilder().title("No changes").status(TicketStatus.DONE).build()).id();
+    final String path = "/r/follow/tickets/";
+    mvc.perform(get(path + key)).andExpect(content().string(containsString("Create follow-up")));
+    final MvcResult blank = mvc.perform(get(path + "new").param("followUp", second.value()))
+        .andExpect(status().isOk()).andReturn();
+    final TicketRegistrationForm empty = (TicketRegistrationForm) blank.getModelAndView()
+        .getModel().get("form");
+    assertThat(empty.description()).isEmpty();
+    assertThat(empty.see()).containsExactly(second.value());
+    final MvcResult page = mvc.perform(get(path + "new").param("followUp", key.value()))
+        .andExpect(status().isOk()).andReturn();
+    final TicketRegistrationForm form = (TicketRegistrationForm) page.getModelAndView()
+        .getModel().get("form");
+    assertThat(form.title()).isEmpty();
+    assertThat(form.description()).isEqualTo("Follow-up to commit " + hash + ".");
+    assertThat(form.see()).containsExactly(key.value());
+    assertThat(form.dependsOn()).isEmpty();
+    assertThat(page.getResponse().getContentAsString()).contains("Original title", "name=\"see\"")
+        .doesNotContain("Obsolete requirements", "Old comment", "original.txt", "Old goal");
+    final MvcResult saved = mvc.perform(submit(page, "follow").param("title", "New request")
+        .param("description", "New requirements").param("priority", "MEDIUM")
+        .param("designEngine.harness", "codex").param("implementationEngine.harness", "codex")
+        .param("see", key.value(), second.value())).andExpect(redirectedUrl("/r/follow/"))
+        .andReturn();
+    final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
+    assertThat(store.children(id).goals()).isEmpty();
+    assertThat(store.children(id).attachments()).isEmpty();
+    assertThat(store.prompts().history(id)).isEmpty();
+    assertThat(store.description(id)).isEqualTo("New requirements");
+    all.refresh(board);
+    for (final TicketId original : List.of(key, second)) {
+      mvc.perform(get(path + original)).andExpect(content().string(containsString(
+          "href=\"" + path + id + "\">" + id + " · New request</a>")));
+      assertThat(store.metadata(original).status()).isEqualTo(TicketStatus.DONE);
+    }
+    mvc.perform(get(path + id)).andExpect(content().string(containsString(
+        "href=\"" + path + key + "\">" + key + " · Original title</a>")));
+    final MvcResult edit = mvc.perform(get(path + key + "/see")).andExpect(status().isOk())
+        .andReturn();
+    mvc.perform(withToken(post(path + key + "/see"), edit).param("originalSee", id.value()))
+        .andExpect(redirectedUrl(path + key));
+    assertThat(store.references().list(id)).containsExactly(second);
+    assertThat(store.references().list(key)).isEmpty();
+    assertThat(store.tickets().find(key)).contains(done);
+    final MvcResult editor = mvc.perform(get(path + id)).andReturn();
+    mvc.perform(edit(post(path + id + "/edit"), editor, store.metadata(id).version())
+        .param("originalSee", second.value())).andExpect(redirectedUrl(path + id));
+    assertThat(store.references().list(second)).isEmpty();
+    assertThat(store.references().list(id)).isEmpty();
+    mvc.perform(get(path + "new").param("followUp", id.value())).andExpect(status().isNotFound());
+  }
+
+  @Test
   void showsAllOutstandingPrerequisitesAndKeepsReadyWhenLinksChange(
       @Autowired MockMvc mvc, @Autowired BoardBaseService boards, @Autowired BoardTicketManager all)
       throws Exception {
