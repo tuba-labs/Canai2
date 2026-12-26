@@ -60,7 +60,7 @@ final class TicketLoader {
       }
     }
     return new CachedTicket(directory, UUID.randomUUID(), header, tree, Map.copyOf(records),
-        memberships(directory, header, tree, records));
+        memberships(directory, header, tree, records), scanned.snapshotChange());
   }
 
   private List<ReleaseMemberDbo> memberships(Path directory, TicketMetadata header,

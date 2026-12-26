@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.persistence.files.TicketChange;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
 
 /** Isolate publication work from event replay, file IO and the cost of decoding a ticket. */
@@ -101,7 +102,7 @@ class TicketPublicationScaleIT extends TicketRepositoryFixture {
 
     private CachedTicket ticket(TicketMetadata header, Map<Path, Object> records) {
       return new CachedTicket(Path.of(header.id().value()), UUID.randomUUID(), header,
-          new TicketTree(Map.of(), Map.of()), records, List.of());
+          new TicketTree(Map.of(), Map.of()), records, List.of(), TicketChange.UPDATED);
     }
 
     PublishedTickets replace(PublishedTickets base, List<CachedTicket> tickets, int index) {

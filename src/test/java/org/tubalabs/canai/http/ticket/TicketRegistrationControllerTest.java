@@ -3119,21 +3119,30 @@ class TicketRegistrationControllerTest {
     final TicketDbo ticket = manualTicket(store, "Export rows");
     final String page = mvc.perform(get("/r/tabs/")).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString();
-    assertThat(page).containsSubsequence("role=\"tooltip\"", "data-count=\"ready\"",
+    assertThat(page).containsSubsequence("role=\"tooltip\"", "data-latest-action",
+        "data-count=\"ready\"",
         "data-count=\"unready\"", "data-count=\"running\"", "data-count=\"input\"",
         "data-count=\"outside\"", "data-count=\"included\"", "aria-describedby=\"counts-tabs\"",
         "class=\"board-change\"", "data-counts=\"tabs\"").doesNotContain("0/0 - 0/0");
     mvc.perform(get("/board-counts")).andExpect(jsonPath("$.tabs.tickets").isString())
+        .andExpect(jsonPath("$.tabs.ticketAction.at").isNumber())
+        .andExpect(jsonPath("$.tabs.ticketAction.text").value(
+            "Stage changed · Ready for RC — " + ticket.id().shortId() + " Export rows"))
         .andExpect(jsonPath("$.tabs.investigations").isString());
     final LiveView nav = views.subscribe("nav:all", "");
     assertThat(nav.read().orElseThrow().toString()).contains("outside=1");
     store.tickets().saveTicket(ticket.toBuilder().title("Export columns").build());
-    assertThat(nav.read().orElseThrow().toString()).contains("tabs=BoardCounts", "outside=1");
+    assertThat(nav.read().orElseThrow().toString()).contains("tabs=BoardCounts", "outside=1",
+        "Ticket updated", "Export columns");
+    store.comments().add(ticket.id(), "Tester", "Do not show this message");
+    assertThat(nav.read().orElseThrow().toString()).contains("Comment added", "Export columns")
+        .doesNotContain("Do not show this message");
     all.refresh(board);
     assertThat(nav.read()).isEmpty();
     investigations.create(board, "File formats");
     mvc.perform(get("/r/tabs/")).andExpect(status().isOk());
-    assertThat(nav.read().orElseThrow().toString()).contains("tabs=BoardCounts", "outside=1");
+    assertThat(nav.read().orElseThrow().toString()).contains("tabs=BoardCounts", "outside=1",
+        "Investigation created — File formats");
     assertThat(nav.read()).isEmpty();
   }
 

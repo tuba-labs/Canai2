@@ -11,6 +11,7 @@ import lombok.experimental.Accessors;
 @Accessors(fluent = true)
 final class TicketState {
   private long sequence;
+  private TicketChange lastChange = TicketChange.UPDATED;
   private final Map<String, Object> revisions = new HashMap<>();
   private final Map<String, String> text = new HashMap<>();
   private final Map<String, String> binaries = new HashMap<>();
@@ -20,6 +21,7 @@ final class TicketState {
   }
 
   void apply(TicketEvent event) {
+    lastChange = TicketChange.from(event, text);
     for (final String removed : event.removals()) {
       final String prefix = removed + "/";
       revisions.keySet().removeIf(key -> key.startsWith(prefix));
