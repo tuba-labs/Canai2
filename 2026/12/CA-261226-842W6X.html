@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Keep Product knowledge suggestions focused on user intent without lengthening prompts</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-26T03:12:52.419985900Z">26 Dec 2026 · 03:12 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Keep Product knowledge suggestions focused on user intent without lengthening prompts</h1>
+    <div class="meta">
+      <span>CA-261226-842W6X</span>
+      <a href="CA-261226-842W6X-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Product knowledge suggestions now focus on what you want the product to do, using your own terms. Supporting technical details stay in the evidence unless you explicitly require them.</p>
+      <p>When discussing a requirement or writing a ticket, include any limits, comparisons or exceptions that matter to you. Suggestions should retain those decisions and skip generic expectations that add no useful product rule.</p>
+      
+      
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-26T03:12:50.330127300Z">26 Dec 2026 · 03:12 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>A requirement to keep the board usable during refresh is expressed in the user&#39;s terms, with incidental caching details and measured response times confined to the evidence.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A qualitative performance requirement does not acquire an unrequested numerical target or comparison with an earlier implementation.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>An explicitly required performance threshold is preserved accurately.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Explicitly required comparisons, technical mechanisms and constraints are retained.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Suggestions preserve the scope, exceptions and supported rationale of the user&#39;s requirements.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A generic expectation with no meaningful product decision produces no Product knowledge suggestion.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Initial and resumed prompts for both investigation chats and ticket implementation contain the revised shared guidance.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>With identical inputs, each rendered prompt is no longer than before.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Regression examples are covered in tests without being added to production prompts.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Existing Product knowledge eligibility criteria and evidence requirements remain unchanged.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Lessons, response contracts and human approval workflows remain unchanged.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
