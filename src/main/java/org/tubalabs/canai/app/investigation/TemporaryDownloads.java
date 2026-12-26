@@ -113,8 +113,12 @@ final class TemporaryDownloads {
   private static final Pattern SIGNED = Pattern.compile(
       "(?i)[?&#](?:sig|signature|x-[a-z]+-signature|sas|access_token|token|api_key|key-pair-id)=");
 
-  static boolean sensitive(String text) {
-    return !EvidenceText.withoutCredentials(text).equals(text) || SIGNED.matcher(text).find();
+  static String input(String text, boolean local) {
+    final String safe = EvidenceText.withoutCredentials(text);
+    if (local && !safe.equals(text) || SIGNED.matcher(text).find()) {
+      throw new IllegalArgumentException("Remove credentials and signed links before sending.");
+    }
+    return safe;
   }
 
   static String preview(String text) {

@@ -159,11 +159,9 @@ public final class InvestigationRoom {
           throw new InvestigationConflict("This attempt no longer accepts live input.");
         }
         discussion.requireAvailable();
-        if (TemporaryDownloads.sensitive(text)) {
-          throw new IllegalArgumentException("Remove credentials before sending.");
-        }
-        final InvestigationMessage message = new InvestigationMessage(Kind.CHAT, text, uploads,
-            Optional.empty(), Optional.empty());
+        final InvestigationMessage message = new InvestigationMessage(Kind.CHAT,
+            TemporaryDownloads.input(text, store.local()), uploads, Optional.empty(),
+            Optional.empty());
         receipt = discussion.send(submission, store.stageInput(chat, submission, message));
       }
       return receipt.join();
@@ -286,15 +284,15 @@ public final class InvestigationRoom {
     if (message.kind().yolo() && !store.local()) {
       throw new InvestigationConflict("This action is unavailable in YOLO investigations.");
     }
-    if (TemporaryDownloads.sensitive(text)) {
-      throw new IllegalArgumentException("Remove credentials before sending.");
-    }
+    final String safe = TemporaryDownloads.input(text, store.local());
+    final InvestigationMessage input = text.equals(safe) ? message
+        : message.toBuilder().text(safe).build();
     final Permit permit = admission.interactive(operation, board);
     try {
       final PreparationTimer timer = new PreparationTimer();
       final Conversation current;
       try (final Span ignored = timer.measure(Phase.MESSAGE)) {
-        current = prepare(revision, message, operation == Operation.RETRY);
+        current = prepare(revision, input, operation == Operation.RETRY);
       }
       final Optional<YoloInvestigation.Attempt> authorization = message.kind().yolo()
           ? Optional.of(new YoloInvestigation.Attempt(attempt, approved))

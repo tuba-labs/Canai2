@@ -1702,6 +1702,8 @@ class InvestigationControllerTest {
   void rejectsHostPathsAndExcessBytesWhileDiscussionRemainsUsable(@Autowired MockMvc mvc)
       throws Exception {
     final Pending run = discussion(mvc, "Check the export. password=fixture-value");
+    assertThat(room.read().turns().getLast().text()).isEqualTo("Check the export. [redacted]");
+    assertThat(run.request().prompt()).doesNotContain("fixture-value");
     final Path source = Files.writeString(run.request().workspace().resolve("source.txt"), "safe");
     final Path outside = Files.writeString(registration.resolve("unrelated.txt"), "host-only");
     final Path alias = Files.createLink(run.request().workspace().resolve("chat.txt"), outside);
