@@ -12,6 +12,7 @@
       <input name="automatic" type="checkbox"><input id="ticket-maximum" name="maximum">
       <input name="interview" type="radio" value="SINGLE" checked>
       <input name="interview" type="radio" value="BREAKDOWN">
+      <p id="sequential-help" hidden></p>
       <p id="registration-hint"></p><button value="suggest">Suggest</button>
     </form>
   </dialog>
@@ -46,7 +47,10 @@
   };
   q("#source-category").remove();
   q("#chat-message").parentElement.classList.add("markdown-workspace");
-  await import("/investigation.js");
+  await import("/investigation.js").catch(error => {
+    q("output").textContent = error.message;
+    throw error;
+  });
   const field = q("#chat-message");
   const send = q("#send");
   const bar = q("#chat-progress");
