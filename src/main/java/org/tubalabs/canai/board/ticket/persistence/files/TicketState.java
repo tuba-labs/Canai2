@@ -2,6 +2,7 @@ package org.tubalabs.canai.board.ticket.persistence.files;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 import lombok.Getter;
 import lombok.experimental.Accessors;
@@ -12,6 +13,7 @@ import lombok.experimental.Accessors;
 final class TicketState {
   private long sequence;
   private TicketChange lastChange = TicketChange.UPDATED;
+  private Optional<TicketNotice> notice = Optional.empty();
   private final Map<String, Object> revisions = new HashMap<>();
   private final Map<String, String> text = new HashMap<>();
   private final Map<String, String> binaries = new HashMap<>();
@@ -22,6 +24,7 @@ final class TicketState {
 
   void apply(TicketEvent event) {
     lastChange = TicketChange.from(event, text);
+    notice = TicketNotice.from(event, text).or(() -> notice);
     for (final String removed : event.removals()) {
       final String prefix = removed + "/";
       revisions.keySet().removeIf(key -> key.startsWith(prefix));

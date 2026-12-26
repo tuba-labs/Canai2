@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.List;
+import java.util.Optional;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.tools.CanaiDirectory;
 import org.tubalabs.canai.tools.RepositoryFiles;
@@ -47,6 +48,10 @@ public class TicketFiles extends RepositoryFiles {
 
   public TicketChange snapshotChange() {
     return pinned.state().lastChange();
+  }
+
+  public Optional<TicketNotice> snapshotNotice() {
+    return pinned.state().notice();
   }
 
   public void clearEvents() {

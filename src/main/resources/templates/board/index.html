@@ -63,7 +63,7 @@
   </p>
   <p class="ticket-notice" role="status" th:if="${releaseNotice != null}" th:text="${releaseNotice}"></p>
   </th:block>
-  <div id="board-overview">
+  <div id="board-overview" th:data-board-events="${boardEvents}">
     <th:block th:unless="${ticketLoadError}">
     <p class="board-form-error" role="status" th:if="${ticketDataStale}">
       This board may be out of date.

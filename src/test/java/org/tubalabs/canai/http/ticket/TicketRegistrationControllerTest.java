@@ -3109,7 +3109,7 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
-  void boardTabsDetectActivityWithoutCountChanges(@Autowired MockMvc mvc,
+  void boardTabsKeepRegistrationsSeparateFromRoutineActivity(@Autowired MockMvc mvc,
       @Autowired LiveViews views, @Autowired BoardBaseService boards,
       @Autowired BoardTicketManager all, @Autowired InvestigationManager investigations)
       throws Exception {
@@ -3124,26 +3124,93 @@ class TicketRegistrationControllerTest {
         "data-count=\"unready\"", "data-count=\"running\"", "data-count=\"input\"",
         "data-count=\"outside\"", "data-count=\"included\"", "aria-describedby=\"counts-tabs\"",
         "class=\"board-change\"", "data-counts=\"tabs\"").doesNotContain("0/0 - 0/0");
-    mvc.perform(get("/board-counts")).andExpect(jsonPath("$.tabs.tickets").isString())
-        .andExpect(jsonPath("$.tabs.ticketAction.at").isNumber())
-        .andExpect(jsonPath("$.tabs.ticketAction.text").value(
-            "Stage changed · Ready for RC — " + ticket.id().shortId() + " Export rows"))
-        .andExpect(jsonPath("$.tabs.investigations").isString());
+    final String event = ticket.id() + "/1";
+    mvc.perform(get("/board-counts"))
+        .andExpect(jsonPath("$.tabs.tickets.key").value(boardEvents(page)))
+        .andExpect(jsonPath("$.tabs.tickets.events['" + event + "']").value(
+            "Ticket registered — " + ticket.id().shortId() + " Export rows"));
     final LiveView nav = views.subscribe("nav:all", "");
     assertThat(nav.read().orElseThrow().toString()).contains("outside=1");
     store.tickets().saveTicket(ticket.toBuilder().title("Export columns").build());
     assertThat(nav.read().orElseThrow().toString()).contains("tabs=BoardCounts", "outside=1",
-        "Ticket updated", "Export columns");
+        event, "Ticket registered", "Export columns");
     store.comments().add(ticket.id(), "Tester", "Do not show this message");
-    assertThat(nav.read().orElseThrow().toString()).contains("Comment added", "Export columns")
-        .doesNotContain("Do not show this message");
+    assertThat(nav.read()).isEmpty();
     all.refresh(board);
     assertThat(nav.read()).isEmpty();
     investigations.create(board, "File formats");
     mvc.perform(get("/r/tabs/")).andExpect(status().isOk());
-    assertThat(nav.read().orElseThrow().toString()).contains("tabs=BoardCounts", "outside=1",
-        "Investigation created — File formats");
     assertThat(nav.read()).isEmpty();
+    store.tickets().saveTicket(store.tickets().find(ticket.id()).orElseThrow().toBuilder()
+        .status(TicketStatus.DONE).build());
+    final TicketDbo replacement = manualTicket(store, "Replacement");
+    assertThat(nav.read().orElseThrow().toString()).contains("outside=1",
+        replacement.id() + "/1", "Ticket registered", "Replacement");
+    mvc.perform(get("/board-counts")).andExpect(jsonPath("$.tabs.outside").value(1))
+        .andExpect(jsonPath("$.tabs.tickets.events['" + replacement.id() + "/1']").exists())
+        .andExpect(content().string(not(containsString("File formats"))));
+    final TicketDbo brief = manualTicket(store, "Short lived");
+    store.tickets().saveTicket(brief.toBuilder().status(TicketStatus.DONE).build());
+    assertThat(nav.read().orElseThrow().toString()).contains("outside=1",
+        brief.id() + "/1", "Ticket registered", "Short lived");
+    final String viewed = mvc.perform(get("/r/tabs/")).andReturn().getResponse()
+        .getContentAsString();
+    mvc.perform(get("/board-counts"))
+        .andExpect(jsonPath("$.tabs.tickets.key").value(boardEvents(viewed)))
+        .andExpect(jsonPath("$.tabs.tickets.events['" + brief.id() + "/1']").exists());
+  }
+
+  private static String boardEvents(String page) {
+    final Matcher key = Pattern.compile("data-board-events=\"([^\"]+)\"").matcher(page);
+    assertThat(key.find()).isTrue();
+    return key.group(1);
+  }
+
+  @Test
+  void boardTabsDistinguishInputAndFailedAttemptsWithOneBlockedTicket(@Autowired MockMvc mvc,
+      @Autowired LiveViews views, @Autowired BoardBaseService boards,
+      @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("attempts", "Attempts", true);
+    final BoardBaseDbo board = boards.find("attempts").orElseThrow();
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final EngineChoice engine = new EngineChoice("offline", null, null);
+    final TicketDbo ticket = store.tickets().saveTicket(store.tickets().createTicket(
+        new TicketDraft("File export", "", TicketPriority.MEDIUM, false, engine, engine))
+        .toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final TicketId id = ticket.id();
+    final LiveView nav = views.subscribe("nav:all", "");
+    for (int round = 0; round < 2; round++) {
+      final TicketInputDbo question = store.input().request(id, store.metadata(id).version(),
+          "Private question");
+      final String key = id + "/" + store.displayNotices().get(id).sequence();
+      assertThat(nav.read().orElseThrow().toString()).contains("input=1", key, "Needs input")
+          .doesNotContain("Private question");
+      final TicketInputDbo answer = store.input().answer(id, question.ticketVersion(),
+          question.id(), "Answer");
+      store.input().resume(id, answer.ticketVersion(), question.id());
+    }
+    for (int attempt = 0; attempt < 2; attempt++) {
+      final TicketPromptRequestDbo request = store.prompts().create(id, PromptType.IMPLEMENTATION,
+          engine, "Private prompt", Optional.empty());
+      store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), false,
+          "Private failure", request.timestamp(), Optional.empty(), Optional.empty(),
+          Optional.empty()));
+      final String key = id + "/" + store.displayNotices().get(id).sequence();
+      store.comments().add(id, "Tester", "Private comment");
+      assertThat(nav.read().orElseThrow().toString()).contains("input=1", "Ticket failed", key)
+          .doesNotContain("Private");
+      final String visible = views.subscribe("board:attempts", "").read().orElseThrow().toString();
+      mvc.perform(get("/board-counts")).andExpect(jsonPath("$.attempts.input").value(1))
+          .andExpect(jsonPath("$.attempts.tickets.key").value(boardEvents(visible)))
+          .andExpect(jsonPath("$.attempts.tickets.events['" + key + "']").value(
+              "Ticket failed — " + id.shortId() + " File export"));
+      if (attempt == 0) {
+        store.retryExecution(id, store.metadata(id).version(), request.id());
+      }
+      all.refresh(board);
+      assertThat(nav.read()).isEmpty();
+    }
   }
 
   @Test
@@ -3172,7 +3239,7 @@ class TicketRegistrationControllerTest {
     assertThat(live.read()).isEmpty();
     final UUID goal = store.goals().list(first.id(), false).getFirst().id();
     store.testResponses().record(first.id(), goal, 1, "Tester", TestResult.PASSED, "");
-    assertThat(nav.read().orElseThrow().toString()).contains("outside=2");
+    assertThat(nav.read()).isEmpty();
     assertThat(live.read().orElseThrow().toString()).contains("[1/2]", "data-reuse-card")
         .doesNotContain("Second test");
     assertThat(review.read()).isPresent();
@@ -4499,7 +4566,8 @@ class TicketRegistrationControllerTest {
     final LiveView counts = views.subscribe("nav:all", "");
     final LiveView live = views.subscribe("board:checkout", "");
     assertThat(counts.read().orElseThrow().toString())
-        .contains("checkout=BoardCounts[ready=0, unready=0, running=0, input=1");
+        .contains("checkout=BoardCounts[ready=0, unready=0, running=0, input=1",
+            "dependencies={" + child.id() + "=Needs input");
     assertThat(live.read().orElseThrow().toString()).contains("Needs input (1)");
     final MvcResult inconclusive = mvc.perform(get(boardPath).session(session))
         .andExpect(content().string(containsString("Needs input (1)")))

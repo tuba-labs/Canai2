@@ -28,21 +28,29 @@ function tooltip(link, guide) {
   return () => { if (guide.hasAttribute("data-visible")) place(); };
 }
 
-function latestAction(latest, seen, tickets, investigations, removal) {
-  const ticket = tickets && latest.ticketAction;
-  const chat = investigations && latest.investigationAction;
-  if (tickets && removal === "ticket") return "Ticket removed from the active board";
-  if (investigations && removal === "chat") return "Investigation removed from the active board";
-  const changedTicket = ticket && (seen.ticketAt == null || ticket.at > seen.ticketAt);
-  const changedChat = chat && (seen.investigationAt == null || chat.at > seen.investigationAt);
-  if (changedChat && (!changedTicket || chat.at > ticket.at)) return chat.text;
-  if (changedTicket) return ticket.text;
-  if (tickets && latest.ticketCount < seen.ticketCount) return "Ticket removed from the active board";
-  if (investigations && latest.investigationCount < seen.investigationCount) {
-    return "Investigation removed from the active board";
-  }
-  if (tickets && investigations) return "Tickets and investigations updated";
-  return tickets ? "Ticket board updated" : "Investigations updated";
+// Keep all IDs tied at the newest instant. An older event can resurface after an archive.
+function observe(previous, { at, events, dependencies, key }) {
+  const instance = document.getElementById("restart-notice")?.dataset.instance;
+  const ids = Object.keys(events);
+  const blocked = Object.keys(dependencies);
+  if (!previous) return { at, ids, blocked, key, instance };
+  // A slower tab may still deliver the snapshot before the event. Only a restart can
+  // expose an earlier active ticket in place of an archived one. Deleting a draft can
+  // leave the publication empty.
+  if (at && at < previous.at && instance === previous.instance) return previous;
+  const newer = at > previous.at;
+  const added = ids.find(id => newer || at === previous.at && !previous.ids.includes(id));
+  if (!added && previous.pendingId && at === previous.at && instance === previous.instance
+      && !ids.includes(previous.pendingId)) return previous;
+  const input = blocked.find(id => !previous.blocked.includes(id));
+  return {
+    at: newer ? at : previous.at,
+    ids: newer ? ids : added ? [...new Set([...previous.ids, ...ids])] : previous.ids,
+    blocked, key,
+    instance: newer ? instance : previous.instance,
+    pendingId: added ?? (input ? undefined : previous.pendingId),
+    pending: added ? events[added] : input ? dependencies[input] : previous.pending
+  };
 }
 
 function boardTab(marker) {
@@ -52,69 +60,57 @@ function boardTab(marker) {
   const action = guide.querySelector("[data-latest-action]");
   const place = tooltip(link, guide);
   const key = "canai.board.seen." + id;
-  let latest;
-  let removal;
-  let seen = {};
+  let state;
   let pageOnly = false;
 
-  function update(remember = true) {
-    if (!latest) return;
+  function read() {
+    if (pageOnly) return state;
     try {
-      if (!pageOnly) seen = JSON.parse(localStorage.getItem(key)) ?? {};
+      const saved = JSON.parse(localStorage.getItem(key));
+      if (typeof saved?.at === "string" && Array.isArray(saved.ids)
+          && Array.isArray(saved.blocked)) return saved;
     } catch {
-      // Start with the first snapshot if storage is unavailable or unreadable.
+      // Establish a baseline from the first valid snapshot.
     }
-    const visiting = !document.hidden
-      && document.querySelector("main[data-board-id]")?.dataset.boardId === id
-      && !document.getElementById("ticket-load-error");
-    // The first snapshot establishes a baseline. Missing investigation data is not a change.
-    const tickets = latest.tickets ?? seen.tickets;
-    const investigations = latest.investigations ?? seen.investigations;
-    const ticketChange = tickets !== seen.tickets;
-    const chatChange = investigations !== seen.investigations;
-    const unseenTickets = ticketChange && !!seen.tickets;
-    const unseenChats = chatChange && !!seen.investigations;
-    const changed = !visiting && (unseenTickets || unseenChats);
-    if (remember && !changed && (ticketChange || chatChange)) {
-      seen = {
-        tickets, investigations,
-        ticketAt: latest.ticketAction?.at, ticketCount: latest.ticketCount,
-        investigationAt: latest.investigations ? latest.investigationAction?.at : seen.investigationAt,
-        investigationCount: latest.investigations ? latest.investigationCount : seen.investigationCount
-      };
+  }
+
+  function update(snapshot) {
+    const previous = read();
+    state = snapshot ? observe(previous, snapshot) : previous;
+    if (!state) return;
+    const board = document.querySelector("main[data-board-id]");
+    if (state.pending && !document.hidden && board?.dataset.boardId === id
+        && !board.hasAttribute("data-resume") && !board.querySelector("#ticket-load-error")
+        && board.querySelector(".lanes")
+        && board.querySelector("#board-overview")?.dataset.boardEvents === state.key) {
+      delete state.pending;
+      delete state.pendingId;
+    }
+    if (!pageOnly) {
       try {
-        if (!pageOnly) localStorage.setItem(key, JSON.stringify(seen));
+        const value = JSON.stringify(state);
+        if (localStorage.getItem(key) !== value) localStorage.setItem(key, value);
       } catch {
         pageOnly = true;
       }
     }
-    marker.hidden = guide.querySelector("strong").hidden = !changed;
-    action.hidden = !changed;
-    action.textContent = changed
-      ? "Latest action: " + latestAction(latest, seen, unseenTickets, unseenChats, removal) : "";
+    marker.hidden = guide.querySelector("strong").hidden = action.hidden = !state.pending;
+    action.textContent = state.pending ? "Latest event: " + state.pending : "";
     place();
   }
   window.addEventListener("storage", event => {
-    if (event.key === key || event.key === null) update(false);
+    if (event.key === key || event.key === null) update();
   });
   document.addEventListener("visibilitychange", () => update());
+  document.addEventListener("canai-board-rendered", () => update());
+  update();
   return values => {
-    if (!values[id]) return;
     const next = values[id];
-    // Removed items no longer have an activity timestamp in the active snapshot.
-    if (latest && (next.tickets !== latest.tickets
-        || next.investigations && next.investigations !== latest.investigations)) {
-      removal = undefined;
-      if (next.ticketCount < latest.ticketCount
-          && !(next.ticketAction?.at > latest.ticketAction?.at)) removal = "ticket";
-      if (next.investigations && next.investigationCount < latest.investigationCount
-          && !(next.investigationAction?.at > latest.investigationAction?.at)) removal = "chat";
-    }
-    latest = next;
+    if (!next) return;
     for (const cell of guide.querySelectorAll("[data-count]")) {
-      cell.textContent = latest[cell.dataset.count];
+      cell.textContent = next[cell.dataset.count];
     }
-    update();
+    if (next.tickets?.key) update(next.tickets);
   };
 }
 

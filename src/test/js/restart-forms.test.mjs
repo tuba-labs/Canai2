@@ -24,6 +24,14 @@ function boardTemplate(name) {
 
 function fixture(posts, file, width) {
   let html = readFileSync(new URL(file, import.meta.url), "utf8");
+  if (file === "board-counts.html") {
+    const tab = boardTemplate("../layout").match(/<div class="board-tab"[\s\S]*?<\/button>/)[0]
+      .replace(/<img[\s\S]*?>/, "")
+      .replace('<a th:href', '<a href="/r/export/" th:href')
+      .replace('th:text="${entry.name}"></span>', '>Delivery</span>')
+      .replace('th:attr="data-counts=${entry.id}"', 'data-counts="export"');
+    html = html.replace("<!-- tab -->", tab + "</div>");
+  }
   if (file === "board-tooltip.html") {
     const layout = boardTemplate("../layout");
     const toggle = layout.match(/<button [^>]*id="ticket-tooltip-toggle"[\s\S]*?<\/button>/);
@@ -196,6 +204,11 @@ async function runBrowser(t, file, posts, width) {
 const options = { skip: browser ? false : "Set CHROME_BIN to Chrome, Chromium or Edge" };
 
 for (const width of [360, 1050]) {
+  test("board asterisk follows important events at " + width, options, async t => {
+    const stdout = await runBrowser(t, "board-counts.html", [], width);
+    assert.match(stdout, /<output>Passed<\/output>/);
+  });
+
   test("board ticket tooltips show the whole description at " + width, options, async t => {
     const stdout = await runBrowser(t, "board-tooltip.html", [], width);
     assert.match(stdout, /<output>Passed<\/output>/);

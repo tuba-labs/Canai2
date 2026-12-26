@@ -1,9 +1,11 @@
 package org.tubalabs.canai.board.ticket.persistence;
 
+import java.time.Instant;
 import java.util.UUID;
 import kotlinx.collections.immutable.PersistentMap;
 import kotlinx.collections.immutable.PersistentSet;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.persistence.files.TicketNotice;
 
 /** Builders share untouched hash trie branches and reuse private branches throughout a scan. */
 final class TicketPublication {
@@ -11,8 +13,10 @@ final class TicketPublication {
   private final PersistentMap.Builder<TicketId, CachedTicket> active;
   private final PersistentMap.Builder<TicketId, CachedTicket> archive;
   private final PersistentMap.Builder<TicketId, UUID> activeRevisions;
+  private final PersistentMap.Builder<TicketId, TicketNotice> notices;
   private final PersistentSet.Builder<TicketId> unavailable;
   private final ReleaseIndexUpdate releases;
+  private Instant latest;
   private boolean activeScanFailed;
   private boolean archiveScanFailed;
 
@@ -21,6 +25,8 @@ final class TicketPublication {
     active = current.active().builder();
     archive = current.archive().builder();
     activeRevisions = current.activeRevisions().builder();
+    notices = current.notices().builder();
+    latest = notices.isEmpty() ? Instant.MIN : notices.values().iterator().next().at();
     unavailable = current.unavailable().builder();
     releases = new ReleaseIndexUpdate(current.memberships());
     activeScanFailed = current.activeScanFailed();
@@ -50,6 +56,7 @@ final class TicketPublication {
     if (next == null) {
       removeActive(id);
       archive.remove(id);
+      notices.remove(id);
     } else if (next.archived()) {
       if (archive.put(id, next) == null) {
         removeActive(id);
@@ -59,6 +66,20 @@ final class TicketPublication {
         archive.remove(id);
       }
       activeRevisions.put(id, next.revision());
+      if (previous == null || !previous.notice().equals(next.notice())) {
+        remember(id, next.notice());
+      }
+    }
+  }
+
+  // Retain events through archival between reads. Loading old archives never announces them.
+  private void remember(TicketId id, TicketNotice notice) {
+    if (notice.at().isAfter(latest)) {
+      notices.clear();
+      latest = notice.at();
+    }
+    if (notice.at().equals(latest)) {
+      notices.put(id, notice);
     }
   }
 
@@ -79,7 +100,8 @@ final class TicketPublication {
         && current.loaded() == loaded) {
       return current;
     }
-    return new PublishedTickets(nextActive, nextArchive, activeRevisions.build(), releases.finish(),
-        nextUnavailable, pointers, loaded, activeScanFailed, archiveScanFailed, UUID.randomUUID());
+    return new PublishedTickets(nextActive, nextArchive, activeRevisions.build(), notices.build(),
+        releases.finish(), nextUnavailable, pointers, loaded, activeScanFailed, archiveScanFailed,
+        UUID.randomUUID());
   }
 }
