@@ -69,7 +69,8 @@ class NavigationCounts {
         continue;
       }
       try {
-        final Optional<UUID> investigations = overviews.cached(board.id())
+        final Optional<BoardOverviewCache.Overview> overview = overviews.cached(board.id());
+        final Optional<UUID> investigations = overview
             .flatMap(BoardOverviewCache.Overview::investigationRevision);
         final Cached previous = cache.get(board.id());
         if (previous != null && previous.counts().investigations().equals(investigations)
@@ -83,7 +84,8 @@ class NavigationCounts {
             old != null && old.revision().equals(revision)
                 && old.counts().investigations().equals(investigations) ? old
                 : new Cached(revision, BoardCounts.from(placement,
-                    cards.active(placement.store()), investigations)));
+                    cards.active(placement.store()), investigations,
+                    overview.flatMap(BoardOverviewCache.Overview::chats).orElse(List.of()))));
         result.put(board.id(), value.counts());
       } catch (final IOException | RuntimeException failure) {
         log.warn("Cannot update board counts for {}", board.id(), failure);

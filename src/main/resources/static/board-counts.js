@@ -28,13 +28,32 @@ function tooltip(link, guide) {
   return () => { if (guide.hasAttribute("data-visible")) place(); };
 }
 
+function latestAction(latest, seen, tickets, investigations, removal) {
+  const ticket = tickets && latest.ticketAction;
+  const chat = investigations && latest.investigationAction;
+  if (tickets && removal === "ticket") return "Ticket removed from the active board";
+  if (investigations && removal === "chat") return "Investigation removed from the active board";
+  const changedTicket = ticket && (seen.ticketAt == null || ticket.at > seen.ticketAt);
+  const changedChat = chat && (seen.investigationAt == null || chat.at > seen.investigationAt);
+  if (changedChat && (!changedTicket || chat.at > ticket.at)) return chat.text;
+  if (changedTicket) return ticket.text;
+  if (tickets && latest.ticketCount < seen.ticketCount) return "Ticket removed from the active board";
+  if (investigations && latest.investigationCount < seen.investigationCount) {
+    return "Investigation removed from the active board";
+  }
+  if (tickets && investigations) return "Tickets and investigations updated";
+  return tickets ? "Ticket board updated" : "Investigations updated";
+}
+
 function boardTab(marker) {
   const id = marker.dataset.counts;
   const link = marker.closest("a");
   const guide = link.previousElementSibling;
+  const action = guide.querySelector("[data-latest-action]");
   const place = tooltip(link, guide);
   const key = "canai.board.seen." + id;
   let latest;
+  let removal;
   let seen = {};
   let pageOnly = false;
 
@@ -53,10 +72,16 @@ function boardTab(marker) {
     const investigations = latest.investigations ?? seen.investigations;
     const ticketChange = tickets !== seen.tickets;
     const chatChange = investigations !== seen.investigations;
-    const changed = !visiting && ((ticketChange && !!seen.tickets)
-      || (chatChange && !!seen.investigations));
+    const unseenTickets = ticketChange && !!seen.tickets;
+    const unseenChats = chatChange && !!seen.investigations;
+    const changed = !visiting && (unseenTickets || unseenChats);
     if (remember && !changed && (ticketChange || chatChange)) {
-      seen = { tickets, investigations };
+      seen = {
+        tickets, investigations,
+        ticketAt: latest.ticketAction?.at, ticketCount: latest.ticketCount,
+        investigationAt: latest.investigations ? latest.investigationAction?.at : seen.investigationAt,
+        investigationCount: latest.investigations ? latest.investigationCount : seen.investigationCount
+      };
       try {
         if (!pageOnly) localStorage.setItem(key, JSON.stringify(seen));
       } catch {
@@ -64,6 +89,9 @@ function boardTab(marker) {
       }
     }
     marker.hidden = guide.querySelector("strong").hidden = !changed;
+    action.hidden = !changed;
+    action.textContent = changed
+      ? "Latest action: " + latestAction(latest, seen, unseenTickets, unseenChats, removal) : "";
     place();
   }
   window.addEventListener("storage", event => {
@@ -72,7 +100,17 @@ function boardTab(marker) {
   document.addEventListener("visibilitychange", () => update());
   return values => {
     if (!values[id]) return;
-    latest = values[id];
+    const next = values[id];
+    // Removed items no longer have an activity timestamp in the active snapshot.
+    if (latest && (next.tickets !== latest.tickets
+        || next.investigations && next.investigations !== latest.investigations)) {
+      removal = undefined;
+      if (next.ticketCount < latest.ticketCount
+          && !(next.ticketAction?.at > latest.ticketAction?.at)) removal = "ticket";
+      if (next.investigations && next.investigationCount < latest.investigationCount
+          && !(next.investigationAction?.at > latest.investigationAction?.at)) removal = "chat";
+    }
+    latest = next;
     for (const cell of guide.querySelectorAll("[data-count]")) {
       cell.textContent = latest[cell.dataset.count];
     }

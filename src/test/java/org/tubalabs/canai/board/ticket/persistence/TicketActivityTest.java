@@ -17,6 +17,7 @@ import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
+import org.tubalabs.canai.board.ticket.persistence.files.TicketChange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
@@ -27,15 +28,19 @@ class TicketActivityTest extends TicketRepositoryFixture {
   void commentEditsAndDeletionAdvanceActivityIndependentlyOfCoreVersion() throws IOException {
     final TicketDbo ticket = create();
     final TicketId id = ticket.id();
+    assertThat(store.displayChange(id)).isEqualTo(TicketChange.CREATED);
     assertThat(store.lastActivity(id)).isEqualTo(ticket.created());
     atHour(1);
     final TicketCommentDbo comment = store.comments().add(id, "Author", "Note");
+    assertThat(store.displayChange(id)).isEqualTo(TicketChange.COMMENT);
     assertThat(store.lastActivity(id)).isEqualTo(ticket.created().plusHours(1));
     atHour(2);
     store.comments().edit(id, comment.id(), "Updated note");
+    assertThat(store.displayChange(id)).isEqualTo(TicketChange.COMMENT_EDIT);
     assertThat(store.lastActivity(id)).isEqualTo(ticket.created().plusHours(2));
     atHour(3);
     store.comments().delete(id, comment.id());
+    assertThat(store.displayChange(id)).isEqualTo(TicketChange.COMMENT_DELETE);
     assertThat(store.lastActivity(id)).isEqualTo(ticket.created().plusHours(3));
     assertThat(store.metadata(id).version()).isEqualTo(ticket.version());
   }

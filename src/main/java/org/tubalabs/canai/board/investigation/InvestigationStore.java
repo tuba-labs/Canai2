@@ -336,8 +336,11 @@ public final class InvestigationStore {
     final Optional<InvestigationUsage> interview = rounds.isEmpty() ? Optional.empty()
         : Optional.of(InvestigationUsage.from(rounds.stream()
             .flatMap(turn -> interviews.get(turn.id()).stream())));
+    final Instant lastActivity = activity;
+    final Optional<Status> status = latest.filter(exchange ->
+        exchange.completed().orElse(exchange.started()).equals(lastActivity)).map(ExchangeDbo::status);
     final Card card = new Card(item, turns.size(), activity, List.copyOf(answers), revision,
-        new InvestigationUsage(List.copyOf(measured)), interview, waiting);
+        new InvestigationUsage(List.copyOf(measured)), interview, waiting, status);
     if (cache && latest.filter(exchange -> exchange.status() == Status.RUNNING).isEmpty()) {
       summaries.put(item.id(), card);
     }
@@ -558,7 +561,8 @@ public final class InvestigationStore {
 
   public record Card(InvestigationDbo item, int turns, Instant activity, List<UUID> answers,
                      String revision, InvestigationUsage usage,
-                     Optional<InvestigationUsage> interviewUsage, int pendingSuggestions) {
+                     Optional<InvestigationUsage> interviewUsage, int pendingSuggestions,
+                     Optional<Status> latestStatus) {
     public boolean ongoingInterview() {
       return interviewUsage.isPresent();
     }

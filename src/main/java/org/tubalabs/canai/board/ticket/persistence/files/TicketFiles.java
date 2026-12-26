@@ -45,6 +45,10 @@ public class TicketFiles extends RepositoryFiles {
     return view;
   }
 
+  public TicketChange snapshotChange() {
+    return pinned.state().lastChange();
+  }
+
   public void clearEvents() {
     events.clear();
   }

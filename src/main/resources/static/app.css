@@ -429,6 +429,15 @@ button.nav-icon {
 }
 .count-guide:not([data-visible]) { display: none; }
 .count-guide strong { color: var(--green); }
+.count-guide [data-latest-action]:not([hidden]) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  max-inline-size: 24rem;
+  overflow-wrap: anywhere;
+  margin-block: .15rem .45rem;
+}
 .count-guide dl {
   display: grid;
   grid-template-columns: 1fr auto;

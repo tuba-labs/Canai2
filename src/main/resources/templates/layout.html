@@ -17,6 +17,7 @@
       <div class="board-tab" th:each="entry : ${boards}">
         <div class="count-guide" role="tooltip" th:id="|counts-${entry.id}|">
           <strong hidden>Changed since your last visit</strong>
+          <div data-latest-action hidden></div>
           <dl>
             <dt>To do · Ready</dt><dd data-count="ready">–</dd>
             <dt>To do · Not ready</dt><dd data-count="unready">–</dd>
