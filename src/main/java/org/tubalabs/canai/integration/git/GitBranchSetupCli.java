@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import org.springframework.stereotype.Component;
@@ -13,10 +14,11 @@ final class GitBranchSetupCli implements GitBranchSetup {
   private static final String HEADS = "refs/heads/";
 
   @Override
-  public Map<String, String> heads(Path source, GitRemote remote) {
+  public Listing list(Path source, GitRemote remote) {
     final Map<String, String> branches = new TreeMap<>();
-    final String output = remote.run(source, List.of("ls-remote", "--heads", "--", remote.url()),
-        "List remote branches");
+    final ProcessBuilder command = remote.command(List.of("ls-remote", "--", remote.url()));
+    final String output = LocalGitCommand.run(source, command, Optional.empty(), true)
+        .require("List remote refs");
     for (final String line : output.lines().toList()) {
       final String[] parts = line.split("\\t", 2);
       if (parts.length == 2 && parts[1].startsWith(HEADS) && MergeRefs.validCommit(parts[0])) {
@@ -26,7 +28,20 @@ final class GitBranchSetupCli implements GitBranchSetup {
         }
       }
     }
-    return branches;
+    return new Listing(branches, output.isEmpty());
+  }
+
+  @Override
+  public void initialize(Path source, GitRemote remote) {
+    synchronized (GitTestingCheckout.lock(source)) {
+      final String commit = new InitialCommit(source).create();
+      if (!list(source, remote).emptyRemote()) {
+        throw new IllegalArgumentException("The repository is no longer empty. "
+            + "Review the remote branches and choose a testing branch.");
+      }
+      new GitPublication(source, remote).create(Map.of(
+          HEADS + "main", commit, HEADS + "test", commit));
+    }
   }
 
   @Override

@@ -14,13 +14,22 @@ final class UiDemoBranches implements GitBranchSetup {
   private final Map<Path, Map<String, String>> repositories = new HashMap<>();
 
   @Override
-  public synchronized Map<String, String> heads(Path source, GitRemote remote) {
+  public synchronized Listing list(Path source, GitRemote remote) {
     if (remote.url().endsWith("/private.git")) {
       throw new GitCheckoutException("Demo access denied.");
     }
-    return new TreeMap<>(repositories.computeIfAbsent(source, ignored -> new HashMap<>(
+    final Map<String, String> heads = repositories.computeIfAbsent(source, ignored -> new HashMap<>(
         remote.url().endsWith("/ui-demo.git") ? Map.of("test", HEAD, "deploy", HEAD)
-            : Map.of("main", HEAD))));
+            : remote.url().endsWith("/empty.git") ? Map.of() : Map.of("main", HEAD)));
+    return new Listing(new TreeMap<>(heads), heads.isEmpty());
+  }
+
+  @Override
+  public synchronized void initialize(Path source, GitRemote remote) {
+    if (!list(source, remote).emptyRemote()) {
+      throw new GitCheckoutException("Demo repository changed.");
+    }
+    repositories.get(source).putAll(Map.of("main", HEAD, "test", HEAD));
   }
 
   @Override

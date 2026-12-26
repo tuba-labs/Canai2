@@ -61,6 +61,11 @@ final class GitTestingCheckout implements GitInvestigation {
         || exists && !run(board, "merge-base", "--is-ancestor", target, commit).ok()) {
       throw new GitCheckoutException("Local testing branch cannot fast-forward.");
     }
+    if (!current.isEmpty()
+        && run(board, "show-ref", "--verify", "--quiet", "refs/heads/" + current).exit() == 1) {
+      firstCheckout(board, branch, commit, exists);
+      return;
+    }
     final String data = ":(icase)" + CanaiDirectory.NAME;
     run(board, "diff", "--quiet", "HEAD", commit, "--", data).require("Protect board data");
     if (exists) {
@@ -72,17 +77,35 @@ final class GitTestingCheckout implements GitInvestigation {
       throw new GitCheckoutException("The board has local source changes.");
     }
     if (!branch.equals(current)) {
-      if (exists) {
-        run(board, "checkout", "--no-overwrite-ignore", branch).require("Select testing");
-      } else {
-        run(board, "checkout", "--no-overwrite-ignore", "-b", branch, commit)
-            .require("Select testing");
-      }
+      select(board, branch, commit, exists);
     }
     if (!run(board, "rev-parse", "HEAD").require("Read testing").equals(commit)) {
       run(board, "merge", "--ff-only", "--no-autostash", "--no-overwrite-ignore", commit)
           .require("Update testing");
     }
+    verify(board, commit);
+  }
+
+  private static void firstCheckout(Path board, String branch, String commit, boolean exists) {
+    // An unborn HEAD has no tree to diff. Let checkout guard untracked and ignored files.
+    if (exists || run(board, "ls-tree", "--name-only", commit)
+        .require("Protect board data").lines().anyMatch(CanaiDirectory.NAME::equalsIgnoreCase)) {
+      throw new GitCheckoutException("Check the local testing branch and board data.");
+    }
+    select(board, branch, commit, false);
+    verify(board, commit);
+  }
+
+  private static void select(Path board, String branch, String commit, boolean exists) {
+    if (exists) {
+      run(board, "checkout", "--no-overwrite-ignore", branch).require("Select testing");
+    } else {
+      run(board, "checkout", "--no-overwrite-ignore", "-b", branch, commit)
+          .require("Select testing");
+    }
+  }
+
+  private static void verify(Path board, String commit) {
     if (!run(board, "rev-parse", "HEAD").require("Verify testing").equals(commit)) {
       throw new GitCheckoutException("Testing changed during refresh.");
     }

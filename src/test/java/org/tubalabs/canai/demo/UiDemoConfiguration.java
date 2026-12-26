@@ -95,6 +95,7 @@ class UiDemoConfiguration {
           .testingBranch(Optional.of("test")).build());
       readiness.refresh(denied);
       boards.connect("UI Demo - Setup", "https://example.invalid/setup.git");
+      boards.connect("Empty repository", "https://example.invalid/empty.git");
       UiDemoMemories.seed(memories.forBoard(board));
       final UiDemoTickets fixtures = new UiDemoTickets(tickets.forBoard(board));
       final UiDemoTickets.Seeded seeded = fixtures.seed(prompts.forBoard(board));

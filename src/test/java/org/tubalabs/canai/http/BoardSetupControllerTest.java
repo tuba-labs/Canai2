@@ -75,6 +75,7 @@ import org.tubalabs.canai.integration.ai.prompts.contract.ReplyKind;
 import org.tubalabs.canai.integration.git.DreamEvidence;
 import org.tubalabs.canai.integration.git.DreamFile;
 import org.tubalabs.canai.integration.git.GitBranchSetup;
+import org.tubalabs.canai.integration.git.GitBranchSetup.Listing;
 import org.tubalabs.canai.integration.git.GitCheckout;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.git.GitInvestigation;
@@ -124,7 +125,7 @@ class BoardSetupControllerTest {
   @BeforeEach
   void register() throws Exception {
     when(startup.ready()).thenReturn(true);
-    when(git.heads(any(), any())).thenReturn(heads);
+    when(git.list(any(), any())).thenReturn(new Listing(heads, false));
     doAnswer(call -> Files.createDirectory(call.getArgument(2, Path.class)))
         .when(checkout).cloneRepository(any(String.class), any(), any(), any());
     doAnswer(call -> Files.createDirectory(call.getArgument(1, Path.class)))
@@ -135,8 +136,80 @@ class BoardSetupControllerTest {
   }
 
   @Test
+  void offersInitializationOnlyAfterAConfirmedEmptyListing() throws Exception {
+    when(git.list(any(), any())).thenReturn(new Listing(Map.of(), false))
+        .thenThrow(new GitCheckoutException("denied")).thenReturn(new Listing(heads, false));
+    for (final String reason : List.of("usable source branch", "repository read access")) {
+      assertThat(mvc.perform(get(setup)).andReturn().getResponse().getContentAsString())
+          .contains(reason, "Retry", "Finish later").doesNotContain("Initialize repository");
+    }
+    mvc.perform(get(setup + "/initialize")).andExpect(redirectedUrl(setup));
+    assertThat(mvc.perform(get(setup)).andReturn().getResponse().getContentAsString())
+        .contains("Review branches").doesNotContain("Initialize repository");
+    verify(git, never()).initialize(any(), any());
+  }
+
+  @Test
+  void initializesOnceAfterReviewAndResumesWithTheVerifiedBranches() throws Exception {
+    when(git.list(any(), any())).thenReturn(new Listing(Map.of(), true));
+    for (int visit = 0; visit < 2; visit++) {
+      assertThat(mvc.perform(get(setup).session(session)).andReturn()
+          .getResponse().getContentAsString()).contains("Initialize repository", "Retry",
+              "Finish later", "Run setup wizard").doesNotContain("Review branches");
+      mvc.perform(get("/r/" + board.id() + "/settings").session(session))
+          .andExpect(content().string(containsString("Run setup wizard")));
+    }
+    final BranchPlan plan = reviewInitialization();
+    mvc.perform(post(setup).session(session).param("confirmation", plan.confirmation().toString()))
+        .andExpect(status().isForbidden());
+    verify(git, never()).initialize(any(), any());
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().maxFactCharacters(Optional.of(113))
+        .showWhip(false).build());
+    doAnswer(call -> {
+      assertThat(settings.loadBranches(board).testingBranch()).isEmpty();
+      heads.put("test", HEAD);
+      return null;
+    }).when(git).initialize(any(), any());
+    mvc.perform(confirm(plan)).andExpect(redirectedUrl(setup + "/discovery"));
+    final BoardSettingsDbo saved = settings.boardOverrides(board);
+    assertThat(saved.testingBranch()).contains("test");
+    assertThat(saved.factLimit()).isEqualTo(113);
+    assertThat(saved.showWhip()).isFalse();
+    when(git.list(any(), any())).thenReturn(new Listing(heads, false));
+    mvc.perform(confirm(plan)).andExpect(redirectedUrl(setup));
+    assertThat(mvc.perform(get(setup)).andReturn().getResponse().getContentAsString())
+        .contains("value=\"test\" selected", "main").doesNotContain("Initialize repository");
+    verify(git).initialize(any(), any());
+  }
+
+  @Test
+  void uncertainInitializationKeepsSettingsAndRequiresANewReview() throws Exception {
+    when(git.list(any(), any())).thenReturn(new Listing(Map.of(), true));
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().testingBranch(Optional.of("qa"))
+        .build());
+    final BranchPlan plan = reviewInitialization();
+    doThrow(new GitCheckoutException("denied")).when(git).initialize(any(), any());
+    final MvcResult failure = mvc.perform(confirm(plan)).andExpect(redirectedUrl(setup)).andReturn();
+    assertThat(failure.getFlashMap().get("setupError").toString())
+        .contains("write permission", "another writer", "may have succeeded", "existing test");
+    mvc.perform(confirm(plan)).andExpect(redirectedUrl(setup));
+    verify(git).initialize(any(), any());
+    assertThat(settings.loadBranches(board).testingBranch()).contains("qa");
+  }
+
+  private BranchPlan reviewInitialization() throws Exception {
+    final MvcResult page = mvc.perform(get(setup + "/initialize").session(session))
+        .andExpect(status().isOk()).andReturn();
+    assertThat(page.getResponse().getContentAsString()).contains("same empty initial",
+        "No files will be added", "Confirm and initialize")
+        .containsSubsequence("Source branch", ">main<", "Testing branch", ">test<");
+    return (BranchPlan) page.getModelAndView().getModel().get("plan");
+  }
+
+  @Test
   void rechecksRemoteBeforeCreatingAndRecoversWithoutAnotherCheckout() throws Exception {
-    when(git.heads(any(), any())).thenThrow(new GitCheckoutException("denied")).thenReturn(heads);
+    when(git.list(any(), any())).thenThrow(new GitCheckoutException("denied"))
+        .thenReturn(new Listing(heads, false));
     mvc.perform(get(setup)).andExpect(content().string(containsString("repository read access")));
     final String page = mvc.perform(get(setup)).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString();
