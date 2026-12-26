@@ -1,0 +1,16 @@
+id: "9b2c6214-a4ce-3a89-8766-24ec80f89f94"
+sequence: 123
+ticket: "CA-261226-2YZ6KJ"
+proposal: !<create>
+  filename: "3793526e-b872-3617-b8c5-5c2d62b82c7d.md"
+  categories:
+  - "Workflow"
+  content: "See links work in both directions and never enter AI context or affect\
+    \ prerequisites, scheduling or readiness. Linking completed work leaves it closed."
+origin:
+  ticketId: "CA-261226-2YZ6KJ"
+  exchange: "fccfc8a7-f4bd-4dbb-927e-b3828ef80b75"
+  source: "d7c6f13759b8228ee08f93fde80841856a61d267"
+summary: "See references are exclusively for human navigation"
+entryId: "ccdba352-9028-3e8a-a5b7-0e50058f0acc"
+lesson: false
