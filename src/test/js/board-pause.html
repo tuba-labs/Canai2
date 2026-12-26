@@ -13,7 +13,7 @@
   <dialog id="test-approval"><textarea></textarea></dialog>
   <div id="board-overview">Last view</div>
   <search class="board-filter"><label>Filter <input id="ticket-filter"></label><span id="filter-status"></span></search>
-  <div class="board-top"></div>
+  <div class="board-running" hidden></div>
   <div class="lanes">
     <section class="lane" data-stage="INVESTIGATIONS"><h2>Investigations</h2></section>
     <section class="lane" data-stage="TODO"><h2>To do (1)</h2><button data-select-all></button>
@@ -43,7 +43,7 @@ if (opening) {
   if (!streaming) {
     view.textContent = "Create Ticket";
     view.insertAdjacentHTML("beforebegin", '<p id="ticket-load-error">Loading board…</p>');
-    document.querySelector(".board-top").remove();
+    document.querySelector(".board-running").remove();
     document.querySelector(".lanes").remove();
   }
 }

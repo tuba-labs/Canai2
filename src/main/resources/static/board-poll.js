@@ -130,7 +130,7 @@ async function updateBoard(html, current, sourceInstance, explicit = false) {
     instance === document.getElementById("restart-notice").dataset.instance;
   if (!currentInstance()) throw new Error("Board instance changed");
   const next = page.querySelector("main[data-board-id]");
-  const regions = ["#board-overview", ".board-top", ".lanes", ".board-bottom"];
+  const regions = ["#board-overview", ".board-scroll > .board-running", ".lanes", ".board-bottom"];
   if (next?.dataset.boardId !== board.dataset.boardId ||
       regions.some(selector => !next.querySelector(selector)) ||
       !["INVESTIGATIONS", "TODO", "NEEDS_INPUT", "MANUAL_TEST"]

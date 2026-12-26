@@ -196,11 +196,11 @@
   </th:block>
   <th:block th:unless="${ticketLoadError}"
             th:with="placement=${runningPlacement.name()}, running=${runningTickets.tickets}">
-    <div class="board-top">
-      <th:block th:if="${placement == 'SWIMLANE'}">
-        <section th:replace="~{fragments/tickets :: running(${running})}"></section>
-      </th:block>
-    </div>
+    <!-- Keep a poll target above the columns when Running is elsewhere. -->
+    <div class="board-running" th:unless="${placement == 'SWIMLANE'}" hidden></div>
+    <th:block th:if="${placement == 'SWIMLANE'}">
+      <section th:replace="~{fragments/tickets :: running(${running})}"></section>
+    </th:block>
     <div class="lanes">
       <th:block th:if="${placement == 'FIRST_COLUMN'}">
         <section th:replace="~{fragments/tickets :: running(${running})}"></section>
