@@ -41,7 +41,7 @@ final class BoardMutation {
   private static boolean ticket(String path) {
     final String prefix = "/tickets/{ticketId}/";
     return path.startsWith(prefix) && switch (path.substring(prefix.length())) {
-      case "edit", "refresh", "delete", "actions/{action}", "input/{roundId}",
+      case "edit", "see", "refresh", "delete", "actions/{action}", "input/{roundId}",
           "input/{roundId}/questions/{questionId}", "goals/first", "goals/{goalId}/verdict",
           "failed-test/{decision:fix|revert}", "comments", "ai-tests/{choice}", "subtasks",
           "invalid-reply/{exchangeId}/{decision:retry|archive}", "cancel", "cancel/retry",
