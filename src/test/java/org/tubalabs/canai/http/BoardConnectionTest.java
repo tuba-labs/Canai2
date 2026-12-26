@@ -183,7 +183,10 @@ class BoardConnectionTest {
         .andExpect(content().string(containsString("No tickets running")))
         .andExpect(content().string(containsString(
             "aria-current=\"page\"><span class=\"board-name\">Team board")))
-        .andExpect(content().string(containsString("aria-label=\"Add board\"")));
+        .andExpect(content().string(containsString("aria-label=\"Add board\"")))
+        .andExpect(content().string(containsString("popovertarget=\"board-tab-actions\"")))
+        .andExpect(content().string(containsString("Hide or show boards")))
+        .andExpect(content().string(containsString("Change board order")));
 
     final String stream = mvc.perform(post("/boards").session(session)
             .param("connectionToken", token).param("progress", "true")
