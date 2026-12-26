@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Support MCP tool permission requests and temporary download links in investigations</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-26T16:26:30.320846100Z">26 Dec 2026 · 16:26 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Support MCP tool permission requests and temporary download links in investigations</h1>
+    <div class="meta">
+      <span>CA-261226-P2T39E</span>
+      <a href="CA-261226-P2T39E-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Investigations can now ask for permission before a connected tool performs an action. Review the tool, requested action and available cost, then choose Allow once or Decline. Anyone with board access can respond, and the conversation continues automatically.</p>
+      <p>You can request a single sound, open its temporary download link and decide whether to generate more. You can do this in ordinary investigation chat without enabling YOLO.</p>
+      <p>Download generated media promptly. Provider links can expire, and Canai clears temporary destinations when it restarts. These downloads do not create permanent attachments.</p>
+      
+      
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-26T16:26:27.249179Z">26 Dec 2026 · 16:26 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>An ElevenLabs sound generation request requiring permission displays an approval prompt in investigation chat before generation begins, without requiring YOLO mode.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Both connector approvals and MCP server confirmations can be handled in investigation chat.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>An unrelated MCP tool requiring permission uses the same approval mechanism as ElevenLabs.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The approval prompt identifies the tool and requested action and displays cost information when supplied.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A board visitor using a different browser session can approve or decline a pending request.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Allow once authorizes exactly one execution of the requested action and does not trigger automatic retries of paid generations.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Declining a request prevents the requested action from executing.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The investigation automatically continues in the same turn after an approval or decline.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Only the first valid decision takes effect when multiple visitors respond concurrently, and the action cannot execute twice.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A stale decision cannot authorize a different request, even for the same tool.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Stopping an investigation discards pending requests so that late approvals cannot authorize execution.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>MCP tools that previously required no approval continue without additional prompts.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Approving an MCP action leaves repository writes blocked and existing shell and network restrictions intact.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Unattended workflows retain their existing permissions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A user can download the generated ElevenLabs sound through a clickable provider link in the investigation answer before it expires, without creating a Canai attachment.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Logs and saved or exported discussion history exclude credentials and signed link secrets.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
