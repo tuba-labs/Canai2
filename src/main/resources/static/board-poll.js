@@ -130,7 +130,7 @@ async function updateBoard(html, current, sourceInstance, explicit = false) {
     instance === document.getElementById("restart-notice").dataset.instance;
   if (!currentInstance()) throw new Error("Board instance changed");
   const next = page.querySelector("main[data-board-id]");
-  const regions = ["#board-overview", ".board-running", ".lanes"];
+  const regions = ["#board-overview", ".board-top", ".lanes", ".board-bottom"];
   if (next?.dataset.boardId !== board.dataset.boardId ||
       regions.some(selector => !next.querySelector(selector)) ||
       !["INVESTIGATIONS", "TODO", "NEEDS_INPUT", "MANUAL_TEST"]
@@ -165,8 +165,12 @@ async function updateBoard(html, current, sourceInstance, explicit = false) {
   for (const selector of regions) {
     const current = board.querySelector(selector);
     const replacement = next.querySelector(selector);
-    if (!current) board.append(replacement);
-    else if (!current.isEqualNode(replacement)) current.replaceWith(replacement);
+    if (!current) board.querySelector(".board-scroll").append(replacement);
+    else if (current.isEqualNode(replacement)) continue;
+    else if (selector === ".board-bottom") {
+      // Keep the scroll container in place as running progress changes.
+      current.replaceChildren(...replacement.childNodes);
+    } else current.replaceWith(replacement);
   }
   refreshWhip();
   if (!focused.isConnected) replacement?.focus({ preventScroll: true });

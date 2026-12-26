@@ -4903,6 +4903,8 @@ class TicketRegistrationControllerTest {
             "Waiting for input", "Which regions?", manual);
         case LAST_COLUMN -> assertThat(html).containsSubsequence(lanes, todo, manual, stage);
         case SWIMLANE -> assertThat(html).containsSubsequence(stage, lanes, todo, manual);
+        case BOTTOM_SWIMLANE -> assertThat(html).containsSubsequence(
+            "class=\"board-scroll\"", lanes, todo, manual, "class=\"board-bottom\"", stage);
       }
       assertThat(tickets.find(running.id())).contains(running);
       final Object revision = page.getModelAndView().getModel().get("boardRevision");

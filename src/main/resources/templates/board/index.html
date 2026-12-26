@@ -9,6 +9,7 @@
 </main>
 <main th:fragment="liveBoard" th:if="${board != null}"
       th:attr="data-board-id=${board.id},data-board-revision=${boardRevision},data-resume=${resumeBoard}">
+  <div class="board-scroll">
   <th:block th:unless="${liveBoard}">
   <button type="button" class="secondary-action" id="cancel-statistics" hidden>Cancel loading statistics</button>
   <span id="board-activity" role="status" aria-atomic="true"></span>
@@ -195,11 +196,11 @@
   </th:block>
   <th:block th:unless="${ticketLoadError}"
             th:with="placement=${runningPlacement.name()}, running=${runningTickets.tickets}">
-    <!-- Keep the swimlane poll target separate from .lanes when Running is a column. -->
-    <div class="board-running" th:unless="${placement == 'SWIMLANE'}" hidden></div>
-    <th:block th:if="${placement == 'SWIMLANE'}">
-      <section th:replace="~{fragments/tickets :: running(${running})}"></section>
-    </th:block>
+    <div class="board-top">
+      <th:block th:if="${placement == 'SWIMLANE'}">
+        <section th:replace="~{fragments/tickets :: running(${running})}"></section>
+      </th:block>
+    </div>
     <div class="lanes">
       <th:block th:if="${placement == 'FIRST_COLUMN'}">
         <section th:replace="~{fragments/tickets :: running(${running})}"></section>
@@ -299,6 +300,12 @@
       </th:block>
     </div>
   </th:block>
+  </div>
+  <div class="board-bottom">
+    <th:block th:if="${runningPlacement?.name() == 'BOTTOM_SWIMLANE'}">
+      <section th:replace="~{fragments/tickets :: running(${runningTickets.tickets})}"></section>
+    </th:block>
+  </div>
 </main>
 <script type="module" th:src="@{/ticket-actions.js}"></script>
 <script type="module" th:if="${board != null}" th:src="@{/board-poll.js}"></script>
