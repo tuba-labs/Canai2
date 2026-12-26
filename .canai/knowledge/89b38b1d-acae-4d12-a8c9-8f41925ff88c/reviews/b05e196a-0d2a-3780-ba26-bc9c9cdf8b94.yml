@@ -7,6 +7,20 @@ proposal: !<create>
   - "Board layout"
   content: "Disabled buttons, including Send, must explain why the action is unavailable\
     \ in the button’s tooltip."
+publication:
+  revision: ""
+  result:
+    memoryId: "1b2295df-4ffe-37db-b81e-145df2ee3bc3.md"
+    isFact: true
+    category:
+    - "Board layout"
+    memorySummary: "Explain disabled buttons in their tooltips"
+    memory: "Disabled buttons, including Send, must explain why the action is unavailable\
+      \ in the button’s tooltip."
+    entryId: "d08f3a6c-2e7f-3f1e-bdd7-e96d6e70a805"
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-26T10:29:22.859044800Z"
 origin:
   ticketId: "CA-261226-MBEBKE"
   exchange: "89b38b1d-acae-4d12-a8c9-8f41925ff88c"
