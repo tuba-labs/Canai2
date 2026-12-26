@@ -37,7 +37,9 @@ export function bindEntryFilter(form, bindEditors) {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     search.value = "";
-    form.elements.category.value = "";
+    const all = form.querySelector('input[name="category"][value=""]');
+    if (all) all.checked = true;
+    else form.elements.category.value = "";
     search.focus();
     refresh();
   });

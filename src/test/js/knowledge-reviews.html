@@ -16,11 +16,11 @@
     <div class="settings-control">
       <select id="knowledge-filter-category" name="category" data-knowledge-choice
               aria-labelledby="category-label">
-        <option value="">All</option><option>Build</option>
+        <option value="">All</option><option selected>Build</option>
       </select>
     </div>
   </form>
-  <nav class="knowledge-sections"></nav>
+  <nav class="knowledge-sections"><a id="new-entry" href="/new?category=Build">New entry</a></nav>
   <fieldset class="read-only-knowledge"></fieldset>
   <section class="knowledge-review">
     <span hidden data-knowledge-appended>Both</span><span hidden data-knowledge-proposed>New</span>
@@ -211,6 +211,12 @@
   await Promise.resolve();
   check(body.readOnly && body.value === "New" && mode.elements[1].checked, "Reset Replace");
   const filter = () => q("#knowledge-filter-category");
+  const initial = filter();
+  q(".entry-filter a").click();
+  check(q("#new-entry").hidden, "Hide the previous category's action during refresh");
+  await until(() => filter() !== initial);
+  check(filter().matches(".segments") && filter().elements[0].checked && !q("#new-entry"),
+    "Clear a segmented category to All without offering creation");
   filter().elements[1].focus();
   filter().elements[1].click();
   await until(() => filter().matches("select"));
@@ -219,7 +225,7 @@
   q(".entry-filter a").click();
   await until(() => filter().matches(".segments"));
   check(filter().elements[0].checked && document.activeElement === q("#search")
-    && reads === 2 && writes.length === 2, "Clear returns to All without writing");
+    && reads === 3 && writes.length === 2, "Clear returns to All without writing");
   await import("/knowledge-audit.js");
   const decision = q("#audit-decision");
   const auditForm = decision.querySelector("form");
