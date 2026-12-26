@@ -16,6 +16,19 @@ import org.tubalabs.canai.board.ticket.TicketId;
 
 class PromptMemoriesTest {
   @Test
+  void forcedProductsIncludeTheFullBodyOnlyWhenSelected() {
+    final MemoryDbo forced = MemoryDbo.draft("a.md", List.of("UI"), "Summary", "Full body")
+        .toBuilder().forceFact(true).build();
+    final MemoryDbo other = forced.toBuilder().entryId(UUID.randomUUID()).memoryId("b.md")
+        .category(List.of("Other")).memory("Unselected").build();
+    final KnowledgeSnapshot snapshot = KnowledgeSnapshot.of(List.of(forced, other), List.of());
+    final ObjectNode result = PromptMemories.resolve(snapshot, List.of("UI"), Set.of(), 4);
+    assertThat(result.at("/productKnowledge/facts")).hasSize(1);
+    assertThat(result.at("/productKnowledge/facts/0/content").asText()).isEqualTo(forced.memory());
+    assertThat(result.at("/productKnowledge/references")).isEmpty();
+  }
+
+  @Test
   void selectsOnceByCategoryOrLinkAndKeepsOnlyShortProductsInline() {
     final String symbol = Character.toString(0x1F984);
     final MemoryDbo fact = MemoryDbo.draft("fact.md", List.of("Board"), symbol.repeat(199));

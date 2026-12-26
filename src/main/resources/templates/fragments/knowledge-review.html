@@ -156,7 +156,7 @@
         </div>
       </div>
       <th:block th:unless="${suggestion.lesson()}">
-        <div th:replace="~{fragments/knowledge :: text('Result', ${body}, ${summary}, ${'-' + suggestion.id()}, ${manual and body.isBlank()})}"></div>
+        <div th:replace="~{fragments/knowledge :: text('Result', ${body}, ${summary}, ${'-' + suggestion.id()}, ${manual and body.isBlank()}, ${saved != null and saved.forceFact()})}"></div>
         <div th:replace="~{fragments/knowledge :: rewrite(@{/r/{id}/knowledge/proposals/{proposal}/rewrite(id=${board.id},proposal=${suggestion.id()})}, 'Use in result')}"></div>
       </th:block>
     </th:block>

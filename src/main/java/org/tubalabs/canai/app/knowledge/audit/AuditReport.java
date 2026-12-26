@@ -54,7 +54,7 @@ public record AuditReport(AuditRunDbo run, List<AuditReviewDbo> rows,
 
   public long facts() {
     return originals.values().stream().filter(AuditEntry::product)
-        .filter(entry -> entry.characters() <= run.factLimit()).count();
+        .filter(entry -> entry.forceFact() || entry.characters() <= run.factLimit()).count();
   }
 
   public long products() {
@@ -73,7 +73,7 @@ public record AuditReport(AuditRunDbo run, List<AuditReviewDbo> rows,
   public String format(AuditEntry item, String text) {
     final int length = text.codePointCount(0, text.length());
     final String kind = !item.product() ? "Advisory Lesson"
-        : length <= run.factLimit() ? "Fact" : "Reference";
+        : item.forceFact() || length <= run.factLimit() ? "Fact" : "Reference";
     return kind + " · " + length + " characters";
   }
 }

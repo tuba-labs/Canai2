@@ -34,7 +34,7 @@ record KnowledgeSearchContract(Function<Map<String, Object>, CallToolResult> sea
     final LessonDbo lesson = new LessonDbo(new UUID(0, 0), "Tip", "Match", List.of("QA"), origin);
     final List<MemoryDbo> products = IntStream.range(1, 105).mapToObj(i ->
         new MemoryDbo("item" + i, false, List.of(i == 1 ? "Build" : "QA"), "Rule " + i,
-            i == 2 ? "Other" : "Match", new UUID(0, i))).toList();
+            i == 2 ? "Other" : "Match", new UUID(0, i), false)).toList();
     return new KnowledgeVersion("pinned", KnowledgeSnapshot.of(products, List.of(lesson)),
         List.of("QA", "Build"), Map.of(), CategoryAliases.NONE);
   }
