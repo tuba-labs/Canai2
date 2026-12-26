@@ -3,6 +3,7 @@ package org.tubalabs.canai.http.knowledge;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
@@ -36,6 +37,10 @@ public final class KnowledgeFilter {
 
   void showOn(ModelAndView view) {
     view.addObject("category", category).addObject("text", text);
+  }
+
+  Optional<String> selectedCategory(List<String> catalog) {
+    return catalog.contains(category) ? Optional.of(category) : Optional.empty();
   }
 
   boolean matches(MemoryDbo entry) {

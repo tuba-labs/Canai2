@@ -46,6 +46,7 @@
 </th:block>
 
 <form th:fragment="editor" id="knowledge-editor" method="post" class="settings-editor knowledge-editor"
+      th:data-creating="${creating == true ? 'true' : null}"
       th:with="submitLabel=${advice ? 'Save lesson' : (creating ? 'Create entry' : 'Save entry')}"
       th:action="${advice} ? @{/r/{id}/knowledge/lessons/{key}/save(id=${board.id},key=${selected.entryId()})}
                  : (${creating} ? @{/r/{id}/knowledge/new(id=${board.id})} : @{/r/{id}/knowledge(id=${board.id})})">
@@ -53,7 +54,7 @@
   <input type="hidden" th:if="${selected != null}" name="revision" th:value="${selected.revision()}">
   <th:block th:replace="~{fragments/knowledge :: currentFilter}"></th:block>
   <input type="hidden" th:if="${!advice and !creating}" name="entry" th:value="${selected.entryId()}">
-  <h2 th:text="${advice ? 'Edit lesson' : (creating ? 'New entry' : 'Edit entry')}"></h2>
+  <h2 th:text="${advice ? 'Edit lesson' : (creating ? 'New entry in ' + category : 'Edit entry')}"></h2>
   <th:block th:if="${selected != null}">
     <span th:replace="~{fragments/knowledge :: approval(${selected.entryId()})}"></span>
   </th:block>
@@ -64,7 +65,7 @@
     <p th:text="${#strings.listJoin(advice ? selected.categories() : selected.category(), ', ')}"></p>
     <pre th:text="${advice ? selected.content() : selected.memory()}"></pre>
   </details>
-  <div class="settings-actions settings-actions-top" th:if="${selected != null}">
+  <div class="settings-actions settings-actions-top">
     <button class="primary-action" type="submit" th:text="${submitLabel}"></button>
   </div>
   <div class="settings-row">
@@ -77,7 +78,7 @@
           : 'Leave blank to use the first nonempty line of the entry.'}"></p>
     </div>
   </div>
-  <div class="settings-row">
+  <div class="settings-row" th:if="${advice or !creating}">
     <label class="settings-label" for="knowledge-category">Category</label>
     <div class="settings-control">
       <input id="knowledge-category" name="categories" type="text" th:value="${draft.categories()}"

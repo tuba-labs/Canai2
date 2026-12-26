@@ -7,6 +7,8 @@ import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 
 record KnowledgeForm(String summary, String categories, String body) {
+  static final String CHOOSE_CATEGORY = "Choose an existing category to create an entry.";
+
   KnowledgeForm {
     summary = Objects.requireNonNullElse(summary, "");
     categories = Objects.requireNonNullElse(categories, "");
@@ -23,13 +25,24 @@ record KnowledgeForm(String summary, String categories, String body) {
         lesson.content());
   }
 
-  List<String> validate(boolean product, List<String> catalog) {
+  private void validateText(boolean product) {
     if (summary.isBlank() && !product) {
       throw new Invalid("summary", "Enter a lesson summary.");
     }
     if (body.isBlank()) {
       throw new Invalid("body", product ? "Enter the entry text." : "Enter the lesson text.");
     }
+  }
+
+  List<String> validateNewEntry(KnowledgeFilter filter, List<String> catalog) {
+    final String category = filter.selectedCategory(catalog).orElseThrow(() ->
+        new Invalid("category", CHOOSE_CATEGORY));
+    validateText(true);
+    return List.of(category);
+  }
+
+  List<String> validate(boolean product, List<String> catalog) {
+    validateText(product);
     try {
       final String name = MemoryCategoryName.normalize(categories);
       final String key = MemoryCategoryName.key(name);

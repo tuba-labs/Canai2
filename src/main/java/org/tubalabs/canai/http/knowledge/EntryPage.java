@@ -34,10 +34,16 @@ class EntryPage {
           .sorted(Comparator.comparing(MemoryDbo::memorySummary, String.CASE_INSENSITIVE_ORDER)
               .thenComparing(MemoryDbo::entryId)).toList();
       resolved.showOn(view);
-      view.addObject("entries", entries).addObject("catalog", categories)
+      final Optional<String> category = resolved.selectedCategory(categories);
+      view.addObject("canCreate", category.isPresent())
+          .addObject("entries", entries).addObject("catalog", categories)
           .addObject("empty", all.isEmpty());
       if (creating) {
-        return view.addObject("draft", new KnowledgeForm("", "", ""));
+        if (category.isEmpty()) {
+          return KnowledgePage.error(view.addObject("creating", false), HttpStatus.BAD_REQUEST,
+              KnowledgeForm.CHOOSE_CATEGORY);
+        }
+        return view.addObject("draft", new KnowledgeForm("", category.get(), ""));
       }
       final Optional<MemoryDbo> selected = entries.stream()
           .filter(item -> entry.isEmpty() || item.entryId().toString().equals(entry)).findFirst();

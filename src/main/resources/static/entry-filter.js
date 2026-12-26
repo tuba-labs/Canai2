@@ -8,6 +8,15 @@ export function bindEntryFilter(form, bindEditors) {
   let timer;
   let request;
 
+  // Don't offer creation in the previous category while a new selection loads.
+  function syncCreation() {
+    const category = form.elements.category.value;
+    const link = document.getElementById("new-entry");
+    if (link) link.hidden = new URL(link.href).searchParams.get("category") !== category;
+    const draft = document.querySelector("#knowledge-editor[data-creating]");
+    if (draft) draft.closest("fieldset").inert = draft.elements.category.value !== category;
+  }
+
   function cancel() {
     clearTimeout(timer);
     request?.abort();
@@ -35,6 +44,7 @@ export function bindEntryFilter(form, bindEditors) {
 
   async function refresh() {
     cancel();
+    syncCreation();
     request = new AbortController();
     const { signal } = request;
     const url = new URL(form.action);
@@ -50,6 +60,7 @@ export function bindEntryFilter(form, bindEditors) {
       if (!page.querySelector(".entry-filter")) throw new Error();
       if (!canReplaceEditor()) {
         form.reset();
+        syncCreation();
         return;
       }
       showResults(page);
@@ -57,6 +68,7 @@ export function bindEntryFilter(form, bindEditors) {
     } catch {
       if (signal.aborted) return;
       form.reset();
+      syncCreation();
       status.textContent = "Could not update entries. Try again.";
     } finally {
       finish();

@@ -24,6 +24,7 @@
     <div>
       <p id="reader-empty" class="settings-note" th:hidden="${total > 0}">No entries yet.</p>
       <section th:each="section : ${sections}" th:data-section="${sectionStat.index}"
+               th:data-new-entry="${section.managed() and knowledgeDisabled != true} ? @{/r/{id}/knowledge/new(id=${board.id},category=${section.name()})} : null"
                th:hidden="${section.entries().isEmpty() and section.instructions().isBlank()}">
         <header>
           <h2 th:text="${section.name()}"></h2>
