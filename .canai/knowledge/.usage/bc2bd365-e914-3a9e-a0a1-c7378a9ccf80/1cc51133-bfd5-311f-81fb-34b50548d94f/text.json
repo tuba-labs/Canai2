@@ -1,0 +1,1 @@
+{"entry":"bc2bd365-e914-3a9e-a0a1-c7378a9ccf80","summary":"Require completed independent review before automatic registration.","content":"Automatic batches requiring AI review stay pending through failure and recovery. Reuse completed reviews after restart and register each reviewed batch only once.","recorded":"2026-12-26T02:16:02.252745700Z"}
