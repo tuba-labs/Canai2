@@ -1,5 +1,16 @@
 import { clearFieldError } from "./field-errors.js";
 
+function addOptions(select, prompt, choices, value) {
+  const unanswered = !choices.includes(value);
+  const placeholder = new Option(prompt, "", unanswered, unanswered);
+  placeholder.dataset.prompt = "";
+  placeholder.disabled = true;
+  select.add(placeholder);
+  for (const choice of choices) {
+    select.add(new Option(choice, choice, value === choice, value === choice));
+  }
+}
+
 // Keep the original textarea for free text, including attachment insertion and shortcuts.
 export function answerField(source, { type, options, other }, value, comment, changed) {
   const group = document.createElement("div");
@@ -17,13 +28,7 @@ export function answerField(source, { type, options, other }, value, comment, ch
   if (select) {
     const supplied = type === "BOOLEAN" ? ["Yes", "No"] : options;
     const choices = other ? [...supplied, other] : supplied;
-    const unanswered = !choices.includes(value);
-    field.add(new Option("Choose an answer", "", unanswered, unanswered));
-    field.options[0].dataset.prompt = "";
-    field.options[0].disabled = true;
-    for (const choice of choices) {
-      field.add(new Option(choice, choice, value === choice, value === choice));
-    }
+    addOptions(field, "Choose an answer", choices, value);
   } else if (type === "INTEGER") {
     field.pattern = "-?[0-9]+";
     field.placeholder = field.title = "Whole number";
@@ -59,17 +64,17 @@ export function answerField(source, { type, options, other }, value, comment, ch
     field.value = toggle?.checked ? "" : value;
   }
   if (!select && options.length) {
-    const suggestions = document.createElement("div");
-    suggestions.className = "answer-suggestions settings-note";
-    suggestions.append("Suggestions");
-    for (const option of options) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "secondary-action";
-      button.textContent = option;
-      button.onclick = () => { fill(option); field.focus(); };
-      suggestions.append(button);
-    }
+    const suggestions = document.createElement("select");
+    suggestions.className = "answer-suggestions";
+    suggestions.setAttribute("aria-label", "Choose a suggestion");
+    const question = field.getAttribute("aria-labelledby") || field.getAttribute("aria-describedby");
+    if (question) suggestions.setAttribute("aria-describedby", question);
+    addOptions(suggestions, "Choose a suggestion", options);
+    suggestions.onchange = () => {
+      fill(suggestions.value);
+      suggestions.selectedIndex = 0;
+      field.focus();
+    };
     group.append(suggestions);
   }
   function fill(text) {
@@ -81,13 +86,14 @@ export function answerField(source, { type, options, other }, value, comment, ch
     group.inert = skipped;
     field.disabled = skipped || Boolean(toggle?.checked);
     if (toggle) toggle.disabled = skipped;
-    for (const auxiliary of group.querySelectorAll("button, input[type=color]")) {
+    for (const auxiliary of group.querySelectorAll(".answer-suggestions, input[type=color]")) {
       auxiliary.disabled = field.disabled;
     }
     if (field.disabled) group.querySelectorAll("input, textarea, select").forEach(clearFieldError);
     requireComment(comment, !skipped && (select ? read() === other : Boolean(toggle?.checked)));
   }
-  group.oninput = () => {
+  group.oninput = event => {
+    if (event.target !== field && event.target !== toggle) return;
     disable(false);
     changed(read());
   };

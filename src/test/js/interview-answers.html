@@ -32,6 +32,16 @@
       <button type="submit">Save answer</button>
       <button type="submit" name="skip" value="true" formnovalidate>Skip question</button>
     </form>
+    <form id="quantity">
+      <p id="count-question">How many reports?</p>
+      <details class="interview-comment"><summary>Comment</summary><textarea name="comment"></textarea></details>
+      <div class="ticket-feedback-form-field">
+        <label for="count">Answer</label>
+        <span data-option>0</span><span data-option>12</span>
+        <textarea name="answer" id="count" data-answer-type="INTEGER"
+                  data-other="Other" aria-describedby="count-question">5</textarea>
+      </div>
+    </form>
   </section>
   <form id="composer">
     <div class="markdown-workspace"></div>
@@ -106,6 +116,30 @@
   await Promise.resolve();
   check(!values(empty).length && !empty.elements.comment.required, "Reset to unanswered");
 
+  const quantity = byId("quantity");
+  const count = byId("count");
+  const numbers = quantity.querySelector("select");
+  const other = quantity.querySelector("[type=checkbox]");
+  check(numbers.ariaLabel === "Choose a suggestion" && !numbers.name && !numbers.value
+    && numbers.ariaDescribedByElements[0] === byId("count-question")
+    && [...numbers.options].map(option => option.value).join() === ",0,12"
+    && count.value === "5", "Suggestions preserve the saved number");
+  choose(numbers, "0");
+  check(values(quantity).join() === "0" && document.activeElement === count && !numbers.value,
+    "Apply a suggestion to the editable answer only");
+  choose(count, "1.5");
+  check(!quantity.checkValidity(), "Keep whole number validation");
+  choose(numbers, "0");
+  check(quantity.checkValidity() && count.value === "0", "Reapply the same suggestion");
+  choose(count, "27");
+  check(quantity.checkValidity() && values(quantity).join() === "27", "Submit a custom number");
+  other.click();
+  check(numbers.disabled && count.disabled && values(quantity).join() === "Other"
+    && quantity.elements.comment.required, "Other disables suggestions and requires a comment");
+  quantity.reset();
+  await Promise.resolve();
+  check(!numbers.disabled && !numbers.value && values(quantity).join() === "5", "Reset suggestions");
+
   const send = byId("send");
   const skip = byId("no-answer");
   const update = () => { send.disabled = false; interview.controls(false); };
@@ -115,7 +149,7 @@
     usage: "", fields: [
       { type: "BOOLEAN", options: [], other: "Other", recommendation: "Yes" },
       { type: "CHOICE", options: ["CSV", "JSON", "XML", "PDF", "TSV", "HTML"], other: "Other" },
-      { type: "TEXT", options: ["Example"], recommendation: "Initial" }
+      { type: "TEXT", options: ["Example", "Long".repeat(50)], recommendation: "Initial" }
     ]
   };
   const show = () => { interview.show(data, false); update(); };
@@ -150,9 +184,21 @@
   check(skip.checked, "Retained skip");
   next();
   check(interview.answer.value === "Initial", "Free text recommendation");
-  composer.querySelector(".answer-suggestions button").click();
+  const suggestions = composer.querySelector("select");
+  check(suggestions.options.length === 3 && !suggestions.value && suggestions.options[0].disabled
+    && suggestions.offsetWidth <= suggestions.parentElement.clientWidth, "Compact text suggestions");
+  skip.click();
+  check(suggestions.disabled && interview.answer.disabled, "Skip disables suggestions");
+  skip.click();
+  choose(suggestions, "Example");
+  check(interview.answer.value === "Example" && document.activeElement === interview.answer,
+    "Edit the suggested text");
+  choose(interview.answer, "Example edited");
+  byId("previous-question").click();
+  next();
+  check(interview.answer.value === "Example edited", "Retain edits across navigation");
   const reply = new FormData(composer);
-  check(interview.submit(reply) && reply.getAll("answer").join() === "Other,No answer,Example"
+  check(interview.submit(reply) && reply.getAll("answer").join() === "Other,No answer,Example edited"
     && reply.getAll("comment").join() === "Alternative,,"
     && reply.getAll("skipped").join() === "false,true,false"
     && [...reply.keys()].every(key => !key.startsWith("choice-")), "One answer for each question");
