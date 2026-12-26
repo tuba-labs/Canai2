@@ -71,6 +71,7 @@ import org.tubalabs.canai.board.ticket.persistence.comments.FileComments;
 import org.tubalabs.canai.board.ticket.persistence.files.IoSupplier;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketActivityFile;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketChange;
+import org.tubalabs.canai.board.ticket.persistence.files.TicketNotice;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketTransactions.CategoryDecision;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketWrite;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
@@ -304,6 +305,10 @@ public final class TicketGitRepoStorage implements ProblemProvider {
 
   public TicketChange displayChange(TicketId id) {
     return (board.view == null ? board.cache.view() : board.view).require(id).change();
+  }
+
+  public Map<TicketId, TicketNotice> displayNotices() {
+    return (board.view == null ? board.cache.view() : board.view).notices();
   }
 
   public UUID displayRevision(TicketId id) {

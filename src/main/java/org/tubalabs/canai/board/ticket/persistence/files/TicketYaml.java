@@ -64,6 +64,14 @@ public final class TicketYaml {
     }
   }
 
+  static <T> T decode(String metadata, Class<T> type) throws IOException {
+    final T result = YAML.readValue(metadata, type);
+    if (result == null) {
+      throw new IOException("Expected ticket metadata");
+    }
+    return result;
+  }
+
   static String category(String metadata) throws IOException {
     return YAML.readValue(metadata, ObjectNode.class).path("categoryId").asText();
   }

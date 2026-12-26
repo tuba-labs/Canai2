@@ -1,7 +1,6 @@
 package org.tubalabs.canai.http;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -10,7 +9,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
@@ -141,16 +139,9 @@ class BoardOverviewCache {
     final boolean quickYolo = preferences.filter(BoardSettingsDbo::quickRegister).isPresent()
         && yoloEnabled(board);
     return new Overview(board, boards.list(), readiness.problems(board), preferences, quickYolo,
-        cards, cards.map(BoardOverviewCache::investigationRevision), Map.copyOf(usage),
+        cards, Map.copyOf(usage),
         Map.copyOf(costs), prompts.check(board),
         appearance.display(board), Instant.now());
-  }
-
-  private static UUID investigationRevision(List<Card> cards) {
-    final String revisions = cards.stream().filter(card -> !card.item().archived())
-        .map(card -> card.item().id() + "/" + card.revision())
-        .sorted().collect(Collectors.joining("\n"));
-    return UUID.nameUUIDFromBytes(revisions.getBytes(StandardCharsets.UTF_8));
   }
 
   private boolean yoloEnabled(BoardBaseDbo board) {
@@ -182,7 +173,6 @@ class BoardOverviewCache {
 
   record Overview(BoardBaseDbo board, List<BoardBaseDbo> navigation, List<String> problems,
                   Optional<BoardSettingsDbo> settings, boolean quickYolo, Optional<List<Card>> chats,
-                  Optional<UUID> investigationRevision,
                   Map<UUID, String> interviewUsage, Map<UUID, BoardCost> investigationCosts,
                   Map<String, Boolean> notices, BoardAppearanceDbo appearance, Instant loaded) {
   }

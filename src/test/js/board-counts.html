@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<link rel="stylesheet" href="/app.css">
+<header class="top">
+  <div id="restart-notice" data-display-scope="isolated" hidden></div>
+  <div class="top-inner">
+    <a class="brand" href="/">Canai</a>
+    <nav class="board-tabs" aria-label="Boards"><!-- tab --></nav>
+  </div>
+</header>
+<output></output>
+<script type="module">
+const result = document.querySelector("output");
+const marker = document.querySelector(".board-change");
+const link = marker.closest("a");
+const guide = document.querySelector(".count-guide");
+const action = guide.querySelector("[data-latest-action]");
+let port, poll, response;
+window.SharedWorker = class {
+  port = port = { addEventListener() {}, close() {}, postMessage() {} };
+};
+window.setInterval = callback => { poll = callback; };
+window.fetch = async url => {
+  if (url.pathname !== "/board-counts") throw new Error("Unexpected request");
+  return Response.json(response);
+};
+
+function snapshot(at, id, label, running = 1, dependencies = {}) {
+  const key = at + "/" + id + "/" + Object.keys(dependencies).join();
+  return { export: { ready: 3, unready: 2, running, input: 1, outside: 2, included: 0,
+    tickets: { at, events: { [id]: label }, dependencies, key } } };
+}
+function live(data, type = "update") {
+  port.onmessage({ data: { type, data } });
+}
+function check(ok, message) {
+  if (!ok) throw new Error(message);
+}
+function expect(label, step) {
+  check(marker.hidden === !label && action.hidden === !label &&
+    guide.querySelector("strong").hidden === !label, step + " marker");
+  check(action.textContent === (label ? "Latest event: " + label : ""), step + " text");
+}
+
+try {
+  localStorage.setItem("canai.board.seen.export", JSON.stringify({ tickets: "legacy" }));
+  await import("/board-counts.js");
+  const baseline = snapshot("01", "first/1", "Ticket registered — First");
+  live(baseline, "init");
+  live(baseline, "init");
+  expect("", "Initialization");
+  const registered = "Ticket registered — Export orders";
+  live(snapshot("02", "second/1", registered));
+  expect(registered, "Equal counts");
+  const input = "Needs input — " + "Export".repeat(20);
+  live(snapshot("03", "first/4", input));
+  live(snapshot("03", "first/4", "Edited", 5));
+  expect(input, "Later edit");
+  check(guide.querySelector('[data-count="running"]').textContent === "5", "Counts frozen");
+  for (const theme of ["light", "dark"]) {
+    document.documentElement.dataset.theme = theme;
+    link.focus();
+    const bounds = guide.getBoundingClientRect();
+    check(bounds.width > 0 && bounds.left >= 0 && bounds.right <= innerWidth, theme + " tooltip");
+    link.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    check(!guide.hasAttribute("data-visible"), "Escape");
+    link.blur();
+  }
+
+  // A second document on the same origin gets independent events and shared browser storage.
+  const frame = document.createElement("iframe");
+  const loaded = new Promise(resolve => frame.onload = resolve);
+  frame.srcdoc = document.querySelector("header").outerHTML +
+    '<main data-board-id="export"><div id="ticket-load-error"></div>' +
+    '<div id="board-overview"></div><div class="lanes"></div></main>';
+  document.body.append(frame);
+  await loaded;
+  const other = frame.contentDocument;
+  let hidden = false;
+  Object.defineProperty(other, "hidden", { get: () => hidden });
+  const view = other.querySelector("#board-overview");
+  const render = data => {
+    view.dataset.boardEvents = data.export.tickets.key;
+    other.dispatchEvent(new Event("canai-board-rendered"));
+  };
+  frame.contentWindow.SharedWorker = window.SharedWorker;
+  const originalPort = port;
+  const script = other.createElement("script");
+  script.type = "module";
+  script.src = "/board-counts.js";
+  await new Promise(resolve => {
+    script.onload = resolve;
+    other.body.append(script);
+  });
+  port = originalPort;
+  const cleared = () => new Promise(resolve => {
+    const observer = new MutationObserver(() => {
+      if (marker.hidden) { observer.disconnect(); resolve(); }
+    });
+    observer.observe(marker, { attributes: true });
+  });
+  const current = snapshot("03", "first/4", input);
+  render(current);
+  check(!other.querySelector(".board-change").hidden, "Failed load acknowledged");
+  other.getElementById("ticket-load-error").remove();
+  hidden = true;
+  render(current);
+  check(!other.querySelector(".board-change").hidden, "Hidden load acknowledged");
+  hidden = false;
+  render(baseline);
+  check(!other.querySelector(".board-change").hidden, "Stale view acknowledged");
+  live(baseline);
+  render(baseline);
+  check(!other.querySelector(".board-change").hidden, "Late update acknowledged a stale view");
+  let acknowledged = cleared();
+  render(current);
+  await acknowledged;
+  live(current, "init");
+  expect("", "Acknowledged interview");
+
+  const failure = "Ticket failed — Export orders";
+  const first = snapshot("04", "first/7", failure);
+  live(first);
+  expect(failure, "Failure");
+  acknowledged = cleared();
+  render(first);
+  await acknowledged;
+  live(first);
+  live(undefined, "offline");
+  response = first;
+  await poll();
+  expect("", "Fallback with unresolved failure");
+  response = snapshot("04", "first/12", failure);
+  await poll();
+  expect(failure, "Failed retry at the same time");
+  live(first, "init");
+  render(first);
+  check(!other.querySelector(".board-change").hidden, "Late failure cleared its retry");
+  frame.remove();
+  live(response, "init");
+  live(baseline);
+  expect(failure, "Reconnect and removal");
+  const dependency = "Needs input — Check prerequisite";
+  live(snapshot("04", "first/12", failure, 1, { second: dependency }));
+  expect(dependency, "Prerequisite");
+  result.textContent = "Passed";
+} catch (error) {
+  result.textContent = String(error);
+}
+</script>
+</html>

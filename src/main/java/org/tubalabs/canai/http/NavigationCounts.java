@@ -5,7 +5,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,7 +23,6 @@ class NavigationCounts {
   private final BoardActivity activity;
   private final BoardController controller;
   private final BoardCardCache cards;
-  private final BoardOverviewCache overviews;
 
   record Cached(BoardPlacement.Revision revision, BoardCounts counts) {
   }
@@ -69,23 +67,17 @@ class NavigationCounts {
         continue;
       }
       try {
-        final Optional<BoardOverviewCache.Overview> overview = overviews.cached(board.id());
-        final Optional<UUID> investigations = overview
-            .flatMap(BoardOverviewCache.Overview::investigationRevision);
         final Cached previous = cache.get(board.id());
-        if (previous != null && previous.counts().investigations().equals(investigations)
-            && controller.current(board, previous.revision())) {
+        if (previous != null && controller.current(board, previous.revision())) {
           result.put(board.id(), previous.counts());
           continue;
         }
         final BoardPlacement placement = controller.placement(board);
         final BoardPlacement.Revision revision = placement.revision();
         final Cached value = cache.compute(board.id(), (key, old) ->
-            old != null && old.revision().equals(revision)
-                && old.counts().investigations().equals(investigations) ? old
-                : new Cached(revision, BoardCounts.from(placement,
-                    cards.active(placement.store()), investigations,
-                    overview.flatMap(BoardOverviewCache.Overview::chats).orElse(List.of()))));
+            old != null && old.revision().equals(revision) ? old
+                : new Cached(revision,
+                    BoardCounts.from(placement, cards.active(placement.store()))));
         result.put(board.id(), value.counts());
       } catch (final IOException | RuntimeException failure) {
         log.warn("Cannot update board counts for {}", board.id(), failure);

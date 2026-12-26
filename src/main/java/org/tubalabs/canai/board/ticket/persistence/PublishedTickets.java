@@ -14,12 +14,14 @@ import kotlinx.collections.immutable.PersistentMap;
 import kotlinx.collections.immutable.PersistentSet;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.persistence.files.TicketNotice;
 import org.tubalabs.canai.board.ticket.work.ReleaseMemberDbo;
 
 /** One immutable publication. Only history queries need both indexes. */
 record PublishedTickets(PersistentMap<TicketId, CachedTicket> active,
                         PersistentMap<TicketId, CachedTicket> archive,
                         PersistentMap<TicketId, UUID> activeRevisions,
+                        PersistentMap<TicketId, TicketNotice> notices,
                         PersistentMap<TicketId, List<ReleaseMemberDbo>> memberships,
                         PersistentSet<TicketId> unavailable, TicketPointers pointers,
                         boolean loaded, boolean activeScanFailed, boolean archiveScanFailed,
@@ -28,7 +30,7 @@ record PublishedTickets(PersistentMap<TicketId, CachedTicket> active,
 
   static PublishedTickets empty() {
     return new PublishedTickets(persistentHashMapOf(), persistentHashMapOf(),
-        persistentHashMapOf(), persistentHashMapOf(), persistentHashSetOf(),
+        persistentHashMapOf(), persistentHashMapOf(), persistentHashMapOf(), persistentHashSetOf(),
         TicketPointers.EMPTY, false, false, false, UUID.randomUUID());
   }
 

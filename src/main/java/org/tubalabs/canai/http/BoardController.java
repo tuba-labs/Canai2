@@ -296,6 +296,7 @@ class BoardController {
     final Set<TicketId> busy = new HashSet<>(workers);
     final Set<TicketId> paused = new HashSet<>();
     final Map<TicketId, TicketRecoveryView> recoveries = new HashMap<>();
+    final BoardAction.Latest latest = new BoardAction.Latest(repository);
     for (final BoardCard card : cards) {
       final TicketMetadata ticket = card.ticket();
       TicketRecoveryView.onBoard(repository, card)
@@ -303,6 +304,7 @@ class BoardController {
       card.mergeRetry().ifPresent(label -> mergeRetries.put(ticket.id(), label));
       final Optional<DependencyGate.Decision> blocked = placement.blocked(card);
       BoardPlacement.attention(card, blocked).ifPresent(view -> attention.put(ticket.id(), view));
+      latest.includeDependency(card, attention.containsKey(ticket.id()));
       card.manual().ifPresent(summary -> manual.put(ticket.id(), summary));
       if (card.tested().filter(covered).isPresent()) {
         hookSucceeded.add(ticket.id());
@@ -342,6 +344,7 @@ class BoardController {
     model.addAttribute("ticketRepairs", cards.stream().collect(Collectors.toMap(
         card -> card.ticket().id(), BoardCard::repair)));
     model.addAttribute("ticketAttention", attention);
+    model.addAttribute("boardEvents", latest.snapshot().key());
     model.addAttribute("retryCount", retries.size());
     model.addAttribute("mergeRetries", mergeRetries);
     model.addAttribute("dependencyBlocks", waiting);

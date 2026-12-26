@@ -13,6 +13,7 @@ import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketActivityDbo;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketActivityFile;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
+import org.tubalabs.canai.board.ticket.persistence.files.TicketNotice;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketYaml;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocument;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocuments;
@@ -60,7 +61,9 @@ final class TicketLoader {
       }
     }
     return new CachedTicket(directory, UUID.randomUUID(), header, tree, Map.copyOf(records),
-        memberships(directory, header, tree, records), scanned.snapshotChange());
+        memberships(directory, header, tree, records), scanned.snapshotChange(),
+        scanned.snapshotNotice().orElseGet(() ->
+            new TicketNotice(1, header.created().toInstant(), TicketNotice.Kind.REGISTERED)));
   }
 
   private List<ReleaseMemberDbo> memberships(Path directory, TicketMetadata header,

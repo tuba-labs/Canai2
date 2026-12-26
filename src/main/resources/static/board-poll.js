@@ -86,6 +86,8 @@ function successfulRead() {
   // Elapsed time changes even when the server returns an unchanged board.
   updateProgressTitles(board, lastRead);
   warning.hidden = true;
+  delete board.dataset.resume;
+  document.dispatchEvent(new Event("canai-board-rendered"));
 }
 
 function restoreCards(next) {

@@ -1,21 +1,14 @@
 package org.tubalabs.canai.http;
 
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TreeMap;
-import java.util.UUID;
-import org.tubalabs.canai.board.investigation.InvestigationStore.Card;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 
 record BoardCounts(int ready, int unready, int running, int input, int outside, int included,
-                   UUID tickets, Optional<UUID> investigations,
-                   Optional<BoardAction> ticketAction, Optional<BoardAction> investigationAction,
-                   int ticketCount, long investigationCount) {
-  static BoardCounts from(BoardPlacement placement, List<BoardCard> cards,
-      Optional<UUID> investigations, List<Card> chats) {
+                   BoardAction tickets) {
+  static BoardCounts from(BoardPlacement placement, List<BoardCard> cards) {
     final Optional<TicketMetadata> release = placement.store().releases().active();
     final Set<TicketId> members = release.map(rc -> BoardPlacement.members(
         placement.store().releases().members(rc.id()))).orElseGet(Set::of);
@@ -25,22 +18,12 @@ record BoardCounts(int ready, int unready, int running, int input, int outside, 
     int input = 0;
     int tests = 0;
     int included = 0;
-    BoardCard latest = null;
-    String latestLane = "";
-    // Display cache IDs change on restart. Compare persisted activity in stable ticket order.
-    final TreeMap<String, String> activity = new TreeMap<>();
+    final BoardAction.Latest latest = new BoardAction.Latest(placement.store());
     for (final BoardCard card : cards) {
       final TicketMetadata ticket = card.ticket();
       final boolean attention = BoardPlacement.attention(card, placement.blocked(card)).isPresent();
       final String lane = BoardPlacement.lane(ticket, attention);
-      if (latest == null || card.activity().isAfter(latest.activity())
-          || card.activity().equals(latest.activity())
-          && ticket.id().value().compareTo(latest.ticket().id().value()) > 0) {
-        latest = card;
-        latestLane = lane;
-      }
-      activity.put(ticket.id().value(), ticket.version() + "/" + card.activity() + "/" + lane
-          + "/" + members.contains(ticket.id()));
+      latest.includeDependency(card, attention);
       if (release.filter(rc -> rc.id().equals(ticket.id())).isPresent()) {
         continue;
       }
@@ -64,12 +47,7 @@ record BoardCounts(int ready, int unready, int running, int input, int outside, 
         }
       }
     }
-    final UUID tickets = UUID.nameUUIDFromBytes(
-        activity.toString().getBytes(StandardCharsets.UTF_8));
     return new BoardCounts(ready, todo - ready, running, input, tests - included, included,
-        tickets, investigations, latest == null ? Optional.empty()
-            : Optional.of(BoardAction.ticket(placement, latest, latestLane)),
-        BoardAction.investigation(chats), cards.size(),
-        chats.stream().filter(card -> !card.item().archived()).count());
+        latest.snapshot());
   }
 }

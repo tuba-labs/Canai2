@@ -1,53 +1,58 @@
 package org.tubalabs.canai.http;
 
-import java.util.List;
-import java.util.Optional;
-import org.tubalabs.canai.board.investigation.InvestigationDbo;
-import org.tubalabs.canai.board.investigation.InvestigationStore.Card;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.nio.charset.StandardCharsets;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.UUID;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
+import org.tubalabs.canai.board.ticket.persistence.files.TicketNotice;
 
-/** Only the newest active item in each independently tracked part of the board. */
-record BoardAction(long at, String text) {
-  static BoardAction ticket(BoardPlacement placement, BoardCard card, String lane) {
-    final TicketMetadata ticket = card.ticket();
-    final String stage = switch (lane) {
-      case "NEEDS_INPUT" -> "Needs input";
-      case "TEST" -> "Ready for RC";
-      case "TODO" -> ticket.ready() ? "To do · Ready" : "To do · Not ready";
-      default -> "Running";
-    };
-    final String action = switch (placement.store().displayChange(ticket.id())) {
-      case CREATED -> "Ticket created";
-      case MOVED -> "Stage changed";
-      case COMMENT -> "Comment added";
-      case COMMENT_EDIT -> "Comment edited";
-      case COMMENT_DELETE -> "Comment deleted";
-      case TEST_RESULT -> "Test result recorded";
-      case INTERVIEW -> "Interview updated";
-      case DESIGN -> "Design updated";
-      case AGENT_REPLY -> "Agent response recorded";
-      case AGENT_REQUEST -> "Agent request saved";
-      case GOALS -> "Test goals updated";
-      case ATTACHMENT -> "Attachment added";
-      case UPDATED -> "Ticket updated";
-    };
-    return new BoardAction(card.activity().toEpochMilli(),
-        action + " · " + stage + " — " + ticket.id().shortId() + " " + ticket.title());
+/** Only the latest event (including ties) and input requests computed outside ticket history. */
+record BoardAction(String at, Map<String, String> events, Map<String, String> dependencies) {
+  private static final DateTimeFormatter UTC = new DateTimeFormatterBuilder()
+      .appendInstant(9).toFormatter();
+
+  @JsonProperty("key")
+  String key() {
+    final String identity = at + "/" + String.join(",", events.keySet()) + "/"
+        + String.join(",", dependencies.keySet());
+    return UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8)).toString();
   }
 
-  static Optional<BoardAction> investigation(List<Card> chats) {
-    // InvestigationManager lists both stores together, newest activity first.
-    return chats.stream().filter(card -> !card.item().archived()).findFirst().map(card -> {
-      final InvestigationDbo item = card.item();
-      final String action = card.latestStatus().map(status -> switch (status) {
-        case RUNNING -> "Investigation started";
-        case COMPLETED -> "Investigation reply received";
-        case FAILED -> "Investigation failed";
-        case STOPPED -> "Investigation stopped";
-      }).orElse(item.created().equals(card.activity())
-          ? "Investigation created" : "Investigation updated");
-      return new BoardAction(card.activity().toEpochMilli(),
-          item.privateChat() ? action + " (private)" : action + " — " + item.title());
-    });
+  static final class Latest {
+    private final String at;
+    private final Map<String, String> events = new TreeMap<>();
+    private final Map<String, String> dependencies = new TreeMap<>();
+
+    Latest(TicketGitRepoStorage store) {
+      at = store.displayNotices().values().stream().findFirst()
+          .map(TicketNotice::at).map(UTC::format).orElse("");
+      store.displayNotices().forEach((id, notice) -> {
+        final String label = switch (notice.kind()) {
+          case REGISTERED -> "Ticket registered";
+          case NEEDS_INPUT -> "Needs input";
+          case FAILED -> "Ticket failed";
+        };
+        events.put(id + "/" + notice.sequence(), describe(label, store.metadata(id)));
+      });
+    }
+
+    void includeDependency(BoardCard card, boolean attention) {
+      if (attention && card.attention().isEmpty()) {
+        dependencies.put(card.ticket().id().value(), describe("Needs input", card.ticket()));
+      }
+    }
+
+    private static String describe(String action, TicketMetadata ticket) {
+      return action + " — " + ticket.id().shortId() + " " + ticket.title();
+    }
+
+    BoardAction snapshot() {
+      return new BoardAction(at, events, dependencies);
+    }
   }
 }
