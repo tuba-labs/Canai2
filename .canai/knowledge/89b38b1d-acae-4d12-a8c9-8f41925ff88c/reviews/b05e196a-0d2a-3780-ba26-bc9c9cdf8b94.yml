@@ -1,0 +1,16 @@
+id: "b05e196a-0d2a-3780-ba26-bc9c9cdf8b94"
+sequence: 122
+ticket: "CA-261226-MBEBKE"
+proposal: !<create>
+  filename: "1b2295df-4ffe-37db-b81e-145df2ee3bc3.md"
+  categories:
+  - "Board layout"
+  content: "Disabled buttons, including Send, must explain why the action is unavailable\
+    \ in the button’s tooltip."
+origin:
+  ticketId: "CA-261226-MBEBKE"
+  exchange: "89b38b1d-acae-4d12-a8c9-8f41925ff88c"
+  source: "6894c5b70d4560dfb56a94072e1c766c279e3fe2"
+summary: "Explain disabled buttons in their tooltips"
+entryId: "d08f3a6c-2e7f-3f1e-bdd7-e96d6e70a805"
+lesson: false
