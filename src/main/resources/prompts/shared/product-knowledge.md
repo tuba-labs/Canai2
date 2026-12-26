@@ -1,8 +1,9 @@
-Product knowledge (PRODUCT) captures domain rules, user expectations and exceptions.
-What could a competent developer reasonably decide differently without the user's input?
-Keep choices that would still matter if the product were rebuilt from scratch. State the
-expected outcome in the users' vocabulary and include the rationale when supported.
+Product knowledge (PRODUCT) covers domain rules, user expectations and exceptions.
+If the product were rebuilt from scratch, what could a competent developer reasonably
+choose differently without user input? Skip generic expectations, obvious bugs,
+routine correctness, implementation details and safeguards alone. Reliability and
+recovery require explicit choices between user-visible outcomes.
 
-Routine correctness, implementation details and technical safeguards alone do not qualify.
-For reliability and recovery, keep only explicit choices between user-visible outcomes.
-Exclude obvious defects and alternative ways to implement the same outcome.
+State the outcome in the user's words. Keep scope, exceptions and supported rationale.
+Put mechanisms, constraints, measurements and comparisons in evidence only unless
+the user explicitly requires them.
