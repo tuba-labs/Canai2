@@ -97,8 +97,19 @@ export async function checkDeploymentControls({ command, evaluate, directory }) 
   assert.ok(await evaluate(`document.querySelector("#deploy-now").offsetHeight >=
     document.querySelector("[data-stage=MANUAL_TEST] .lane-icon").offsetHeight`));
   assert.equal(await evaluate(selected + ".checked"), false);
-  await evaluate(click + ";" + click);
-  await waitFor(status + '.includes("requested")');
+  // A live board refresh can replace the acknowledgement before the next browser poll.
+  await evaluate(`(() => {
+    const label = document.querySelector("#deployment-status");
+    const observer = new MutationObserver(() => {
+      if (label.textContent.includes("requested")) {
+        window.deploymentRequested = true;
+        observer.disconnect();
+      }
+    });
+    observer.observe(label, { childList: true });
+    ${click}; ${click};
+  })()`);
+  await waitFor("window.deploymentRequested");
   await waitFor(status + '.includes("failed")');
   assert.equal(await evaluate(selected + ".checked"), false);
   unlinkSync(join(directory, "..", "fail-build"));
