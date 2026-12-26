@@ -34,7 +34,8 @@ class GitTicketWorkspaceIT {
     final Path root = Files.createDirectory(temporary.resolve("ticket"));
     final String branch = "canai/retry";
     final String head = git(board, "rev-parse", "HEAD");
-    final WorkspacePool pool = new WorkspacePool(temporary, board, "local", 1);
+    final WorkspacePool pool = new WorkspacePool(temporary, board, "local", 1,
+        (source, path, parked) -> {});
     final Path workspace = root.resolve("workspace");
     // Block installation after a valid pin, without changing the ticket's original revision.
     final Path lock = Files.writeString(workspace, "preserve");

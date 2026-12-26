@@ -61,6 +61,8 @@ class GitWorkspaceCleanupIT extends TicketRepositoryFixture {
   private final GitWorkspaceCleanup removal = spy(new GitWorkspaceCleanupCli());
   private TicketWorkspaceCleanup cleanup;
   private WorkspacePool pool;
+  private BoardProjectTrust trust;
+  private Path config;
   private Path source;
   private Path server;
   private GitRemote remote;
@@ -77,7 +79,10 @@ class GitWorkspaceCleanupIT extends TicketRepositoryFixture {
     source = Files.createDirectories(runtime.path().resolve("boards/team/checkout"));
     when(boards.sourceCheckoutDirectory(board)).thenReturn(source);
     final WorkspacePools pools = mock(WorkspacePools.class);
-    pool = new WorkspacePool(runtime.runs().resolve(board.id()), source, board.gitPath(), 1);
+    final Path home = checkout.resolve("codex");
+    config = home.resolve("config.toml");
+    trust = new BoardProjectTrust(runtime, boards, new CodexTrust(home.toString(), ""));
+    pool = new WorkspacePool(runtime.runs().resolve(board.id()), source, board.gitPath(), 1, trust);
     when(pools.forBoard(board, source)).thenAnswer(invocation -> pool);
     cleanup = new TicketWorkspaceCleanup(runtime, boards, Optional.of(name -> workers),
         new RestartAdmission(), removal, pools);
@@ -177,25 +182,20 @@ class GitWorkspaceCleanupIT extends TicketRepositoryFixture {
   @ValueSource(booleans = {true, false})
   void appliesLocalTrustAtTheFinalPathOfPooledAndFreshCheckouts(boolean revokeBeforeClaim)
       throws IOException {
-    final BoardBaseService boards = mock(BoardBaseService.class);
-    when(boards.sourceCheckoutDirectory(board)).thenReturn(source);
-    final Path home = checkout.resolve("codex");
-    final BoardProjectTrust trust = new BoardProjectTrust(
-        new CanaiRuntimeDirectory(checkout.toString(), ""), boards,
-        new CodexTrust(home.toString(), ""));
     final String result = handoff();
     final Path parked = idle().getFirst();
     final String before = git(source, "rev-parse", "HEAD");
     assertThat(trust.change(board, true)).isTrue();
+    assertThat(Files.readString(config)).contains(parked.getFileName().toString());
     if (revokeBeforeClaim) {
       assertThat(trust.change(board, false)).isTrue();
+      assertThat(Files.readString(config)).doesNotContain(".pool-");
     }
     final Path reused = next("CA-261225-ABC234", result, pool).directory();
     assertThat(parked).doesNotExist();
     final Path fresh = next("CA-261225-DEF234", result, pool).directory();
     trust.inherit(source, reused);
     trust.inherit(source, fresh);
-    final Path config = home.resolve("config.toml");
     if (!revokeBeforeClaim) {
       assertThat(Files.readString(config)).contains("ABC234", "DEF234").doesNotContain(".pool-");
       assertThat(trust.change(board, false)).isTrue();
@@ -266,10 +266,10 @@ class GitWorkspaceCleanupIT extends TicketRepositoryFixture {
     final FileTime stamp = FileTime.from(Instant.EPOCH);
     Files.setLastModifiedTime(workspace.resolve("feature"), stamp);
     final String result = handoff();
-    final WorkspacePool other = new WorkspacePool(pool.runs(), source, "elsewhere", 1);
+    final WorkspacePool other = new WorkspacePool(pool.runs(), source, "elsewhere", 1, trust);
     next("other", result, other);
     final Path boardRuns = pool.runs().resolveSibling("other-board");
-    next("elsewhere", result, new WorkspacePool(boardRuns, source, board.gitPath(), 1));
+    next("elsewhere", result, new WorkspacePool(boardRuns, source, board.gitPath(), 1, trust));
     assertThat(idle()).hasSize(1);
     final CyclicBarrier gate = new CyclicBarrier(2);
     try (final ExecutorService tasks = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -285,7 +285,7 @@ class GitWorkspaceCleanupIT extends TicketRepositoryFixture {
           .filteredOn(stamp::equals).hasSize(1);
       assertThat(idle()).isEmpty();
       Files.writeString(one.directory().resolve("draft"), "active");
-      pool = new WorkspacePool(pool.runs(), source, board.gitPath(), 0);
+      pool = new WorkspacePool(pool.runs(), source, board.gitPath(), 0, trust);
       scan();
       assertThat(one.directory().resolve("draft")).hasContent("active");
       assertThat(two.directory()).isDirectory();
@@ -294,21 +294,24 @@ class GitWorkspaceCleanupIT extends TicketRepositoryFixture {
 
   @Test
   void retentionGrowsOnDemandAndShrinksOnlyIdleTrees() throws IOException {
-    pool = new WorkspacePool(pool.runs(), source, board.gitPath(), 2);
+    pool = new WorkspacePool(pool.runs(), source, board.gitPath(), 2, trust);
+    assertThat(trust.change(board, true)).isTrue();
     final String result = handoff();
+    assertThat(Files.readString(config)).contains(idle().getFirst().getFileName().toString());
     tickets.open(source, workspace, refs.sourceBranch(), result, false);
     scan();
     assertThat(idle()).hasSize(2);
-    pool = new WorkspacePool(pool.runs(), source, board.gitPath(), 1);
+    pool = new WorkspacePool(pool.runs(), source, board.gitPath(), 1, trust);
     scan();
     assertThat(idle()).hasSize(1);
     final Path active = next("live", result, pool).directory();
     tickets.open(source, workspace, refs.sourceBranch(), result, false);
     scan();
     assertThat(idle()).hasSize(1);
-    pool = new WorkspacePool(pool.runs(), source, board.gitPath(), 0);
+    pool = new WorkspacePool(pool.runs(), source, board.gitPath(), 0, trust);
     scan();
     assertThat(idle()).isEmpty();
+    assertThat(Files.readString(config)).contains("checkout").doesNotContain(".pool-");
     assertThat(active.resolve("feature")).hasContent("first");
   }
 
@@ -320,7 +323,7 @@ class GitWorkspaceCleanupIT extends TicketRepositoryFixture {
     assertThat(clean.directory().resolve("untracked")).doesNotExist();
     assertThat(idle()).isEmpty();
     tickets.open(source, workspace, refs.sourceBranch(), result, false);
-    pool = new WorkspacePool(pool.runs(), source, board.gitPath(), 0);
+    pool = new WorkspacePool(pool.runs(), source, board.gitPath(), 0, trust);
     scan();
     assertThat(workspace).doesNotExist();
     assertThat(idle()).isEmpty();

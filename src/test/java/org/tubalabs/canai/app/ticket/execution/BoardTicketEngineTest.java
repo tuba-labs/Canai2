@@ -462,7 +462,7 @@ class BoardTicketEngineTest {
     yolo = new YoloApproval(settings, prompts);
     final TicketSource sources = new TicketSource(git, dependencies);
     final TicketWorkspace workspaces = new TicketWorkspace(runtime, git, attempts, hooks,
-        new WorkspacePools(runtime, settings), media, trust);
+        new WorkspacePools(runtime, settings, trust), media, trust);
     workflow = new BoardTicketWorkflow(boards, new TicketMaintenance(attempts, operations, approvals),
         new TicketYolo(attempts, yolo, history), new TicketDreaming(attempts, dreams),
         new TicketHealth(attempts, prompts, boards, settings),
@@ -3415,7 +3415,7 @@ class BoardTicketEngineTest {
     final GitWorkspaceCleanup removal = mock(GitWorkspaceCleanup.class);
     final TicketWorkspaceCleanup cleanup =
         new TicketWorkspaceCleanup(runtime, boards, Optional.empty(), admission, removal,
-            new WorkspacePools(runtime, settings));
+            new WorkspacePools(runtime, settings, trust));
     doAnswer(call -> {
       assertThat(store.tested(id, 1)).isPresent();
       cleanup.scan(board, store);

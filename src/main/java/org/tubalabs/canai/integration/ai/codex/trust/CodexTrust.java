@@ -28,15 +28,35 @@ public final class CodexTrust {
     return new TrustDocument(read(), source).state();
   }
 
-  public synchronized void change(Path source, Set<Path> projects, boolean grant)
+  public void change(Path source, Set<Path> projects, boolean grant) throws IOException {
+    change(source, projects, Set.of(), grant);
+  }
+
+  public synchronized void change(Path source, Set<Path> projects, Set<Path> idle, boolean grant)
       throws IOException {
     final String before = read();
     final TrustDocument document = new TrustDocument(before, source);
-    final String after = grant ? document.grant(projects) : document.revoke();
+    final String after = grant ? document.grant(projects, idle) : document.revoke(path -> true);
     save(before, after);
   }
 
   public synchronized void inherit(Path source, Path workspace) throws IOException {
+    update(source, document -> document.grant(Set.of(workspace), Set.of()), true);
+  }
+
+  public synchronized void idle(Path source, Path checkout, boolean parked) throws IOException {
+    if (parked) {
+      update(source, document -> document.grant(Set.of(), Set.of(checkout)), true);
+    } else {
+      update(source, document -> document.revoke(checkout::equals), false);
+    }
+  }
+
+  private interface Update {
+    String apply(TrustDocument document) throws IOException;
+  }
+
+  private void update(Path source, Update update, boolean granting) throws IOException {
     if (Files.isSymbolicLink(config)) {
       // Linked configurations cannot have been managed here. Leave independent setups alone.
       return;
@@ -46,8 +66,8 @@ public final class CodexTrust {
       return;
     }
     final TrustDocument document = new TrustDocument(before, source);
-    if (document.state() == State.ENABLED) {
-      save(before, document.grant(Set.of(workspace)));
+    if (!granting || document.state() == State.ENABLED) {
+      save(before, update.apply(document));
     }
   }
 
