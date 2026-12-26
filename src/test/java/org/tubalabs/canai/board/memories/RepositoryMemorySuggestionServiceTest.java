@@ -22,6 +22,24 @@ class RepositoryMemorySuggestionServiceTest {
   Path boardDirectory;
 
   @Test
+  void replacingReviewedTextKeepsTheFactOverrideOnDisk() throws IOException {
+    final Path checkout = Files.createDirectory(boardDirectory.resolve("checkout"));
+    final MemoryService catalog = MemoryService.open(checkout);
+    final MemoryDbo forced = MemoryDbo.draft("ui.md", List.of("UI"), "Before")
+        .toBuilder().forceFact(true).build();
+    catalog.saveMemory(forced);
+    final MemorySuggestionService pending = MemorySuggestionService.open(boardDirectory, catalog);
+    final String replacement = "After".repeat(50);
+    final UUID id = pending.submit(new MemoryProposal.Update("ui.md", List.of(), List.of(),
+        replacement), Optional.empty());
+    pending.accept(id, forced.revision(), new MemoryReview.Edit(MemoryReview.Mode.REPLACE, "",
+        false));
+    final MemoryDbo saved = MemoryService.open(checkout).find(forced.entryId()).orElseThrow();
+    assertThat(saved.memory()).isEqualTo(replacement);
+    assertThat(saved.fitsFact(4)).isTrue();
+  }
+
+  @Test
   void discoveryChecksLiveGuidanceAndFollowsTheReviewedCategoryIdentity() throws IOException {
     final MemoryService catalog = MemoryService.products(boardDirectory);
     final MemorySuggestionService queue = catalog.suggestions(boardDirectory);

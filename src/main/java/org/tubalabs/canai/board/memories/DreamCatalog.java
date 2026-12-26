@@ -143,7 +143,8 @@ public final class DreamCatalog {
     }
     final String key = before.map(MemoryDbo::memoryId).orElse(id + ".md");
     final MemoryDbo next = MemoryDbo.draft(key, List.of(change.category()), change.summary(),
-        change.content()).toBuilder().entryId(id).build();
+        change.content()).toBuilder().entryId(id)
+        .forceFact(before.map(MemoryDbo::forceFact).orElse(false)).build();
     products.saveReviewed(next, before.map(MemoryDbo::revision).orElse(""));
   }
 

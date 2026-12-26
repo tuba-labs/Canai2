@@ -157,7 +157,7 @@ final class MemoryFiles {
     if (!physical.containsKey(file) && physical.containsValue(target)) {
       throw new IOException("Another product uses this storage filename.");
     }
-    final boolean metadata = products || !target.equals(file)
+    final boolean metadata = products || memory.forceFact() || !target.equals(file)
         || !memory.entryId().equals(MemoryDbo.entryId(memory.memoryId()))
         || !memory.memorySummary().equals(MemoryFile.summary(memory.memory()));
     write(target, metadata ? ProductHeader.write(memory) : MemoryFile.write(memory));

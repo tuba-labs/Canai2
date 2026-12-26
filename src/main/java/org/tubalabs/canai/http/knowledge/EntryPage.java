@@ -43,7 +43,7 @@ class EntryPage {
           return KnowledgePage.error(view.addObject("creating", false), HttpStatus.BAD_REQUEST,
               KnowledgeForm.CHOOSE_CATEGORY);
         }
-        return view.addObject("draft", new KnowledgeForm("", category.get(), ""));
+        return view.addObject("draft", new KnowledgeForm("", category.get(), "", false));
       }
       final Optional<MemoryDbo> selected = entries.stream()
           .filter(item -> entry.isEmpty() || item.entryId().toString().equals(entry)).findFirst();

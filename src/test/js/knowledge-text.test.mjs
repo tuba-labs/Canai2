@@ -30,7 +30,7 @@ function review(mutate, initialMode = "REPLACE") {
   fields.set("textarea[name=summary]", null);
   const editor = field("body");
   editor.form = field("form");
-  editor.form.elements = { mode };
+  editor.form.elements = { mode, forceFact: mode ? undefined : field("forceFact") };
   editor.closest = () => field("scope");
   editor.focus = () => {};
   editor.value = initialMode === "APPEND" ? "First\n\nSecond" : "Second";
@@ -43,6 +43,18 @@ function review(mutate, initialMode = "REPLACE") {
   bindKnowledgeText(editor, mutate);
   return { editor, mode, button, field };
 }
+
+test("forcing a fact hides the reference preview without changing the text", () => {
+  const { editor, field } = review(null, null);
+  const toggle = editor.form.elements.forceFact;
+  for (const checked of [true, false]) {
+    toggle.checked = checked;
+    toggle.dispatchEvent(new Event("change"));
+    assert.equal(field("[data-knowledge-fact]").hidden, !checked);
+    assert.equal(field("[data-knowledge-preview]").hidden, checked);
+    assert.equal(editor.value, "Second");
+  }
+});
 
 test("manual merge starts with both texts and remembers edits across mode changes", () => {
   const { editor, mode } = review();

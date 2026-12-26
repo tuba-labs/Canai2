@@ -144,7 +144,7 @@
       <template id="audit-targets">
         <div th:each="current : ${report.current().values()}" th:if="${report.originals().containsKey(current.id())}"
              th:attr="data-id=${current.id()},data-revision=${current.revision()},data-product=${current.product()},
-                      data-changed=${report.changed(current.id())},data-category=${current.category()}">
+                      data-force-fact=${current.forceFact()},data-changed=${report.changed(current.id())},data-category=${current.category()}">
           <span th:text="${current.summary()}"></span><pre th:text="${current.body()}"></pre>
         </div>
       </template>

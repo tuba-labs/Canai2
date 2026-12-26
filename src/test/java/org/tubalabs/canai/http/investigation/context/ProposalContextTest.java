@@ -35,7 +35,7 @@ class ProposalContextTest {
 
   private String snapshot(KnowledgeChange change) throws Exception {
     final AuditEntry saved = new AuditEntry(id, Role.LESSON, "Maps", "Scaling",
-        "Check the edges.", "revision");
+        "Check the edges.", "revision", false);
     final EntryProposal entry = new EntryProposal("map.md", Optional.of(UUID.randomUUID()),
         Optional.of(saved), change, false);
     final MemorySuggestionDbo item = new MemorySuggestionDbo(UUID.randomUUID(), 1,

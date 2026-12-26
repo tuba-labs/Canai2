@@ -102,7 +102,9 @@ function canReplaceEditor() {
   if (editor.querySelector("[data-fact-suggestion]:not([hidden])")) {
     return confirm("Discard the suggestion and any unsaved entry changes to update the results?");
   }
-  const changed = [...editor.querySelectorAll("input[type=text], textarea")]
+  const forceFact = editor.elements.forceFact;
+  const changed = forceFact?.checked !== forceFact?.defaultChecked ||
+    [...editor.querySelectorAll("input[type=text], textarea")]
       .some(field => field.value !== field.defaultValue);
   return !changed || confirm("Discard unsaved entry changes and update the results?");
 }

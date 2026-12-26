@@ -19,17 +19,19 @@ public record MemoryDbo(
     @NonNull List<String> category,
     @NonNull String memorySummary,
     @NonNull String memory,
-    UUID entryId) {
+    UUID entryId,
+    boolean forceFact) {
   public static final int DEFAULT_MAX_FACT_CHARACTERS = 199;
 
   public MemoryDbo(String key, boolean fact, List<String> categories, String summary,
       String body) {
-    this(key, fact, categories, summary, body, null);
+    this(key, fact, categories, summary, body, null, false);
   }
 
   public MemoryDbo {
     category = List.copyOf(category);
     entryId = entryId == null ? entryId(memoryId) : entryId;
+    isFact = forceFact || isFact;
   }
 
   public static MemoryDbo draft(String filename, List<String> categories, String body) {
@@ -51,7 +53,7 @@ public record MemoryDbo(
 
   /** Board policy can change independently of cached entries and saved review records. */
   public boolean fitsFact(int maximum) {
-    return characterCount() <= maximum;
+    return forceFact || characterCount() <= maximum;
   }
 
   /** Allocate legacy IDs deterministically so saved proposals and reviews keep their targets. */
@@ -61,7 +63,8 @@ public record MemoryDbo(
 
   public String revision() {
     final String text = memoryId + "\0" + String.join(", ", category) + "\n" + memory
-        + (memorySummary.equals(MemoryFile.summary(memory)) ? "" : "\0summary\0" + memorySummary);
+        + (memorySummary.equals(MemoryFile.summary(memory)) ? "" : "\0summary\0" + memorySummary)
+        + (forceFact ? "\0forceFact" : "");
     try {
       return HexFormat.of().formatHex(
           MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));

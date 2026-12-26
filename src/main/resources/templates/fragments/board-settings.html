@@ -218,7 +218,8 @@
                             ? 'fact-length-help maxFactCharacters-error' : 'fact-length-help'}">
           <p data-search-description class="settings-note" id="fact-length-help">
             Ticket prompts include the full text up to this many characters. Longer entries
-            appear as references. Leave blank for <span th:text="${maximum}"></span> characters.
+            appear as references unless you select Force fact on the entry.
+            Leave blank for <span th:text="${maximum}"></span> characters.
           </p>
           <p class="settings-note field-error" th:if="${#fields.hasErrors('maxFactCharacters')}"
              id="maxFactCharacters-error" data-error-for="maxFactCharacters">

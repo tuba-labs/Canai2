@@ -52,7 +52,8 @@ public record InvestigationKnowledge(MemoryService products, LessonService lesso
         final Optional<MemoryDbo> current = products.find(id);
         final MemoryDbo entry = MemoryDbo.draft(current.map(MemoryDbo::memoryId).orElse(id + ".md"),
             List.of(request.category()), request.summary(), request.content())
-            .toBuilder().entryId(id).build();
+            .toBuilder().entryId(id)
+            .forceFact(current.map(MemoryDbo::forceFact).orElse(false)).build();
         if (current.filter(entry::equals).isPresent()) {
           return;
         }

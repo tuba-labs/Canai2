@@ -9,6 +9,7 @@ export function bindKnowledgeText(editor, mutate) {
   const scope = editor.closest(".knowledge-review") ?? editor.form;
   const metrics = scope.querySelector("[data-fact-limit]");
   const factLimit = Number(metrics?.dataset.factLimit);
+  const forceFact = editor.form.elements.forceFact;
   const count = metrics?.querySelector("[data-knowledge-count]");
   const fact = metrics?.querySelector("[data-knowledge-fact]");
   const reference = metrics?.querySelector("[data-knowledge-reference]");
@@ -20,7 +21,8 @@ export function bindKnowledgeText(editor, mutate) {
     if (!metrics) return;
     const body = editor.value;
     const characters = Array.from(body).length;
-    const isFact = characters <= factLimit;
+    const forced = forceFact ? forceFact.checked : metrics.dataset.forceFact === "true";
+    const isFact = forced || characters <= factLimit;
     count.textContent = characters + (characters === 1 ? " character" : " characters");
     fact.hidden = !isFact;
     reference.hidden = isFact;
@@ -53,6 +55,7 @@ export function bindKnowledgeText(editor, mutate) {
     editor.form.addEventListener("reset", () => queueMicrotask(showPreview));
   }
 
+  forceFact?.addEventListener("change", showPreview);
   summaryInput?.addEventListener("input", showPreview);
   editor.addEventListener("input", showPreview);
   showPreview();

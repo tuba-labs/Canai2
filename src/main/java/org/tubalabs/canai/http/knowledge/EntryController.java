@@ -119,7 +119,7 @@ class EntryController {
       }
       final String key = current.map(MemoryDbo::memoryId).orElse(id + ".md");
       final MemoryDbo result = MemoryDbo.draft(key, names, form.summary().strip(), form.body())
-          .toBuilder().entryId(id).build();
+          .toBuilder().entryId(id).forceFact(form.forceFact()).build();
       catalog.saveReviewed(result, revision);
       redirect.addFlashAttribute("knowledgeNotice", "Entry saved.");
       if (createAnother) {

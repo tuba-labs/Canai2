@@ -105,7 +105,7 @@ function bindDecisions() {
     if (automaticSummary) fields.summary.value = defaultKnowledgeSummary(fields.body.value);
     const length = [...fields.body.value].length;
     const item = targets.get(mergeFields.disabled ? fields.entry.value : choiceValue(destination));
-    const format = item?.product ? (length <= Number(dialog.dataset.limit)
+    const format = item?.product ? (item.forceFact === "true" || length <= Number(dialog.dataset.limit)
       ? "Product fact" : "Product reference") : "Advisory Lesson";
     form.querySelector("output").textContent = length + " characters · " + format;
   }

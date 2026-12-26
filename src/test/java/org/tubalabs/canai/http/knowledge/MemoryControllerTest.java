@@ -668,7 +668,7 @@ class MemoryControllerTest {
     mvc.perform(post(path).session(session).param("token", token).param("category", "UI")
         .param("createAnother", "true").param("summary", "First").param("body", " "))
         .andExpect(status().isBadRequest())
-        .andExpect(model().attribute("draft", new KnowledgeForm("First", "", " ")));
+        .andExpect(model().attribute("draft", new KnowledgeForm("First", "", " ", false)));
     assertThat(catalog.getMemories()).isEmpty();
 
     final String next = path + "?category=UI&text=Unrelated";
@@ -678,13 +678,54 @@ class MemoryControllerTest {
         .andExpect(redirectedUrl(next)).andReturn();
     mvc.perform(get(next).session(session).flashAttrs(saved.getFlashMap()))
         .andExpect(status().isOk())
-        .andExpect(model().attribute("draft", new KnowledgeForm("", "UI", "")))
+        .andExpect(model().attribute("draft", new KnowledgeForm("", "UI", "", false)))
         .andExpect(content().string(containsString("Entry saved.")))
         .andExpect(content().string(containsString(">Create and new</button>")));
     mvc.perform(post(path).session(session).param("token", token).param("category", "UI")
         .param("body", "Second rule.")).andExpect(status().is3xxRedirection());
     assertThat(catalog.getMemories()).extracting(MemoryDbo::memory)
         .containsExactlyInAnyOrder("First rule.", "Second rule.");
+  }
+
+  @Test
+  void togglingForceFactChangesTheRevisionAndSurvivesReload(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    final BoardBaseDbo board = register(boards, "force-fact");
+    final String path = "/r/force-fact/knowledge";
+    final MemoryService catalog = knowledge.forBoard(board);
+    catalog.createCategory("UI");
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    final String body = "Long text. ".repeat(24);
+    mvc.perform(post(path + "/new").session(session).param("token", token)
+        .param("category", "UI").param("body", body).param("forceFact", "true"))
+        .andExpect(status().is3xxRedirection());
+    catalog.refresh();
+    final MemoryDbo forced = catalog.getMemories().iterator().next();
+    final String id = forced.entryId().toString();
+    assertThat(forced.forceFact()).isTrue();
+    assertThat(forced.memory()).isEqualTo(body);
+    final String checked = "name=\"forceFact\"[^>]*checked=\"checked\"";
+    final String html = mvc.perform(get(path).param("entry", id))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(html).containsPattern(checked).contains("data-knowledge-preview hidden");
+    mvc.perform(get(path)).andExpect(content().string(containsString("UI, Facts 1, References 0")));
+
+    mvc.perform(post(path).session(session).param("token", token)
+        .param("entry", id).param("revision", forced.revision())
+        .param("categories", "UI").param("body", body)).andExpect(status().is3xxRedirection());
+    catalog.refresh();
+    final MemoryDbo automatic = catalog.find(forced.entryId()).orElseThrow();
+    assertThat(automatic.forceFact()).isFalse();
+    assertThat(automatic.revision()).isNotEqualTo(forced.revision());
+    mvc.perform(get(path)).andExpect(content().string(containsString("UI, Facts 0, References 1")));
+    final String stale = mvc.perform(post(path).session(session).param("token", token)
+        .param("entry", id).param("revision", forced.revision()).param("forceFact", "true")
+        .param("categories", "UI").param("body", body)).andExpect(status().isConflict())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(stale).containsPattern(checked);
+    assertThat(catalog.find(forced.entryId())).contains(automatic);
   }
 
   @Test

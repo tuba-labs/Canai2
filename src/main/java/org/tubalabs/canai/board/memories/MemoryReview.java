@@ -61,7 +61,7 @@ public record MemoryReview(MemorySuggestionDbo suggestion, Optional<MemoryDbo> s
     final String filename = saved.map(MemoryDbo::memoryId).orElse(proposal.filename());
     final UUID id = saved.map(MemoryDbo::entryId).orElse(suggestion.entryId());
     return MemoryDbo.draft(filename, categories, resultSummary().orElse(""), body)
-        .toBuilder().entryId(id).build();
+        .toBuilder().entryId(id).forceFact(saved.map(MemoryDbo::forceFact).orElse(false)).build();
   }
 
   public Optional<String> resultSummary() {
