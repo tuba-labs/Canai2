@@ -94,9 +94,9 @@ class GitRemoteIT {
     run(root, "git", "clone", "--quiet", origin.toString(), source.toString());
     final GitRemote remote = new GitRemote(origin.toString(), Optional.empty(), Optional.empty());
     final GitBranchSetup setup = new GitBranchSetupCli();
-    assertThat(setup.heads(source, remote)).isEqualTo(Map.of("main", original));
+    assertThat(setup.list(source, remote).heads()).isEqualTo(Map.of("main", original));
     setup.create(source, remote, "main", original, Set.of("test", "rc"));
-    assertThat(setup.heads(source, remote))
+    assertThat(setup.list(source, remote).heads())
         .isEqualTo(Map.of("main", original, "test", original, "rc", original));
     assertThatThrownBy(() -> new GitPublication(source, remote)
         .create(Map.of("refs/heads/test", original))).isInstanceOf(IllegalArgumentException.class);
@@ -109,7 +109,7 @@ class GitRemoteIT {
         .create(Map.of("refs/heads/test", next, "refs/heads/other", next)))
         .isInstanceOf(GitCheckoutException.class);
     setup.create(source, remote, "main", next, Set.of("preview"));
-    assertThat(setup.heads(source, remote)).isEqualTo(
+    assertThat(setup.list(source, remote).heads()).isEqualTo(
         Map.of("main", next, "test", original, "rc", original, "preview", next));
     final GitDreamEvidence evidence = new GitDreamEvidence();
     assertThat(evidence.file(source, original, "README.md")).isTrue();

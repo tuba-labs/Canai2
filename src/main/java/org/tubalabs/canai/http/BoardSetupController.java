@@ -23,6 +23,7 @@ import org.tubalabs.canai.app.settings.BoardBranchSetup;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.settings.BranchPlan;
 import org.tubalabs.canai.board.BoardBranches;
+import org.tubalabs.canai.integration.git.GitBranchSetup.Listing;
 import org.tubalabs.canai.integration.git.GitCheckoutException;
 import org.tubalabs.canai.integration.github.GitHubAppException;
 
@@ -42,7 +43,11 @@ class BoardSetupController {
     final ModelAndView page = new ModelAndView("board/setup").addObject("board", board);
     try {
       final BoardBranches saved = settings.loadBranches(board);
-      final Map<String, String> heads = setup.heads(board);
+      final Listing listing = setup.list(board);
+      if (listing.emptyRemote()) {
+        return page.addObject("emptyRemote", true);
+      }
+      final Map<String, String> heads = listing.heads();
       if (heads.isEmpty()) {
         return page.addObject("problem", "Push an initial commit to a usable source branch, "
             + "then retry.");
@@ -61,6 +66,20 @@ class BoardSetupController {
     }
   }
 
+  @GetMapping("/initialize")
+  ModelAndView initialize(@PathVariable String id, HttpSession session,
+      RedirectAttributes redirect) throws IOException {
+    final BoardBaseDbo board = board(id);
+    try {
+      return preview(board, setup.reviewInitialization(board), session);
+    } catch (final IllegalArgumentException e) {
+      redirect.addFlashAttribute("setupError", e.getMessage());
+    } catch (final GitCheckoutException | GitHubAppException | IOException e) {
+      redirect.addFlashAttribute("setupError", ACCESS);
+    }
+    return new ModelAndView("redirect:/r/{id}/setup");
+  }
+
   @GetMapping("/review")
   ModelAndView review(@PathVariable String id, @RequestParam String testing,
       @RequestParam(defaultValue = "") String newTesting,
@@ -73,9 +92,7 @@ class BoardSetupController {
         throw new IllegalArgumentException("Choose existing branches from the list. "
             + "Use a new name only for a missing branch.");
       }
-      new SetupConfirmation(board, plan.confirmation(), plan).offer(session);
-      return new ModelAndView("board/setup-confirm").addObject("board", board)
-          .addObject("settingsToken", FormToken.forSession(session)).addObject("plan", plan);
+      return preview(board, plan, session);
     } catch (final IllegalArgumentException e) {
       redirect.addFlashAttribute("setupError", e.getMessage());
       redirect.addFlashAttribute("setupField", e instanceof BranchPlan.UnavailableSource
@@ -85,6 +102,12 @@ class BoardSetupController {
     }
     redirect.addFlashAttribute("branchDraft", new Selection(testing, newTesting, source));
     return new ModelAndView("redirect:/r/{id}/setup");
+  }
+
+  private ModelAndView preview(BoardBaseDbo board, BranchPlan plan, HttpSession session) {
+    new SetupConfirmation(board, plan.confirmation(), plan).offer(session);
+    return new ModelAndView("board/setup-confirm").addObject("board", board)
+        .addObject("settingsToken", FormToken.forSession(session)).addObject("plan", plan);
   }
 
   @PostMapping
@@ -103,13 +126,19 @@ class BoardSetupController {
     } catch (final IllegalArgumentException e) {
       redirect.addFlashAttribute("setupError", e.getMessage());
     } catch (final GitCheckoutException | GitHubAppException | IOException e) {
-      redirect.addFlashAttribute("setupError", "Could not confirm branch setup. Review the "
-          + "remote list before retrying. Check repository access, branch protection and "
-          + "write permission for new branches (GitHub Contents read and write).");
+      final String recovery = reviewed.filter(BranchPlan::initialize).isPresent()
+          ? "A push may have succeeded or another writer may have created branches. "
+              + "Refresh the remote list before trying again. If main and test exist, check their "
+              + "commits and select the existing test branch. You can resume on this board."
+          : "Review the remote list before retrying.";
+      redirect.addFlashAttribute("setupError", "Could not confirm branch setup. Check repository "
+          + "access, branch protection and write permission (GitHub Contents read and write). "
+          + recovery);
     }
-    reviewed.ifPresent(plan -> redirect.addFlashAttribute("branchDraft", plan.missing().isEmpty()
-        ? new Selection(plan.testing(), "", plan.source())
-        : new Selection("", plan.testing(), plan.source())));
+    reviewed.filter(plan -> !plan.initialize()).ifPresent(plan ->
+        redirect.addFlashAttribute("branchDraft", plan.missing().isEmpty()
+            ? new Selection(plan.testing(), "", plan.source())
+            : new Selection("", plan.testing(), plan.source())));
     return "redirect:/r/{id}/setup";
   }
 

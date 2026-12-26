@@ -10,7 +10,12 @@ import org.tubalabs.canai.board.BoardBranches;
 
 /** The exact creation request shown to the operator, retained only until confirmation. */
 public record BranchPlan(UUID confirmation, BoardBranches previous, String testing,
-                         String source, String commit, Set<String> missing) {
+                         String source, String commit, Set<String> missing, boolean initialize) {
+
+  static BranchPlan initial(BoardBranches previous) {
+    return new BranchPlan(UUID.randomUUID(), previous, "test", "main", "",
+        Set.of("main", "test"), true);
+  }
 
   static BranchPlan review(BoardBranches previous, Map<String, String> heads, String testing,
       String source) {
@@ -21,7 +26,7 @@ public record BranchPlan(UUID confirmation, BoardBranches previous, String testi
       throw new UnavailableSource();
     }
     return new BranchPlan(UUID.randomUUID(), previous, pair.testingBranch().orElseThrow(),
-        source, heads.getOrDefault(source, ""), missing);
+        source, heads.getOrDefault(source, ""), missing, false);
   }
 
   public static final class UnavailableSource extends IllegalArgumentException {

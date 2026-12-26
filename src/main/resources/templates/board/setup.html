@@ -9,11 +9,23 @@
   <h1>Configure Git branches</h1>
   <p class="board-form-error" role="alert" th:if="${setupError != null and (problem != null or setupField == null)}"
      th:text="${setupError}"></p>
-  <div th:if="${problem}">
-    <p class="board-form-error" role="alert" th:text="${problem}"></p>
-    <a class="secondary-action" th:href="@{/r/{id}/setup(id=${board.id})}">Retry</a>
+  <div class="board-form settings-shell settings-pane settings-editor"
+       th:if="${problem != null or emptyRemote == true}">
+    <section class="settings-group" th:if="${emptyRemote}">
+      <h2>This repository is empty</h2>
+      <p class="settings-note">Start with <strong>main</strong> and <strong>test</strong>.
+        You’ll review both branches before Canai creates them.</p>
+    </section>
+    <p class="board-form-error" role="alert" th:if="${problem}" th:text="${problem}"></p>
+    <div class="settings-actions">
+      <a class="secondary-action" th:href="@{/r/{id}/(id=${board.id})}">Finish later</a>
+      <a class="secondary-action" th:href="@{/r/{id}/setup(id=${board.id})}">Retry</a>
+      <a class="primary-action" th:if="${emptyRemote}"
+         th:href="@{/r/{id}/setup/initialize(id=${board.id})}">Initialize repository</a>
+    </div>
   </div>
-  <form class="board-form settings-shell settings-pane settings-editor" th:unless="${problem}"
+  <form class="board-form settings-shell settings-pane settings-editor"
+        th:unless="${problem != null or emptyRemote == true}"
         method="get" th:action="@{/r/{id}/setup/review(id=${board.id})}">
     <section class="settings-group">
       <h2>Remote branches</h2>

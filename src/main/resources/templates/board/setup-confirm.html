@@ -12,14 +12,27 @@
         th:action="@{/r/{id}/setup(id=${board.id})}">
     <input type="hidden" name="settingsToken" th:value="${settingsToken}">
     <input type="hidden" name="confirmation" th:value="${plan.confirmation}">
-    <section class="settings-group">
+    <section class="settings-group" th:if="${plan.initialize}">
+      <h2>Initialize repository</h2>
+      <p class="settings-note">Canai will create both remote branches at the same empty initial
+        commit. No files will be added.</p>
+      <dl class="settings-row">
+        <dt class="settings-label">Source branch</dt>
+        <dd><code th:text="${plan.source}"></code></dd>
+        <dt class="settings-label">Testing branch</dt>
+        <dd><code th:text="${plan.testing}"></code></dd>
+      </dl>
+      <p class="settings-note">If the connection drops, check the remote branches before
+        trying again. Resume from Board settings → General → Run setup wizard.</p>
+    </section>
+    <section class="settings-group" th:unless="${plan.initialize}">
       <h2>Branch selections</h2>
       <dl class="settings-row">
         <dt class="settings-label">Testing branch</dt>
         <dd th:text="|${plan.missing.contains(plan.testing) ? 'Create' : 'Use existing'} · ${plan.testing}|"></dd>
       </dl>
     </section>
-    <section class="settings-group" th:unless="${plan.missing.isEmpty()}">
+    <section class="settings-group" th:unless="${plan.initialize or plan.missing.isEmpty()}">
       <h2>Starting point for new branches</h2>
       <dl class="settings-row">
         <dt class="settings-label">Source branch</dt>
@@ -33,7 +46,8 @@
     <div class="settings-actions">
       <a class="secondary-action" th:href="@{/r/{id}/setup(id=${board.id})}">Back to branches</a>
       <button class="primary-action" type="submit"
-              th:text="${plan.missing.isEmpty() ? 'Save and continue' : 'Create and continue'}"></button>
+              th:text="${plan.initialize ? 'Confirm and initialize' :
+                (plan.missing.isEmpty() ? 'Save and continue' : 'Create and continue')}"></button>
     </div>
   </form>
 </main>
