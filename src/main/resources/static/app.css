@@ -576,6 +576,30 @@ main {
   place-items: center;
 }
 
+.page-error {
+  max-inline-size: 38rem;
+  margin-inline: auto;
+  padding-block: clamp(2rem, 22vh, 16rem);
+  font-size: 1.125rem;
+}
+.page-error .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  margin-bottom: 2rem;
+}
+.page-error .brand img { width: 2rem; }
+.page-error .error-reference {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem 1rem;
+  margin-block: .8rem 1.5rem;
+  font-size: 1rem;
+  color: var(--muted);
+}
+.page-error .error-reference strong { color: var(--error); }
+.page-error nav { flex-wrap: wrap; gap: .65rem; }
+
 h1 {
   margin-bottom: .75rem;
   font-size: clamp(1.5rem, 2vw, 2rem);

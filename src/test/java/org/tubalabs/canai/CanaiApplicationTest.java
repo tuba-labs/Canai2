@@ -27,15 +27,25 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestComponent;
+import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.web.embedded.jetty.JettyWebServer;
 import org.springframework.boot.web.server.WebServer;
 import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.config.ScheduledTaskHolder;
+import org.springframework.stereotype.Controller;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.util.HtmlUtils;
 import org.tubalabs.canai.app.restart.StandaloneShutdown;
 import org.tubalabs.canai.board.ticket.persistence.records.TicketDocument;
@@ -49,6 +59,7 @@ import org.tubalabs.canai.integration.path.PathToolManager;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = "canai.engine.enabled=true")
 @AutoConfigureMockMvc
+@Import(CanaiApplicationTest.BrokenPage.class)
 class CanaiApplicationTest {
   @TempDir
   static Path home;
@@ -72,6 +83,49 @@ class CanaiApplicationTest {
     final WebServer server = context.getWebServer();
     assertThat(server).isInstanceOf(JettyWebServer.class);
     assertThat(server.getPort()).isPositive();
+  }
+
+  @TestComponent
+  @Controller
+  static class BrokenPage {
+    @RequestMapping("/r/fixture/broken")
+    String render() {
+      return "broken-page";
+    }
+  }
+
+  @Test
+  void replacesEvenALateTemplateFailureWithACompletePage(@Autowired TestRestTemplate client) {
+    final HttpHeaders headers = new HttpHeaders();
+    headers.setAccept(List.of(MediaType.TEXT_HTML));
+    final HttpEntity<Void> request = new HttpEntity<>(headers);
+    final ResponseEntity<String> page = client.exchange("/r/fixture/broken?draft=private-value",
+        HttpMethod.GET, request, String.class);
+    assertThat(page.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+    assertThat(page.getBody()).contains("Canai couldn’t load this page", "HTTP 500",
+        "Try again", "href=\"/r/fixture/\"", "</html>")
+        .doesNotContain("partial content", "private-value", "broken-page", "Exception");
+    final ResponseEntity<String> write = client.exchange("/r/fixture/broken",
+        HttpMethod.POST, request, String.class);
+    assertThat(write.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+    assertThat(write.getBody()).contains("before submitting again").doesNotContain("Try again");
+  }
+
+  @Test
+  void showsMissingPagesAsHtmlOnlyForBrowsers(@Autowired TestRestTemplate client) {
+    final HttpHeaders headers = new HttpHeaders();
+    headers.setAccept(List.of(MediaType.TEXT_HTML));
+    final ResponseEntity<String> page = client.exchange("/missing-page", HttpMethod.GET,
+        new HttpEntity<>(headers), String.class);
+    assertThat(page.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(page.getBody()).contains("Page not found", "HTTP 404", "All boards")
+        .doesNotContain("Try again");
+    headers.setAccept(List.of(MediaType.APPLICATION_JSON));
+    final ResponseEntity<String> api = client.exchange("/missing-page", HttpMethod.GET,
+        new HttpEntity<>(headers), String.class);
+    assertThat(api.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(api.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_JSON);
+    assertThat(api.getBody()).contains("\"status\":404").doesNotContain("<html");
   }
 
   @Test

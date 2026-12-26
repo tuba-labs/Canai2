@@ -45,7 +45,7 @@ class BoardNavigation implements HandlerInterceptor, WebMvcConfigurer {
       return;
     }
     final String view = page.getViewName();
-    if (view == null || view.startsWith("redirect:")) {
+    if (view == null || view.startsWith("redirect:") || view.equals("error")) {
       return;
     }
     page.addObject("restart", RestartNotice.from(admission.status()));
