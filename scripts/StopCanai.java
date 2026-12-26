@@ -36,7 +36,8 @@ class StopCanai {
         if ("agent-check".equals(args[1])) {
           try {
             if (Boolean.TRUE.equals(server.invoke(agent, "forwardsBoardTools", null, null))
-                && Boolean.TRUE.equals(server.invoke(agent, "executionRequests", null, null))) {
+                && Boolean.TRUE.equals(server.invoke(agent, "executionRequests", null, null))
+                && Boolean.TRUE.equals(server.invoke(agent, "interactiveMcp", null, null))) {
               return;
             }
           } catch (ReflectionException missing) {

@@ -36,7 +36,7 @@ final class AgentHarnesses implements UnaryOperator<Harness> {
     private AgentClient client() {
       final AgentClient client = clients.getObject();
       if (!client.canLaunch()) {
-        throw new AgentException("Upgrade the agent before starting a new invocation.");
+        throw new AgentUpgradeRequired("new requests with board tools");
       }
       return client;
     }

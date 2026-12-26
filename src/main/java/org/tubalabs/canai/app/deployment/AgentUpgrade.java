@@ -47,9 +47,12 @@ public class AgentUpgrade {
     if (ProcessHandle.of(pid).filter(ProcessHandle::isAlive).isEmpty()) {
       return unavailable("Agent unavailable", "Check the agent process and agent-errors.log.");
     }
+    final boolean canLaunch;
     final boolean compatible;
     try {
-      compatible = client.orElseThrow().canLaunch();
+      final AgentClient agent = client.orElseThrow();
+      canLaunch = agent.canLaunch();
+      compatible = canLaunch && agent.supportsInteractiveMcp();
     } catch (final RuntimeException failure) {
       return unavailable("Agent check failed", "Check the local JMX connection and agent logs.");
     }
@@ -60,7 +63,10 @@ public class AgentUpgrade {
       if (!pending && deployments.busy()) {
         return unavailable(label, "Another deployment is underway.");
       }
-      return new Status(label, progress, !pending, pending);
+      final String detail = progress.isEmpty() && canLaunch && !compatible
+          ? "Upgrade the agent to enable investigation chat approvals. Ticket work can continue."
+          : progress;
+      return new Status(label, detail, !pending, pending);
     } catch (final IOException | RuntimeException failure) {
       return unavailable(label, INVALID);
     }

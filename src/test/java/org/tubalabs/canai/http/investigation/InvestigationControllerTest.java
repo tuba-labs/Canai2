@@ -325,6 +325,41 @@ class InvestigationControllerTest {
     verify(git).refresh(any(), any(), any(), any());
   }
 
+  @Test
+  void explainsMissingChatSupportAndAcceptsOneDecisionAfterUpgrade(
+      @Autowired RestartAdmission admission, @Autowired BoardSettingsManager settings,
+      @Autowired MockMvc mvc) throws Exception {
+    final AgentFixture service = new AgentFixture(registration.resolve("agent"), harness);
+    final AgentClient previous = service.withoutApprovals(admission, settings);
+    assertThat(previous.canLaunch()).isTrue();
+    when(harnesses.find("fixture")).thenReturn(Optional.of(service.remote(previous, harness)));
+    room.send(room.read().revision(), Kind.CHAT, "Check the calendar", List.of(), Optional.empty());
+    final Conversation failed = finished();
+    assertThat(failed.latest().orElseThrow().attempt().error().orElseThrow())
+        .contains("investigation chat approvals", "App settings", "Upgrade agent")
+        .doesNotContain("run log");
+    verify(harness, never()).start(any());
+
+    final AgentClient upgraded = service.connect(admission, settings);
+    when(harnesses.find("fixture")).thenReturn(Optional.of(service.remote(upgraded, harness)));
+    room.retry(failed.revision());
+    final Pending run = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(run).isNotNull();
+    assertThat(run.request().interactiveMcp()).isTrue();
+    final UUID key = UUID.randomUUID();
+    final List<Boolean> decisions = new ArrayList<>();
+    run.request().responseText().orElseThrow().approvals(
+        List.of(new McpApproval(key, "Calendar", "Add meeting", "")),
+        (id, allow) -> key.equals(id) && decisions.add(allow));
+    await().until(() -> !room.await(-1, -1).approvals().isEmpty());
+    mvc.perform(permission(session, key, "ALLOW_ONCE")).andExpect(status().isNoContent());
+    mvc.perform(permission(session, key, "ALLOW_ONCE")).andExpect(status().isConflict());
+    run.complete(ANSWER, thread);
+    assertThat(finished().latest().orElseThrow().answer()).contains("Read");
+    assertThat(decisions).containsExactly(true);
+    verify(harness).start(any());
+  }
+
   private Pending startManagedChat() throws Exception {
     room.send(room.read().revision(), Kind.CHAT, "What is open?", List.of(), Optional.empty());
     final Pending held = pending.poll(5, TimeUnit.SECONDS);

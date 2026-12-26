@@ -49,7 +49,13 @@ final class CodexServer {
   }
 
   Optional<HarnessResult> run(BufferedWriter log) throws IOException {
-    send(1, "initialize", Map.of("clientInfo", Map.of("name", "canai", "version", "1")));
+    final ObjectNode init = json.createObjectNode();
+    init.putObject("clientInfo").put("name", "canai").put("version", "1");
+    if (request.interactiveMcp()) {
+      // Codex requires this opt-in before accepting a granular approval policy.
+      init.putObject("capabilities").put("experimentalApi", true);
+    }
+    send(1, "initialize", init);
     if (reply(1).isEmpty()) {
       return Optional.empty();
     }
