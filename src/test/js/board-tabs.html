@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<link rel="stylesheet" href="/app.css">
+<header class="top">
+  <div class="top-inner">
+    <a class="brand" href="/">Canai</a>
+    <nav class="board-tabs" aria-label="Boards">
+      <div class="board-tab"><a href="/r/a/"><span class="board-name">Alpha</span><span data-counts="a"></span></a></div>
+      <div class="board-tab"><a href="/r/b/"><span class="board-name">Beta</span><span data-counts="b"></span></a></div>
+      <div class="board-tab"><a href="/r/c/"><span class="board-name">Gamma</span><span data-counts="c"></span></a></div>
+      <!-- controls -->
+  </div>
+</header>
+<output></output>
+<script type="module">
+const output = document.querySelector("output");
+const menu = document.querySelector("#board-tab-actions");
+const trigger = menu.previousElementSibling;
+const dialog = document.querySelector("dialog");
+const tabs = document.querySelector(".board-tabs");
+const visible = () => Array.from(tabs.querySelectorAll("[data-counts]"))
+  .filter(marker => marker.closest("a").offsetWidth).map(marker => marker.dataset.counts).join("");
+function check(ok, message) {
+  if (!ok) throw new Error(message);
+}
+function open(reorder) {
+  trigger.focus();
+  trigger.click();
+  check(menu.matches(":popover-open"), "Menu closed");
+  const first = menu.firstElementChild;
+  check(document.activeElement === first, "Menu focus");
+  if (reorder) first.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+  document.activeElement.click();
+  check(dialog.open && !menu.matches(":popover-open"), "Dialog failed to open");
+  check(dialog.scrollWidth <= dialog.clientWidth, "Dialog overflow");
+  return dialog.querySelectorAll("li");
+}
+function done() {
+  dialog.querySelector(".primary-action").click();
+}
+try {
+  document.querySelector(".board-name").textContent = "Long".repeat(30);
+  localStorage.setItem("canai.board.tabs", JSON.stringify([{ id: "gone" }, { id: "b" }]));
+  await import("/board-tab-menu.js");
+  check(visible() === "bac", "Existing order and new boards");
+  for (const theme of ["dark", "light"]) {
+    document.documentElement.dataset.theme = theme;
+    const rows = open(false);
+    check(rows[0].textContent.trim() === "Beta", "Board names");
+    rows.forEach(row => row.querySelector("input").click());
+    done();
+    check(!visible() && trigger.offsetWidth && tabs.querySelector(".board-add").pathname === "/boards/new",
+      "Recover from hiding all boards");
+    const order = open(true);
+    check(order[0].querySelector("[data-up]:disabled[title]") &&
+      order[2].querySelector("[data-down]:disabled[title]"), "Order limits");
+    order[0].querySelector("[data-down]").click();
+    check(document.activeElement.matches("[data-down]"), "Move focus");
+    done();
+    check(!visible(), "Moving revealed hidden tabs");
+    const changed = open(false);
+    check(!changed[0].querySelector("input").checked, "Lost hidden state");
+    changed.forEach(row => row.querySelector("input").click());
+    done();
+    check(visible() === "abc", "Restored order");
+    open(true)[1].querySelector("[data-up]").click();
+    done();
+    check(visible() === "bac", "Move up");
+    check(tabs.scrollWidth <= tabs.clientWidth, "Tab overflow");
+  }
+  open(false)[1].querySelector("input").click();
+  done();
+  const saved = JSON.parse(localStorage.getItem("canai.board.tabs"));
+  check(saved.map(entry => entry.id).join("") === "bac" && saved[1].hidden, "Saved settings");
+  open(true);
+  localStorage.removeItem("canai.board.tabs");
+  window.dispatchEvent(new StorageEvent("storage", { key: "canai.board.tabs" }));
+  check(visible() === "abc" && dialog.querySelector("li span").textContent.startsWith("Long"),
+    "Dialog stale after another tab reset preferences");
+  done();
+  output.textContent = "Passed";
+} catch (error) {
+  output.textContent = String(error);
+}
+</script>
+</html>

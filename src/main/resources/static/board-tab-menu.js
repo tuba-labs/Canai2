@@ -1,3 +1,8 @@
+import { setupBoardTabs } from "./board-tabs.js";
+
+const actions = document.getElementById("board-tab-actions");
+if (actions) setupBoardTabs(actions);
+
 function position(menu) {
   const button = menu.previousElementSibling.getBoundingClientRect();
   const { width, height } = menu.getBoundingClientRect();

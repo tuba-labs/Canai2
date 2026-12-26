@@ -24,6 +24,12 @@ function boardTemplate(name) {
 
 function fixture(posts, file, width) {
   let html = readFileSync(new URL(file, import.meta.url), "utf8");
+  if (file === "board-tabs.html") {
+    const layout = boardTemplate("../layout");
+    const controls = layout.slice(layout.indexOf('<div class="board-tab board-add-group"'),
+      layout.indexOf('<nav class="main-nav"')).replace('th:href="@{/boards/new}"', 'href="/boards/new"');
+    html = html.replace("<!-- controls -->", controls);
+  }
   if (file === "board-counts.html") {
     const tab = boardTemplate("../layout").match(/<div class="board-tab"[\s\S]*?<\/button>/)[0]
       .replace(/<img[\s\S]*?>/, "")
@@ -204,6 +210,11 @@ async function runBrowser(t, file, posts, width) {
 const options = { skip: browser ? false : "Set CHROME_BIN to Chrome, Chromium or Edge" };
 
 for (const width of [360, 1050]) {
+  test("board tabs keep visibility and order at " + width, options, async t => {
+    const stdout = await runBrowser(t, "board-tabs.html", [], width);
+    assert.match(stdout, /<output>Passed<\/output>/);
+  });
+
   test("board asterisk follows important events at " + width, options, async t => {
     const stdout = await runBrowser(t, "board-counts.html", [], width);
     assert.match(stdout, /<output>Passed<\/output>/);

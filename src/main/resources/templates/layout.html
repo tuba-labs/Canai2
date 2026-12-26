@@ -51,10 +51,39 @@
              th:href="@{/r/{id}/dashboard(id=${entry.id})}">Show dashboard</a>
         </div>
       </div>
-      <a class="board-add" th:href="@{/boards/new}" aria-label="Add board" title="Add board">
-        <span aria-hidden="true">+</span>
-      </a>
+      <div class="board-tab board-add-group">
+        <a class="board-add" th:href="@{/boards/new}" aria-label="Add board" title="Add board">
+          <span aria-hidden="true">+</span>
+        </a>
+        <button class="nav-icon" type="button" aria-label="Manage board tabs"
+                title="Manage board tabs" popovertarget="board-tab-actions" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M3 5h18M3 12h18M3 19h18"/>
+          </svg>
+        </button>
+        <div class="board-tab-menu" popover id="board-tab-actions" role="group"
+             aria-label="Manage board tabs">
+          <button type="button" aria-haspopup="dialog" autofocus>Hide or show boards</button>
+          <button type="button" aria-haspopup="dialog" data-order>Change board order</button>
+        </div>
+      </div>
     </nav>
+    <dialog id="board-tab-settings" aria-labelledby="board-tab-heading"
+            th:if="${boards != null && !boards.isEmpty()}">
+      <h2 id="board-tab-heading"></h2>
+      <p data-hint></p>
+      <ol></ol>
+      <template>
+        <li>
+          <label><input type="checkbox"><span></span></label>
+          <button type="button" class="secondary-action" data-up>↑</button>
+          <button type="button" class="secondary-action" data-down>↓</button>
+        </li>
+      </template>
+      <p role="status" hidden>Changes apply only to this page. Browser storage is unavailable.</p>
+      <button type="button" class="primary-action">Done</button>
+    </dialog>
     <nav class="main-nav" aria-label="Main navigation">
       <th:block th:if="${active == 'live' && board != null}">
         <button class="nav-icon" type="button" id="ticket-tooltip-toggle"
