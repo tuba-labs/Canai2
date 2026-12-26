@@ -656,6 +656,38 @@ class MemoryControllerTest {
   }
 
   @Test
+  void createsAnotherEntryWithABlankDraftAndTheSameFilters(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    final BoardBaseDbo board = register(boards, "another");
+    final MemoryService catalog = knowledge.forBoard(board);
+    catalog.createCategory("UI");
+    final String path = "/r/another/knowledge/new";
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    mvc.perform(post(path).session(session).param("token", token).param("category", "UI")
+        .param("createAnother", "true").param("summary", "First").param("body", " "))
+        .andExpect(status().isBadRequest())
+        .andExpect(model().attribute("draft", new KnowledgeForm("First", "", " ")));
+    assertThat(catalog.getMemories()).isEmpty();
+
+    final String next = path + "?category=UI&text=Unrelated";
+    final MvcResult saved = mvc.perform(post(path).session(session).param("token", token)
+        .param("category", "ui").param("text", "Unrelated").param("createAnother", "true")
+        .param("summary", "First").param("body", "First rule."))
+        .andExpect(redirectedUrl(next)).andReturn();
+    mvc.perform(get(next).session(session).flashAttrs(saved.getFlashMap()))
+        .andExpect(status().isOk())
+        .andExpect(model().attribute("draft", new KnowledgeForm("", "UI", "")))
+        .andExpect(content().string(containsString("Entry saved.")))
+        .andExpect(content().string(containsString(">Create and new</button>")));
+    mvc.perform(post(path).session(session).param("token", token).param("category", "UI")
+        .param("body", "Second rule.")).andExpect(status().is3xxRedirection());
+    assertThat(catalog.getMemories()).extracting(MemoryDbo::memory)
+        .containsExactlyInAnyOrder("First rule.", "Second rule.");
+  }
+
+  @Test
   void createsAndEditsAnEntryAndKeepsConcurrentDrafts(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
       throws Exception {
@@ -712,9 +744,9 @@ class MemoryControllerTest {
     final Path file = boards.boardCheckoutDirectory(board).resolve(CanaiDirectory.NAME)
         .resolve("memories").resolve(entry.memoryId());
     assertThat(Files.readString(file)).contains("Keep filters").doesNotContain("\"title\"");
-    mvc.perform(get(url).flashAttrs(created.getFlashMap()))
-        .andExpect(content().string(containsString("199 characters")))
-        .andExpect(content().string(containsString("Entry saved.")));
+    final String edit = mvc.perform(get(url).flashAttrs(created.getFlashMap()))
+        .andReturn().getResponse().getContentAsString();
+    assertThat(edit).contains("199 characters", "Entry saved.").doesNotContain("Create and new");
     mvc.perform(post(path).session(session).param("token", token)
         .param("entry", entry.entryId().toString()).param("revision", entry.revision())
         .param("summary", "Filter persistence")
