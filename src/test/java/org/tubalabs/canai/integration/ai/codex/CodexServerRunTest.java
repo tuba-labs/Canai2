@@ -4,6 +4,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -11,6 +12,7 @@ import static org.mockito.Mockito.RETURNS_SELF;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -36,6 +38,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.AgentException;
@@ -48,6 +51,7 @@ import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.HarnessSteering;
 import org.tubalabs.canai.integration.ai.HarnessSteering.Delivery;
 import org.tubalabs.canai.integration.ai.HarnessThread;
+import org.tubalabs.canai.integration.ai.McpApproval;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 
 class CodexServerRunTest {
@@ -63,6 +67,7 @@ class CodexServerRunTest {
   private Path response;
   private final CompletableFuture<HarnessSteering> input = new CompletableFuture<>();
   private final List<String> replies = new CopyOnWriteArrayList<>();
+  private final List<McpApproval> approved = new CopyOnWriteArrayList<>();
   private final StringWriter sent = new StringWriter();
 
   private HarnessRun start(String mode, Optional<UUID> thread) throws Exception {
@@ -72,6 +77,21 @@ class CodexServerRunTest {
         HarnessRequest.Access.READ_ONLY, update -> progress.add(update.message()),
         thread.map(id -> new HarnessThread(id, mode.startsWith("server-fork"))),
         Optional.of(new HarnessRequest.ResponseText() {
+          @Override
+          public boolean interactiveMcp() {
+            return "server-mcp".equals(mode);
+          }
+
+          @Override
+          public void approvals(List<McpApproval> pending, McpApproval.Decision decision) {
+            if (!pending.isEmpty()) {
+              final McpApproval prompt = pending.getFirst();
+              approved.add(prompt);
+              assertThat(decision.respond(prompt.id(), approved.size() != 2)).isTrue();
+              assertThat(decision.respond(prompt.id(), true)).isFalse();
+            }
+          }
+
           @Override
           public void append(String id, String delta) {
             deltas.add(id + ":" + delta);
@@ -131,6 +151,80 @@ class CodexServerRunTest {
     when(server.command()).thenReturn(List.of("fixture"));
     when(server.start()).thenReturn(child);
     return server;
+  }
+
+  @Test
+  void onlyLiveConfirmationsCanReplyAndNoApprovalToolsStaySilent() throws Exception {
+    final CodexStdio rpc = mock(CodexStdio.class);
+    final HarnessRequest.ResponseText listener = mock(HarnessRequest.ResponseText.class);
+    final CodexApprovals pending = new CodexApprovals(rpc, listener, THREAD, "current");
+    final JsonNode started = json.readTree("""
+        {"method":"item/started","params":{"threadId":"%s","turnId":"current",
+        "item":{"type":"mcpToolCall","id":"sync","server":"notes","tool":"add"}}}
+        """.formatted(THREAD));
+    pending.observe(started);
+    verifyNoInteractions(rpc, listener);
+    final String form = """
+        {"id":55,"method":"mcpServer/elicitation/request","params":{"threadId":"%s",
+        "serverName":"notes","mode":"form","message":"Save draft?",
+        "requestedSchema":{"type":"object","properties":{"confirm":{"type":"boolean"}}}}}
+        """.formatted(THREAD);
+    assertThat(pending.request(json.readTree(form.replace("boolean", "string")))).isFalse();
+    assertThat(pending.request(json.readTree(form.replace("confirm", "password")))).isFalse();
+    assertThat(pending.request(json.readTree(form.replace("form", "url")))).isFalse();
+    assertThat(pending.request(json.readTree(form.replace("notes", "other")))).isFalse();
+    assertThat(pending.request(json.readTree(form))).isTrue();
+    final ArgumentCaptor<McpApproval.Decision> handler =
+        ArgumentCaptor.forClass(McpApproval.Decision.class);
+    final ArgumentCaptor<List<McpApproval>> prompts = ArgumentCaptor.captor();
+    verify(listener).approvals(prompts.capture(), handler.capture());
+    final McpApproval prompt = prompts.getValue().getFirst();
+    assertThat(prompt.tool()).isEqualTo("notes · add");
+    pending.observe(json.readTree("""
+        {"method":"serverRequest/resolved","params":{"threadId":"%s","requestId":55}}
+        """.formatted(THREAD)));
+    verify(listener).approvals(eq(List.of()), any());
+    assertThat(handler.getValue().respond(prompt.id(), true)).isFalse();
+    verifyNoInteractions(rpc);
+    pending.close();
+  }
+
+  @Test
+  void scopedMcpDecisionsContinueOneReadOnlyTurn() throws Exception {
+    final HarnessRun run = start("server-mcp", Optional.empty());
+    assertThat(HarnessRun.await(run, Duration.ofSeconds(8)).response()).contains("final");
+    assertThat(approved).extracting(McpApproval::tool)
+        .containsExactly("ElevenLabs · generate", "calendar", "ElevenLabs · generate");
+    assertThat(approved.getLast().cost()).isEqualTo("3 credits");
+    assertThat(approved.getLast().toString()).doesNotContain("private");
+    assertThat(approved.getFirst().action()).isEqualTo("Generate one chant?");
+    assertThat(approved.getFirst().cost()).isEqualTo("10 credits");
+    final List<String> requests = Files.readAllLines(root.resolve("logs/requests"));
+    assertThat(requests).hasSize(8);
+    for (final String line : requests.subList(2, 4)) {
+      final JsonNode params = json.readTree(line).path("params");
+      assertThat(params.path("approvalsReviewer").asText()).isEqualTo("user");
+      assertThat(params.at("/approvalPolicy/granular")).isEqualTo(json.readTree("""
+          {"sandbox_approval":false,"rules":false,"request_permissions":false,
+          "skill_approval":false,"mcp_elicitations":true}
+          """));
+    }
+    assertThat(json.readTree(requests.get(2)).at("/params/sandbox").asText()).isEqualTo("read-only");
+    assertThat(json.readTree(requests.get(3)).at("/params/sandboxPolicy")).isEqualTo(
+        json.readTree("{\"type\":\"readOnly\",\"networkAccess\":false}"));
+    assertThat(json.readTree(requests.get(4))).isEqualTo(json.readTree("""
+        {"id":8,"result":{"answers":{"permission":{"answers":["Accept"]}}}}
+        """));
+    assertThat(json.readTree(requests.get(5))).isEqualTo(json.readTree("""
+        {"id":"save","result":{"action":"decline"}}
+        """));
+    assertThat(json.readTree(requests.get(6))).isEqualTo(json.readTree("""
+        {"id":"app","result":{"action":"accept","content":{}}}
+        """));
+    assertThat(json.readTree(requests.get(7)).has("error")).isTrue();
+    assertThat(response).doesNotExist();
+    assertThat(Files.readString(root.resolve("logs/stderr.log"))).isEmpty();
+    assertThat(Files.readString(root.resolve("logs/stdout.jsonl"))).doesNotContain("private");
   }
 
   @ParameterizedTest

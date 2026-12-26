@@ -2,6 +2,9 @@ package org.tubalabs.canai.app.investigation;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import lombok.extern.slf4j.Slf4j;
@@ -15,6 +18,7 @@ import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessRequest.ResponseText;
 import org.tubalabs.canai.integration.ai.HarnessSteering;
 import org.tubalabs.canai.integration.ai.HarnessSteering.Delivery;
+import org.tubalabs.canai.integration.ai.McpApproval;
 
 /** One chat attempt. Serialize callbacks with snapshots, Stop and completion in its room. */
 @Slf4j
@@ -26,6 +30,42 @@ final class LiveDiscussion implements ResponseText {
   private HarnessSteering channel;
   private CompletableFuture<Delivery> pending;
   private boolean closed;
+  private final Set<UUID> decided = new HashSet<>();
+  private List<McpApproval> prompts = List.of();
+  private McpApproval.Decision handler;
+
+  @Override
+  public boolean interactiveMcp() {
+    return true;
+  }
+
+  @Override
+  public void approvals(List<McpApproval> pending, McpApproval.Decision decision) {
+    synchronized (room) {
+      if (!closed) {
+        handler = decision;
+        final List<McpApproval> current = pending.stream()
+            .filter(prompt -> !decided.contains(prompt.id())).toList();
+        if (!current.equals(prompts)) {
+          prompts = current;
+          room.liveChanged();
+        }
+      }
+    }
+  }
+
+  List<McpApproval> approvals() {
+    return prompts;
+  }
+
+  boolean decide(UUID key, boolean allow) {
+    if (closed || prompts.stream().noneMatch(prompt -> key.equals(prompt.id()))) {
+      return false;
+    }
+    decided.add(key);
+    approvals(prompts, handler);
+    return handler.respond(key, allow);
+  }
 
   LiveDiscussion(InvestigationRoom room, InvestigationLive history, Turn turn) {
     this.room = room;
@@ -88,6 +128,11 @@ final class LiveDiscussion implements ResponseText {
 
   void close() {
     closed = true;
+    handler = null;
+    if (!prompts.isEmpty()) {
+      prompts = List.of();
+      room.liveChanged();
+    }
     channel = null;
     if (pending != null) {
       pending.complete(Delivery.UNCONFIRMED);
@@ -122,7 +167,7 @@ final class LiveDiscussion implements ResponseText {
   private static boolean safe(String text, int limit) {
     return !text.isBlank() && text.length() <= limit
         && text.codePoints().noneMatch(Character::isISOControl)
-        && text.equals(EvidenceText.safe(text));
+        && text.equals(EvidenceText.safe(text)) && text.equals(TemporaryDownloads.preview(text));
   }
 
   private boolean save(UUID id, Kind kind, String text, Integer percent) {

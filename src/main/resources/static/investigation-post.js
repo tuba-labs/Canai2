@@ -27,6 +27,7 @@ function submissionMessage(action, body) {
   if (action === "messages" && body.has("interview")) return "Submitting ticket request…";
   return {
     "reject-suggestion": "Rejecting ticket suggestion…", "undo-rejection": "Restoring ticket suggestion…",
+    permission: "Sending tool decision…",
     promote: "Registering tickets…",
     messages: "Sending message…", steer: "Sending message…",
     draft: "Requesting drafts…", retry: "Requesting retry…", stop: "Stopping investigation…",

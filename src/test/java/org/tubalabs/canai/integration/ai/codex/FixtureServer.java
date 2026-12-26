@@ -36,7 +36,11 @@ final class FixtureServer {
       return;
     }
     send("{\"id\":42,\"result\":{\"thread\":{\"id\":\"other\"}}}");
-    final String policy = mode.equals("server-write-steer")
+    final String policy = mode.equals("server-mcp")
+        ? "\"approvalPolicy\":{\"granular\":{\"mcp_elicitations\":true,\"rules\":false,"
+            + "\"sandbox_approval\":false,\"request_permissions\":false,\"skill_approval\":false}},"
+            + "\"approvalsReviewer\":\"user\",\"sandbox\":{\"type\":\"readOnly\"},"
+        : mode.equals("server-write-steer")
         ? "\"approvalPolicy\":\"on-request\",\"approvalsReviewer\":\"auto_review\","
             + "\"sandbox\":{\"type\":\"workspaceWrite\"},"
         : "\"approvalPolicy\":\"never\",\"sandbox\":{\"type\":\"readOnly\"},";
@@ -63,6 +67,9 @@ final class FixtureServer {
     if (mode.endsWith("-steer")) {
       steer();
     }
+    if (mode.equals("server-mcp")) {
+      permissions();
+    }
     messages(mode);
     if (mode.equals("server-cancel") || mode.equals("server-stuck")) {
       read();
@@ -80,6 +87,41 @@ final class FixtureServer {
     while (input.readLine() != null) {
       throw new IOException("Unexpected extra request");
     }
+  }
+
+  private void permissions() throws IOException {
+    event("item/started", SCOPE, "\"item\":{\"type\":\"mcpToolCall\",\"id\":\"sound\","
+        + "\"server\":\"ElevenLabs\",\"tool\":\"generate\"}");
+    final String connector = """
+        {"method":"item/tool/requestUserInput","id":8,"params":{%s,"itemId":"sound",\
+        "questions":[{"id":"permission","question":"Generate one chant?","cost":"10 credits",\
+        "options":[{"label":"Accept"},{"label":"Decline"},{"label":"Cancel"}]}]}}
+        """.formatted(SCOPE).strip();
+    send(connector);
+    send(connector);
+    if (!read().contains("\"Accept\"")) {
+      throw new IOException("Expected one approval");
+    }
+    send("""
+        {"method":"mcpServer/elicitation/request","id":"save","params":{%s,"mode":"form",\
+        "serverName":"calendar","message":"Add an appointment?",\
+        "requestedSchema":{"type":"object","properties":{}}}}
+        """.formatted(SCOPE).strip());
+    if (!read().contains("\"decline\"")) {
+      throw new IOException("Calendar action must not run");
+    }
+    send("""
+        {"method":"mcpServer/elicitation/request","id":"app","params":{%s,"mode":"form",\
+        "serverName":"codex_apps","message":"Generate one chant?",\
+        "_meta":{"connector_name":"ElevenLabs","tool_name":"generate","persist":"session",\
+        "tool_params":{"credits":3,"token":"private"}},\
+        "requestedSchema":{"type":"object","properties":{}}}}
+        """.formatted(SCOPE).strip());
+    read();
+    send("{\"method\":\"item/commandExecution/requestApproval\",\"id\":9,\"params\":{"
+        + SCOPE + "}}");
+    read();
+    System.err.println("https://audio.example/file?sig=private");
   }
 
   private void compact(String mode) throws IOException {

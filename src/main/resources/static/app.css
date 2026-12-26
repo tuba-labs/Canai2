@@ -923,6 +923,16 @@ h1 {
 }
 @keyframes typing { 50% { opacity: .15; } }
 #typing { overflow-wrap: anywhere; }
+#tool-permission {
+  border-block-start: 1px solid var(--line);
+  padding-block: .6rem;
+  overflow-wrap: anywhere;
+  min-height: 0;
+  max-height: 35vh;
+  overflow: auto;
+}
+#tool-permission p { white-space: pre-wrap; margin: .35rem 0; }
+#tool-permission small { color: var(--muted); display: block; margin-bottom: .5rem; }
 #chat-error { margin: 0; }
 #history, .advice-history { display: grid; gap: 1.4rem; grid-template-columns: minmax(0, 1fr); }
 :is(#history, .advice-history) article { overflow-wrap: anywhere; }

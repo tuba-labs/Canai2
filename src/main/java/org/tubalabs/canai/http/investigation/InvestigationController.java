@@ -354,6 +354,30 @@ class InvestigationController {
     }
   }
 
+  @GetMapping("/{key}/provider/{link}")
+  ResponseEntity<Void> provider(@ModelAttribute("board") BoardBaseDbo board,
+      @PathVariable UUID key, @PathVariable UUID link) throws IOException {
+    final InvestigationRoom room = access.room(board, key);
+    room.read();
+    return ResponseEntity.status(HttpStatus.FOUND)
+        .location(room.providerLink(link).orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.GONE, "Temporary download expired.")))
+        .header(HttpHeaders.CACHE_CONTROL, "no-store")
+        .header("Referrer-Policy", "no-referrer").build();
+  }
+
+  enum ToolDecision {
+    ALLOW_ONCE, DECLINE
+  }
+
+  @PostMapping("/{key}/permission")
+  ResponseEntity<Void> permission(@ModelAttribute("board") BoardBaseDbo board,
+      @PathVariable UUID key, @RequestParam UUID request, @RequestParam ToolDecision decision)
+      throws IOException {
+    access.room(board, key).decideMcp(request, decision == ToolDecision.ALLOW_ONCE);
+    return ResponseEntity.noContent().build();
+  }
+
   @PostMapping("/{key}/steer")
   ResponseEntity<String> steer(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @RequestParam String revision, @RequestParam UUID submission,

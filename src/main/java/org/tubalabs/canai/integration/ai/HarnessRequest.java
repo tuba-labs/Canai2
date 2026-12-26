@@ -1,6 +1,7 @@
 package org.tubalabs.canai.integration.ai;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -121,6 +122,11 @@ public record HarnessRequest(
     this(choice, prompt, workspace, runDirectory, Access.READ_ONLY);
   }
 
+  public boolean interactiveMcp() {
+    return access == Access.READ_ONLY && operation == Operation.PROMPT
+        && responseText.filter(ResponseText::interactiveMcp).isPresent();
+  }
+
   public Optional<Path> reportDirectory() {
     return operation.hasReportDirectory()
         ? Optional.of(reportDirectory(runDirectory)) : Optional.empty();
@@ -146,6 +152,13 @@ public record HarnessRequest(
   @FunctionalInterface
   public interface ResponseText {
     void append(String messageId, String delta);
+
+    default boolean interactiveMcp() {
+      return false;
+    }
+
+    default void approvals(List<McpApproval> pending, McpApproval.Decision decision) {
+    }
 
     default void steering(HarnessSteering steering) {
     }

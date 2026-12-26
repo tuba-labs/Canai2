@@ -182,12 +182,16 @@ public class CodexHarness implements Harness {
           .orElseGet(() -> request.mcp().map(cli::appServer).orElseGet(cli::appServer));
       final Binary binary = Binary.of(server);
       final Process process = server.directory(request.workspace().toFile())
-          .redirectError(files.stderr().toFile()).start();
+          .redirectError(request.interactiveMcp() ? ProcessBuilder.Redirect.DISCARD
+              : ProcessBuilder.Redirect.to(files.stderr().toFile())).start();
       final Optional<CodexMedia> media = request.media()
           .map(sink -> new CodexMedia(models.home(), sink, files.prompt()));
       final CodexTurnUsage usage = new CodexTurnUsage(inherited.isPresent());
       final CodexServerRun.Exec fallback = () -> {
         withoutCompaction = binary;
+        if (request.interactiveMcp()) {
+          throw new AgentException("Investigation chat requires Codex app server support.");
+        }
         if (request.operation() == Operation.COMPACT) {
           throw new AgentException("This Codex version does not support native compaction.");
         }

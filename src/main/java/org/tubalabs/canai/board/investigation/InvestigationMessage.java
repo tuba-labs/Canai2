@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import lombok.Builder;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryService;
@@ -12,6 +13,7 @@ import org.tubalabs.canai.board.ticket.input.InterviewResults;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 
 /** An omitted selection keeps the previous choice. An explicit empty selection clears it. */
+@Builder(toBuilder = true)
 public record InvestigationMessage(Kind kind, String text, List<TicketAttachmentUpload> uploads,
                                    Optional<EngineChoice> initialEngine,
                                    Optional<List<String>> categories,

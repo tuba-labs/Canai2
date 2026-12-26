@@ -78,7 +78,7 @@ public class InvestigationRunner {
 
   record Updates(Consumer<HarnessProgress> progress, HarnessRequest.ResponseText responseText,
                  Runnable discard, PreparationTimer timer, Optional<InvestigationResume> resume,
-                 Runnable handoverReady) {
+                 Runnable handoverReady, TemporaryDownloads downloads) {
   }
 
   public boolean canCompact(Conversation chat) {
@@ -289,7 +289,7 @@ public class InvestigationRunner {
                 rendered.contextRevision(), attempt);
         session.close();
         final UUID id = record(store, latest, rendered, result, thread, fork, outputs,
-            Optional.of(session));
+            Optional.of(session), updates.downloads());
         outputs.close();
         if (!session.downloadsOnly()) {
           session.save(editing, result);
@@ -304,7 +304,8 @@ public class InvestigationRunner {
       result = runs.converse(board, harness, request, updates.discard(), started,
           rendered.contextRevision(), attempt(board, chat, choice, rendered.type().name()));
     }
-    return record(store, latest, rendered, result, thread, fork, outputs, Optional.empty());
+    return record(store, latest, rendered, result, thread, fork, outputs, Optional.empty(),
+        updates.downloads());
   }
 
   private Optional<KnowledgeVersion> knowledge(BoardBaseDbo board, Conversation chat,
@@ -319,7 +320,7 @@ public class InvestigationRunner {
 
   private UUID record(InvestigationStore store, Conversation.Turn latest, RenderedPrompt rendered,
       HarnessResult result, Optional<HarnessThread> thread, boolean fork, AttemptExports outputs,
-      Optional<ProposalSession> session) throws IOException {
+      Optional<ProposalSession> session, TemporaryDownloads downloads) throws IOException {
     final TurnDbo turn = latest.message();
     final PromptReply reply;
     try {
@@ -328,15 +329,18 @@ public class InvestigationRunner {
       store.exchanges().recordUsage(turn, result);
       throw invalid;
     }
-    store.exchanges().record(turn, result);
+    final HarnessResult saved = reply instanceof PromptReply.Answer && turn.kind() == Kind.CHAT
+        ? downloads.protect(result) : result;
+    final PromptReply safe = saved == result ? reply : rendered.validateReply(saved.response());
+    store.exchanges().record(turn, saved);
     final UUID id = result.threadId().orElseThrow(() -> new AgentException("Missing session."));
     if (thread.isPresent() && thread.get().id().equals(id) == fork) {
       throw new AgentException("Unexpected session returned by the investigation engine.");
     }
     if (session.isPresent()) {
-      session.get().accept(reply);
+      session.get().accept(safe);
     }
-    if (reply instanceof PromptReply.Answer answer && !answer.files().isEmpty()) {
+    if (safe instanceof PromptReply.Answer answer && !answer.files().isEmpty()) {
       store.answerFiles(latest, session.orElseThrow().files(answer.files()), outputs);
     }
     return id;

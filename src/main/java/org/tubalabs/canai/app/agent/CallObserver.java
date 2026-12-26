@@ -35,6 +35,10 @@ final class CallObserver {
     final AgentServiceMBean api = client.service();
     final CallEvents.Update update = AgentJson.decode(api.events(client.owner(), id, offset),
         CallEvents.Update.class);
+    request.responseText().filter(HarnessRequest.ResponseText::interactiveMcp)
+        .ifPresent(listener -> listener.approvals(
+            update.approvals() == null ? List.of() : update.approvals(),
+            (key, allow) -> api.decideMcp(client.owner(), id, key.toString(), allow)));
     if (!connected && run.listening()) {
       connected = true;
       request.responseText().ifPresent(listener -> listener.steering(steering(run)));

@@ -1,22 +1,31 @@
 package org.tubalabs.canai.app.agent;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.tubalabs.canai.integration.ai.HarnessMedia;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessSteering;
+import org.tubalabs.canai.integration.ai.McpApproval;
 
 /** Bounded, in-memory stream retained until collection. Only unconsumed text crosses JMX. */
 @RequiredArgsConstructor
 final class CallEvents implements HarnessRequest.ResponseText, HarnessMedia {
   private final int limit;
   private final SteeringChannel steering;
+  private final boolean interactive;
+  private final Set<UUID> decided = new HashSet<>();
+  private List<McpApproval> approvals = List.of();
+  private McpApproval.Decision decision;
   private final List<String> formats = new ArrayList<>();
   private final List<byte[]> files = new ArrayList<>();
   private final StringBuilder preview = new StringBuilder();
@@ -26,7 +35,32 @@ final class CallEvents implements HarnessRequest.ResponseText, HarnessMedia {
   private HarnessProgress progress;
 
   record Update(String key, String text, int next, Optional<HarnessProgress> progress,
-                List<String> formats) {
+                List<String> formats, @JsonInclude(JsonInclude.Include.NON_EMPTY)
+                List<McpApproval> approvals) {
+  }
+
+  @Override
+  public boolean interactiveMcp() {
+    return interactive;
+  }
+
+  @Override
+  public synchronized void approvals(List<McpApproval> pending, McpApproval.Decision handler) {
+    approvals = pending.stream().filter(item -> !decided.contains(item.id())).toList();
+    decision = handler;
+  }
+
+  boolean decide(UUID id, boolean allow) {
+    final McpApproval.Decision handler;
+    synchronized (this) {
+      if (approvals.stream().noneMatch(item -> item.id().equals(id))) {
+        return false;
+      }
+      decided.add(id);
+      approvals = approvals.stream().filter(item -> !item.id().equals(id)).toList();
+      handler = decision;
+    }
+    return handler != null && handler.respond(id, allow);
   }
 
   synchronized void progress(HarnessProgress value) {
@@ -46,7 +80,7 @@ final class CallEvents implements HarnessRequest.ResponseText, HarnessMedia {
   synchronized Update read(int offset) {
     final int start = Math.clamp(offset - base, 0, preview.length());
     final Update update = new Update(key, preview.substring(start), base + preview.length(),
-        Optional.ofNullable(progress), List.copyOf(formats));
+        Optional.ofNullable(progress), List.copyOf(formats), approvals);
     progress = null;
     return update;
   }

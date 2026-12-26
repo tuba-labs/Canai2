@@ -91,6 +91,11 @@ public final class AgentClient {
   }
 
   AgentObservation open(HarnessRequest request, Duration timeout) {
+    if (request.interactiveMcp()
+        && (request.continuation() == null || !request.continuation().attach())
+        && !supported(api::interactiveMcp)) {
+      throw new AgentException("Upgrade the agent to support investigation permissions.");
+    }
     final CallRequest call = CallRequest.of(request, timeout);
     final UUID id = call.run().id();
     final String endpoint = request.mcp().map(link -> link.endpoint().toString()).orElse("");
