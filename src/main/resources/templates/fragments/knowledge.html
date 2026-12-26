@@ -72,6 +72,7 @@
     <label class="settings-label" for="knowledge-summary">Summary</label>
     <div class="settings-control">
       <textarea id="knowledge-summary" name="summary" rows="2" th:required="${advice}"
+                th:autofocus="${creating == true and knowledgeNotice != null}"
                 th:attr="aria-invalid=${field == 'summary'},aria-describedby=${field == 'summary' ? 'summary-help knowledge-error' : 'summary-help'}">
 [[${draft.summary()}]]</textarea>
       <p class="settings-note" id="summary-help" th:text="${advice ? 'Helps agents decide when to use this advice.'
@@ -106,6 +107,8 @@
   </th:block>
   <div class="settings-actions">
     <button class="primary-action" type="submit" th:text="${submitLabel}"></button>
+    <button class="secondary-action" type="submit" name="createAnother" value="true"
+            th:if="${creating == true and !advice}">Create and new</button>
   </div>
 </form>
 

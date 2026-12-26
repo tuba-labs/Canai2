@@ -79,10 +79,12 @@ class EntryController {
   @PostMapping("/new")
   ModelAndView create(@PathVariable("id") String id, HttpSession session,
       RedirectAttributes redirect, @RequestParam("token") String token,
+      @RequestParam(name = "createAnother", defaultValue = "false") boolean createAnother,
       @ModelAttribute KnowledgeForm form, @ModelAttribute KnowledgeFilter filter)
       throws IOException {
     FormToken.require(session, token, "Reopen the new entry form.");
-    return save(page.board(id), session, redirect, form, Optional.empty(), "", filter);
+    return save(page.board(id), session, redirect, form, Optional.empty(), "", filter,
+        createAnother);
   }
 
   @PostMapping
@@ -91,11 +93,12 @@ class EntryController {
       @RequestParam("revision") String revision, @ModelAttribute KnowledgeForm form,
       @ModelAttribute KnowledgeFilter filter) throws IOException {
     FormToken.require(session, token, "Reopen the entry.");
-    return save(page.board(id), session, redirect, form, Optional.of(entry), revision, filter);
+    return save(page.board(id), session, redirect, form, Optional.of(entry), revision, filter, false);
   }
 
   private ModelAndView save(BoardBaseDbo board, HttpSession session, RedirectAttributes redirect,
-      KnowledgeForm form, Optional<UUID> entry, String revision, KnowledgeFilter filter) {
+      KnowledgeForm form, Optional<UUID> entry, String revision, KnowledgeFilter filter,
+      boolean createAnother) {
     final UUID id = entry.orElseGet(UUID::randomUUID);
     final boolean creating = entry.isEmpty();
     try {
@@ -118,6 +121,11 @@ class EntryController {
       final MemoryDbo result = MemoryDbo.draft(key, names, form.summary().strip(), form.body())
           .toBuilder().entryId(id).build();
       catalog.saveReviewed(result, revision);
+      redirect.addFlashAttribute("knowledgeNotice", "Entry saved.");
+      if (createAnother) {
+        resolved.redirect(redirect);
+        return new ModelAndView("redirect:/r/{id}/knowledge/new");
+      }
       redirect.addAttribute("entry", id);
       resolved.afterSave(redirect, names, result.memorySummary(), result.memory());
     } catch (final KnowledgeForm.Invalid e) {
@@ -134,7 +142,6 @@ class EntryController {
       return KnowledgePage.error(view, HttpStatus.INTERNAL_SERVER_ERROR,
           "Could not save the entry.").addObject("draft", form);
     }
-    redirect.addFlashAttribute("knowledgeNotice", "Entry saved.");
     return new ModelAndView("redirect:/r/{id}/knowledge");
   }
 }
