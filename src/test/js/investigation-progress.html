@@ -12,6 +12,7 @@
       <input name="automatic" type="checkbox"><input id="ticket-maximum" name="maximum">
       <input name="interview" type="radio" value="SINGLE" checked>
       <input name="interview" type="radio" value="BREAKDOWN">
+      <p id="sequential-help" hidden></p>
       <p id="registration-hint"></p><button value="suggest">Suggest</button>
     </form>
   </dialog>
@@ -46,7 +47,10 @@
   };
   q("#source-category").remove();
   q("#chat-message").parentElement.classList.add("markdown-workspace");
-  await import("/investigation.js");
+  await import("/investigation.js").catch(error => {
+    q("output").textContent = error.message;
+    throw error;
+  });
   const field = q("#chat-message");
   const send = q("#send");
   const bar = q("#chat-progress");
@@ -60,7 +64,7 @@
     const before = writes.length;
     send.click();
     await wait(200);
-    check(modal()?.ariaLabel === "Sending message…" && field.readOnly && send.disabled
+    check(modal()?.ariaLabel === "Sending message…" && field.readOnly && send.disabled && send.title.includes("Sending")
       && modal().querySelector("progress:indeterminate")?.ariaLabel
       && modal().querySelector("[role=status]") && !q(".request-progress")
       && (bar.hidden || getComputedStyle(bar).visibility === "hidden")
@@ -95,10 +99,10 @@
   window.dispatchEvent(new Event("online"));
   await wait(200);
   check(!modal() && !q("#chat-unconfirmed").hidden && field.value === "More context"
-    && send.disabled && !bar.hidden && writes.length === 3 && !q(".request-progress"),
+    && send.disabled && send.title.includes("I’ve checked") && !bar.hidden && writes.length === 3 && !q(".request-progress"),
     "Uncertain steering must wait for review without replay");
   q("#chat-unconfirmed button").click();
-  check(!send.disabled && writes.length === 3 && document.activeElement === field,
+  check(!send.disabled && !send.title && writes.length === 3 && document.activeElement === field,
     "Review must return to the draft without sending");
   q("output").textContent = "Passed";
 </script>

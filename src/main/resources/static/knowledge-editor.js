@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { bindKnowledgeText } from "./knowledge-text.js";
 import { bindEntryFilter } from "./entry-filter.js";
 import { attachmentId } from "./ticket-attachments.js";
@@ -67,7 +68,7 @@ if (discovery) {
   panel.hidden = false;
   discovery.onclick = async () => {
     if (discovery.disabled) return;
-    discovery.disabled = true;
+    disableFor(discovery, "Discovery is already running.");
     review.hidden = true;
     message.textContent = "";
     const { token, category, categoryId } = editor.elements;
@@ -93,7 +94,7 @@ if (discovery) {
       message.textContent = "Could not confirm discovery. Check Proposed before trying again.";
       review.hidden = false;
     } finally {
-      discovery.disabled = false;
+      disableFor(discovery);
       discovery.focus();
     }
   };

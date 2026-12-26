@@ -64,7 +64,8 @@
         <td>
           <div class="proposal-state">—</div>
           <button type="button" class="proposal-investigate" th:disabled="${knowledgeDisabled}"
-                  title="Open a read-only investigation in a new tab">Investigate</button>
+                  th:title="${knowledgeDisabled ? 'Enable Knowledge on this board first.'
+                    : 'Open a read-only investigation in a new tab'}">Investigate</button>
         </td>
         <td>
           <button class="proposal-edit" th:aria-label="|Review proposal ${item.sequence()}|" th:title="${review.individual() ? 'Review individually' : 'Review and edit'}">
@@ -97,7 +98,8 @@
   </form>
   <dialog id="proposal-detail">
     <button class="proposal-close" aria-label="Close">×</button>
-    <fieldset class="read-only-knowledge" th:disabled="${knowledgeDisabled}"></fieldset>
+    <fieldset class="read-only-knowledge" th:title="${knowledgeDisabled ? 'Enable Knowledge on this board to make changes.' : null}"
+              th:disabled="${knowledgeDisabled}"></fieldset>
     <p class="settings-note" data-staging th:unless="${knowledgeDisabled}">Decisions are staged until you apply them.</p>
   </dialog>
   <dialog id="proposal-rewrite" th:unless="${knowledgeDisabled}">

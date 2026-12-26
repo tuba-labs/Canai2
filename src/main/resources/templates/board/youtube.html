@@ -115,7 +115,8 @@
             and complete Google sign-in in the same browser. Once enabled, automatic uploads continue
             after you close the browser.
           </p>
-          <p><button class="primary-action" type="submit" th:disabled="${client == null}"
+          <p><button class="primary-action" type="submit" th:title="${client == null ? 'Save the Google client first.' : null}"
+                     th:disabled="${client == null}"
                      th:attr="aria-describedby=${localSignIn ? 'local-sign-in' : null}">Connect YouTube channel</button></p>
           <p class="settings-note" th:if="${client == null}">Save the Google client above first.</p>
         </div>
@@ -196,7 +197,8 @@
             corrections, using these settings and article links without further review.</label>
           <p id="consent-help" class="settings-note">Use only for work you have permission to share. Resuming also
             sends queued recordings with their original settings.</p>
-          <p><button class="primary-action" type="submit" th:disabled="${!youtube.blog}">Save and enable uploads</button></p>
+          <p><button class="primary-action" type="submit" th:title="${!youtube.blog ? 'Enable blog publishing before enabling uploads.' : null}"
+                     th:disabled="${!youtube.blog}">Save and enable uploads</button></p>
         </div>
       </div>
     </form>

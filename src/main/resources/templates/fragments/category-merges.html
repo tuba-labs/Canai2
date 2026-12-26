@@ -5,7 +5,8 @@
   <form class="knowledge-filter" method="post" id="category-discovery"
         data-submit-progress="Comparing categories…"
         th:action="@{/r/{id}/knowledge/merges/discover(id=${board.id})}">
-    <button type="submit" class="secondary-action" th:disabled="${!canDiscover}">Discover equivalent categories</button>
+    <button type="submit" class="secondary-action" th:title="${!canDiscover ? 'Add at least two categories to run discovery.' : null}"
+            th:disabled="${!canDiscover}">Discover equivalent categories</button>
     <input type="hidden" name="token" th:value="${token}">
     <span class="settings-note" th:if="${canDiscover}">This comparison sends suggestions here for your approval. Dreaming has separate automatic merge settings.</span>
     <span class="settings-note" th:unless="${canDiscover}">Add at least two categories to run discovery.</span>

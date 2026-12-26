@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { element, button } from "./investigation-review.js";
 import { filterContext } from "./investigation-filter.js";
 import { withProgress } from "./request-progress.js";
@@ -174,7 +175,7 @@ export function contextPicker(page, text) {
       }
     },
     busy(value) {
-      open.disabled = value;
+      disableFor(open, value && "Wait for your message to finish sending.");
       labels.inert = value;
     },
     finish() {

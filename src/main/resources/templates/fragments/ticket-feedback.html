@@ -160,7 +160,8 @@
       <input type="hidden" name="ticketToken" th:value="${ticketToken}">
       <input type="hidden" name="version" th:value="${editorVersion}">
       <label th:replace="~{fragments/recovery :: confirm}"></label>
-      <button type="submit" th:class="${invalid.correctable ? 'secondary-action' : 'primary-action'}" th:if="${recoveryStatus == null || recoveryStatus.confirmation.isPresent()}" th:disabled="${actions.retryQueued}"
+      <button type="submit" th:class="${invalid.correctable ? 'secondary-action' : 'primary-action'}" th:if="${recoveryStatus == null || recoveryStatus.confirmation.isPresent()}" th:title="${actions.retryQueued ? 'A retry is already queued.' : null}"
+              th:disabled="${actions.retryQueued}"
               th:text="${actions.retryQueued ? 'Retry queued' : 'Retry'}"></button>
     </form>
     <form method="post" th:if="${actions.archive}"
@@ -314,7 +315,8 @@
     </button>
     <label th:replace="~{fragments/recovery :: confirm}"></label>
     <button type="submit" th:if="${recoveryStatus == null || recoveryStatus.confirmation.isPresent()}" th:class="${actions.rework ? 'secondary-action' : 'primary-action'}"
-            th:disabled="${actions.retryQueued}"
+            th:title="${actions.retryQueued ? 'A retry is already queued.' : null}"
+              th:disabled="${actions.retryQueued}"
             th:text="${actions.retryQueued ? 'Retry queued' : 'Retry'}"></button>
     <th:block th:replace="~{fragments/ticket-feedback :: copyDiagnostic}"></th:block>
   </form>
@@ -569,7 +571,7 @@
         <div class="composer-actions">
           <input type="file" multiple hidden id="picker">
           <button id="attach" type="button" class="secondary-action">Attach files</button>
-          <button type="submit" id="comment-action" class="primary-action"
+          <button type="submit" id="comment-action" class="primary-action" aria-describedby="conversation-state"
                   th:disabled="${!feedback.canComment}"
                   th:text="${feedback.canComment ? 'Add comment' : 'Send'}"></button>
         </div>

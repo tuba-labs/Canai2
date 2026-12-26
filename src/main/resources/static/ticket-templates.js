@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { confirmRemoval } from "./dialogs.js";
 import { choiceValue, renderAdaptiveChoice } from "./single-choice.js";
 
@@ -10,9 +11,13 @@ for (const name of ["priority", "scope", "ready", "skipDesign", "aiTests"]) {
 }
 
 function inclusion(toggle) {
-  toggle.closest(".settings-row").querySelector("fieldset").disabled = !toggle.checked;
+  const fields = toggle.closest(".settings-row").querySelector("fieldset");
+  fields.disabled = !toggle.checked;
+  if (fields.disabled) fields.title = "Include this field in the template to edit it.";
+  else fields.removeAttribute("title");
 }
 for (const toggle of form.querySelectorAll("[name=included]")) {
+  inclusion(toggle);
   toggle.onchange = () => inclusion(toggle);
 }
 function warning() {
@@ -43,7 +48,7 @@ form.addEventListener("submit", () => {
 const remove = form.querySelector("[data-delete-template]");
 if (remove) {
   const savedName = document.querySelector('.template-list a[aria-current="page"]')?.textContent;
-  if (savedName) remove.disabled = false;
+  disableFor(remove, !savedName && "Choose a saved template to delete.");
   let confirmed = false;
   form.addEventListener("submit", async event => {
     if (event.submitter !== remove || confirmed) return;

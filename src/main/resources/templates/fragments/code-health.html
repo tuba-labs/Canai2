@@ -17,7 +17,8 @@
               th:action="@{/r/{id}/settings/health/run(id=${board.id})}">
           <input type="hidden" name="settingsToken" th:value="${settingsToken}">
           <input type="hidden" name="resume" th:if="${healthTicket != null}" th:value="${healthTicket.version}">
-          <button class="secondary-action" type="submit" th:disabled="${knowledgeDisabled}"
+          <button class="secondary-action" type="submit" th:title="${knowledgeDisabled ? 'Enable Knowledge to run reviews.' : null}"
+                  th:disabled="${knowledgeDisabled}"
                   th:text="${healthTicket == null ? 'Run Code health now' : 'Continue review'}"></button>
         </form>
         <p class="settings-note" th:if="${knowledgeDisabled}">Enable Knowledge to resume reviews.</p>

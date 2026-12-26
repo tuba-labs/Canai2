@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { button, element } from "./investigation-review.js";
 import { beginRequest } from "./request-progress.js";
 import { openDialog } from "./dialogs.js";
@@ -140,7 +141,7 @@ export function knowledgeRequest({ exchange, saveRequest }, post) {
       () => decide("APPROVE"), "primary-action");
     const propose = button("Add to proposed", () => decide("PROPOSE"), "secondary-action");
     const overwrite = button("Overwrite…", async () => {
-      overwrite.disabled = true;
+      disableFor(overwrite, "Loading existing entries…");
       alert.textContent = "";
       const finish = beginRequest();
       try {
@@ -167,7 +168,7 @@ export function knowledgeRequest({ exchange, saveRequest }, post) {
         alert.textContent = "Could not load existing entries. Reopen the request to try again.";
       } finally {
         finish();
-        overwrite.disabled = false;
+        disableFor(overwrite);
       }
     }, "secondary-action");
     actions.append(button("Reject", () => decide("REJECT"), "secondary-action review-reject"),
@@ -215,13 +216,14 @@ function chooseTarget(section, entries, decide, back) {
     if (target) decide("OVERWRITE", { target: target.id, expected: target.revision });
   });
   confirm.className = "primary-action";
-  confirm.disabled = true;
+  const promptTitle = "Choose an entry to overwrite.";
+  disableFor(confirm, promptTitle);
   actions.append(button("Back", back, "secondary-action"), confirm);
   section.replaceChildren(label, select, current, actions);
   const targets = renderAdaptiveChoice(select);
   targets.onchange = () => {
     const entry = selected();
-    confirm.disabled = !entry;
+    disableFor(confirm, !entry && promptTitle);
     current.replaceChildren();
     if (!entry) return;
     current.append(element("h3", entry.summary), element("pre", entry.content),

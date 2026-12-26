@@ -8,7 +8,7 @@ test("announcement warnings use saved publishing consent and keep destination ed
   const publicUrl = { value: "", defaultValue: "" };
   const field = value => ({ value, closest: () => ({}) });
   const delivery = { querySelector: () => ({}) };
-  const button = Object.assign(new EventTarget(), { disabled: true });
+  const button = Object.assign(new EventTarget(), { disabled: true, dataset: {}, removeAttribute(name) { delete this[name]; } });
   const dialog = Object.assign(new EventTarget(), { querySelector: () => new EventTarget() });
   const notice = {};
   const homepage = Object.assign(new EventTarget(), {
@@ -89,9 +89,11 @@ test("announcement warnings use saved publishing consent and keep destination ed
   assert.equal(warning.hidden, true);
   assert.equal(draft.checked, true);
   assert.equal(button.disabled, false);
+  assert.ok(!button.title);
 
   publishBlog.checked = false;
   form.dispatchEvent(new Event("input"));
+  assert.match(button.title, /Save publishing settings/);
   assert.equal(status.textContent, "Unsaved changes");
   publishBlog.checked = true;
   form.dispatchEvent(new Event("input"));
@@ -99,6 +101,7 @@ test("announcement warnings use saved publishing consent and keep destination ed
   publishBlog.checked = false;
   form.dispatchEvent(new CustomEvent("canai-saved", { detail: new URLSearchParams() }));
   assert.equal(button.disabled, true);
+  assert.match(button.title, /Enable integrated publishing/);
   assert.equal(saved.hidden, false);
   assert.equal(warning.hidden, false);
   draft.checked = false;

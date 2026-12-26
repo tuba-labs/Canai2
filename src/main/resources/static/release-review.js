@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { watchView } from "./live-view.js";
 import { displayRead } from "./board-updates.js";
 
@@ -5,6 +6,14 @@ import { displayRead } from "./board-updates.js";
 const review = document.getElementById("release-review");
 const start = document.querySelector("#ticket-editor [name=start]");
 let refreshing = false;
+
+function updateStart(panel) {
+  if (start) disableFor(start, panel.dataset.blocked === "true" &&
+    (panel.dataset.activeRelease === "true" ? "A release is already active."
+      : "Resolve the blocking tickets before releasing."));
+}
+
+updateStart(review);
 
 const url = new URL(review.dataset.url, location.href);
 const board = url.pathname.split("/r/").pop().split("/")[0];
@@ -21,7 +30,8 @@ function display(html) {
     if (focus) Array.from(review.querySelectorAll("a")).find(a => a.href === focus)?.focus();
   }
   review.dataset.blocked = next.dataset.blocked;
-  if (start) start.disabled = next.dataset.blocked === "true";
+  review.dataset.activeRelease = next.dataset.activeRelease;
+  updateStart(review);
 }
 
 async function refresh() {

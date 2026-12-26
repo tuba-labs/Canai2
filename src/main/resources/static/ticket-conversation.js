@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { conversationHistory, conversationFiles } from "./conversation.js";
 import { displayRead } from "./board-updates.js";
 import { diagrams } from "./investigation-review.js";
@@ -17,7 +18,7 @@ const pending = new Map();
 const chat = conversationHistory(history, composer.action.replace(/comments$/, "attachments/"), warn);
 let current, revision, draft, refreshId = 0, timer;
 let sending = false;
-let offline = false;
+let offline = "";
 
 function warn(message) {
   error.hidden = !message;
@@ -31,19 +32,24 @@ function changed() {
 
 function controls() {
   const running = current?.running;
-  action.disabled = sending || offline || frozen() || !current || (running && !current.exchange);
-  if (!current) {
-    status.textContent = "Checking whether the AI is listening…";
-    return;
+  if (current) {
+    byId("comments-tab").textContent = running ? "AI steering comments" : "Comments";
+    action.textContent = running ? "Send" : "Add comment";
   }
-  byId("comments-tab").textContent = running ? "AI steering comments" : "Comments";
-  action.textContent = running ? "Send" : "Add comment";
-  if (sending) status.textContent = "Waiting for delivery confirmation…";
-  else if (offline) status.textContent = "Reconnecting. Your draft stays here.";
-  else if (!running) status.textContent = "Comments are saved on this ticket.";
-  else if (current.exchange) status.textContent = current.stage
-      + " · AI listening. Delivery confirms receipt only.";
-  else status.textContent = ["DESIGNING", "IMPLEMENTING"].includes(current.stage)
+  const reason = deliveryBlock();
+  disableFor(action, reason);
+  status.textContent = reason || (running
+    ? current.stage + " · AI listening. Delivery confirms receipt only."
+    : "Comments are saved on this ticket.");
+}
+
+function deliveryBlock() {
+  if (sending) return "Waiting for delivery confirmation…";
+  if (offline) return offline;
+  if (frozen()) return "Reconnecting. Your draft stays here.";
+  if (!current) return "Checking whether the AI is listening…";
+  if (!current.running || current.exchange) return "";
+  return ["DESIGNING", "IMPLEMENTING"].includes(current.stage)
       ? "No AI is listening yet. Send will be available during a supported live attempt."
       : "Live input is unavailable at this stage. You can steer Design, Implementation and Test feature.";
 }
@@ -80,20 +86,18 @@ async function refresh() {
     if (revision) params.set("known", revision);
     const response = await displayRead(url + "?" + params, 8000);
     if (!response) {
-      offline = true;
+      offline = "Refresh the board to check the conversation. Your draft stays here.";
       controls();
-      status.textContent = "Refresh the board to check the conversation. Your draft stays here.";
       return;
     }
     const view = await response.json();
     if (id !== refreshId) return;
-    offline = false;
+    offline = "";
     display(view);
   } catch {
     if (id === refreshId) {
-      offline = true;
+      offline = "Live updates unavailable. Reconnecting…";
       controls();
-      status.textContent = "Live updates unavailable. Reconnecting…";
     }
   } finally {
     if (id === refreshId) timer = setTimeout(refresh, panel.hidden ? 5000 : 1500);

@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { answerField, requireComment } from "./answer-field.js";
 import { investigationImage } from "./image-viewer.js";
 
@@ -111,13 +112,18 @@ export function interviewComposer(composer, updateActions, post) {
     if (confirm(message)) post("end-interview");
   };
 
-  function controls(locked) {
+  function controls(reason) {
     previous.hidden = !index;
-    previous.disabled = locked;
+    disableFor(previous, reason);
     if (!interview) return;
-    area.inert = locked;
+    area.inert = Boolean(reason);
     send.hidden ||= !steps.length;
-    send.disabled ||= !steps.length || missingAnswer(steps[index]);
+    if (!send.disabled) {
+      disableFor(send, !steps.length ? "Waiting for interview questions."
+        : missingAnswer(steps[index]) && (steps[index].text.trim()
+          ? "Explain your choice in the comment or skip this question."
+          : "Answer this question or select No answer."));
+    }
   }
 
   function missingAnswer(step) {

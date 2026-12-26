@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { clearFieldError } from "./field-errors.js";
 import { openDialog } from "./dialogs.js";
 import { beginModal } from "./modal-progress.js";
@@ -95,7 +96,11 @@ let confirmation;
 function updateHomepage() {
   const available = form.elements.publishBlog.defaultChecked && !form.elements.integrate;
   const changed = values() !== baseline;
-  create.disabled = review.disabled = busy || !available || changed;
+  const reason = busy ? "Homepage setup is in progress."
+    : !available ? "Enable integrated publishing and save the settings first."
+    : changed && "Save publishing settings first.";
+  disableFor(create, reason);
+  disableFor(review, reason);
   download.hidden = changed;
   homepage.querySelector("#homepage-save").hidden = !changed;
   homepage.querySelector("#homepage-enable").hidden = available;

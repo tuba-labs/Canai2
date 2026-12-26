@@ -57,7 +57,10 @@
   const board = document.querySelector("main");
   setupTicketSelection(board)(board);
   const boxes = board.querySelectorAll("[name=selected]");
+  const ready = board.querySelector("[value=READY]");
+  if (!ready.disabled || !ready.title.includes("Select")) throw new Error("Missing selection hint");
   boxes[0].click();
+  if (ready.disabled || ready.title) throw new Error("Stale selection hint");
   boxes[2].click();
   board.querySelector("summary").click();
   await save(board.querySelector("[value=READY]"));

@@ -27,7 +27,8 @@
           <form class="ticket-feedback-actions" method="post" data-submit-progress="Starting check…"
                 th:action="@{/r/{id}/problems/check(id=${board.id})}">
             <input type="hidden" name="settingsToken" th:value="${settingsToken}">
-            <button class="primary-action" type="submit" th:disabled="${scanning}">Check now</button>
+            <button class="primary-action" type="submit" th:title="${scanning ? 'A check is already in progress.' : null}"
+                    th:disabled="${scanning}">Check now</button>
             <a th:href="@{/r/{id}/settings#caching(id=${board.id})}">Board cache settings</a>
             <a th:href="@{/settings#caching}">App intervals</a>
           </form>

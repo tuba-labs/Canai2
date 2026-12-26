@@ -3,6 +3,7 @@ import test from "node:test";
 import { bindAdvice } from "../../main/resources/static/advice-chat.js";
 
 class Element {
+  dataset = {};
   children = [];
   value = "";
   hidden = false;
@@ -60,6 +61,7 @@ test("only sends advice fields, resumes polling on reopen and isolates questions
   assert.equal(first.fields.progress.value, 0);
   assert.match(first.fields["[data-status]"].textContent, /Reading.*0%/);
   assert.ok(first.send.disabled);
+  assert.match(first.send.title, /current reply/);
   await first.node.toggle(false);
   assert.equal(requests.length, 1);
   assert.equal(first.input.value, "Why?");
@@ -68,6 +70,7 @@ test("only sends advice fields, resumes polling on reopen and isolates questions
   assert.equal(first.rows.children[1].children[1].innerHTML, "<p>Advice</p>");
   await second.node.toggle(true);
   assert.equal(second.rows.children.length, 0);
+  assert.ok(!first.send.title);
   await first.send.onclick();
   assert.equal(first.rows.children[3].children[1].textContent, "Unavailable");
   assert.deepEqual(requests, ["Explain this question", "Why?"].map((message, i) => ({
@@ -92,6 +95,7 @@ test("an uncertain send is never replayed and a superseded blocker disables advi
   await chat.fields["[data-reload]"].onclick();
   assert.match(chat.fields["[role=alert]"].textContent, /no longer current/);
   assert.ok(chat.send.disabled);
+  assert.match(chat.send.title, /no longer current/);
   await chat.send.onclick();
   assert.equal(sends, 1);
 });

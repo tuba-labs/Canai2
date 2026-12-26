@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { bindPeriod, rejectedPeriod, selectionParams } from "./dashboard-period.js";
 import { choiceValue, renderAdaptiveChoice, renderSegments } from "./single-choice.js";
 import { charts, ranking } from "./dashboard-charts.js";
@@ -226,8 +227,8 @@ function display() {
   byId("results").hidden = empty;
   byId("status").textContent = !empty ? "" : snapshot.incomplete ? "Usage data unavailable."
       : "No AI usage recorded for this selection. Skill measurements and test timings unavailable.";
+  disableFor(byId("export"), empty && byId("status").textContent);
   if (empty) return;
-  byId("export").disabled = false;
   totals(t);
   charts(snapshot);
   for (const id of ["tools", "internal", "skills"]) ranking(byId(id), snapshot[id]);
@@ -242,7 +243,7 @@ async function refresh() {
   const params = selectionParams();
   const controller = new AbortController();
   request = controller;
-  byId("export").disabled = true;
+  disableFor(byId("export"), params ? "Loading usage…" : "Choose a valid period to export.");
   byId("results").hidden = true;
   byId("dreaming").hidden = true;
   byId("recommendations").hidden = true;
@@ -257,7 +258,10 @@ async function refresh() {
   try {
     const response = await fetch(url + "/snapshot?" + params, {signal: controller.signal, cache: "no-store"});
     if (controller.signal.aborted) return;
-    if (response.status === 400) return rejectedPeriod(params);
+    if (response.status === 400) {
+      disableFor(byId("export"), "Choose a valid period to export.");
+      return rejectedPeriod(params);
+    }
     if (!response.ok) throw Error();
     const next = await response.json();
     if (request !== controller) return;
@@ -267,6 +271,7 @@ async function refresh() {
   } catch {
     if (controller.signal.aborted) return;
     byId("status").textContent = "Usage unavailable. Press Refresh to retry.";
+    disableFor(byId("export"), byId("status").textContent);
   } finally {
     finish();
   }

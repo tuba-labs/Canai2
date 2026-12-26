@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 const byId = id => document.getElementById(id);
 const table = byId("test-table");
 const headers = table.querySelectorAll("button");
@@ -30,8 +31,8 @@ function page(offset) {
     }
   }
   byId("test-pages").hidden = rows.length <= pageSize;
-  byId("test-previous").disabled = start === 0;
-  byId("test-next").disabled = start + pageSize >= rows.length;
+  disableFor(byId("test-previous"), start === 0 && "Already on the first page.");
+  disableFor(byId("test-next"), start + pageSize >= rows.length && "Already on the last page.");
   byId("test-range").textContent = (start + 1) + "–" + Math.min(start + pageSize, rows.length)
       + " of " + numeric.format(rows.length);
   byId("test-scroll").scrollTop = 0;

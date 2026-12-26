@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { mutate } from "./restart.js";
 for (const editor of document.querySelectorAll("[data-markdown-editor]")) {
   const source = editor.querySelector("textarea");
@@ -70,7 +71,7 @@ for (const editor of document.querySelectorAll("[data-markdown-editor]")) {
     source.hidden = showingPreview;
     toggle.setAttribute("aria-pressed", String(showingPreview));
     for (const button of formatButtons) {
-      button.disabled = showingPreview;
+      disableFor(button, showingPreview && "Close Preview to format the text.");
     }
     if (showingPreview) {
       renderPreview();

@@ -1,3 +1,4 @@
+import { disableFor } from "./button-state.js";
 import { mutate } from "./restart.js";
 import { confirmRemoval } from "./dialogs.js";
 import { revealError, showFieldError } from "./field-errors.js";
@@ -88,8 +89,8 @@ function navigate(run) {
     else for (const input of select.elements) input.checked = input.value === name;
     groups.forEach(row => row.hidden = row !== group);
     items.forEach(row => row.hidden = row !== article);
-    previous.disabled = index === 0;
-    next.disabled = index === items.length - 1;
+    disableFor(previous, index === 0 && "This is the first finding.");
+    disableFor(next, index === items.length - 1 && "This is the last finding.");
     run.querySelector("[data-position]").textContent = (index + 1) + " of " + items.length;
     remember(article.id);
     if (updateHash) history.replaceState(null, "", "#" + article.id);
@@ -163,7 +164,7 @@ function rewrite(panel) {
 
   request.onclick = async () => {
     before = snapshot();
-    request.disabled = true;
+    disableFor(request, "Rewriting the finding…");
     preview.hidden = true;
     status.textContent = "Rewriting…";
     try {
@@ -184,7 +185,7 @@ function rewrite(panel) {
     } catch {
       status.textContent = "Rewrite unavailable. Your draft is unchanged.";
     } finally {
-      request.disabled = false;
+      disableFor(request);
     }
   };
   panel.querySelector("[data-apply]").onclick = () => {

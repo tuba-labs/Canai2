@@ -122,7 +122,11 @@
             <input type="hidden" name="destination" th:value="${view.destination.id}">
             <input type="hidden" name="revision" th:value="${view.revision}">
             <button type="submit" class="primary-action" name="choice" value="TEST"
-                    th:disabled="${matrixError != null or review == null or !review.canTest(view.trustAllDevices)}">Send test</button>
+                    th:with="reason=${matrixError != null or review == null ? 'Refresh the room after resolving the connection issue.'
+                      : (review.canTest(view.trustAllDevices) ? null
+                      : (review.encrypted ? 'Refresh the device list and resolve outstanding key or trust issues.'
+                      : 'This room requires encryption or permission for unencrypted delivery.'))}"
+                    th:title="${reason}" th:disabled="${reason != null}">Send test</button>
             <p class="settings-note" th:if="${matrixError != null}">Refresh after resolving the issue to check the room again.</p>
             <p class="settings-note" th:if="${lastTest != null and !lastTest.isEmpty()}" th:text="|Last test · ${lastTest}|"></p>
           </form>

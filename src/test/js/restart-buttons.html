@@ -33,6 +33,7 @@
         : new Response(null, { status: 503 });
       await poll();
     }
+    const { disableFor } = await import("/button-state.js");
     await import("/restart.js");
     const ai = document.querySelector("#ticket-rewrite");
     const save = document.querySelector("#save");
@@ -56,6 +57,8 @@
       "Focused submit button explains restart");
     check(ai.title === save.title && deploy.title === save.title, "Restart takes precedence");
 
+    disableFor(ai, "Waiting for a draft");
+    check(ai.title === save.title, "Restart still takes precedence after a local change");
     const copy = ai.cloneNode(true);
     ai.replaceWith(copy);
     const retry = document.createElement("button");
@@ -70,6 +73,8 @@
     await status(null);
     check(save.title.includes("reconnect") && copy.title === save.title, "Connection lost");
     await status("NORMAL");
+    check(copy.title === "Waiting for a draft", "Latest local reason restored after restart");
+    disableFor(copy);
     copy.click();
     check(clicks === 2 && copy.title === "Rewrite draft" && !retry.hasAttribute("title"),
       "Cloned and inserted actions restored");
