@@ -86,7 +86,7 @@
              th:with="release=${activeRelease.releaseCandidate.orElseThrow()},
                       phase=${activeRelease.ticketSubState.orElseThrow().name()}">
       <div>
-        <details th:replace="~{fragments/tickets :: ticketMenu(${activeRelease})}"></details>
+        <details th:replace="~{fragments/tickets :: ticketMenu(${activeRelease}, null)}"></details>
         <h2><a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${activeRelease.id.value})}"
                th:text="${activeRelease.title}"></a></h2>
         <p id="release-phase" role="status" th:switch="${phase}">

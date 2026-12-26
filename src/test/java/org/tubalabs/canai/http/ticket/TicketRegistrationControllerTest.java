@@ -2415,11 +2415,16 @@ class TicketRegistrationControllerTest {
     when(workers.activeTickets("pause")).thenReturn(Set.of(id));
     when(pauses.controls("pause")).thenReturn(Map.of(id, new TicketPauses.Control(request.id(),
         false)));
-    for (final String page : List.of(board, detail)) {
-      mvc.perform(get(page).session(session)).andExpect(status().isOk())
-          .andExpect(content().string(containsString(detail + "/run/pause")))
-          .andExpect(content().string(containsString(">Stop</button>")));
-    }
+    final String cards = mvc.perform(get(board).session(session)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    final String editor = mvc.perform(get(detail).session(session)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(cards).containsOnlyOnce(detail + "/run/pause")
+        .containsSubsequence("id=\"menu-" + id + "\"", "Investigate this ticket",
+            detail + "/run/pause", ">Stop</button>", "</details>", "<h3>");
+    assertThat(editor).containsOnlyOnce(detail + "/run/pause")
+        .containsSubsequence("Read-only details", "class=\"ticket-feedback-actions\"",
+            "Investigate this ticket", detail + "/run/pause", ">Stop</button>", "</div>");
     mvc.perform(post(detail + "/run/pause").session(session).param("from", "board")
         .param("version", version).param("exchange", request.id().toString()))
         .andExpect(status().isForbidden());
@@ -2427,6 +2432,14 @@ class TicketRegistrationControllerTest {
         .param("ticketToken", token).param("version", version)
         .param("exchange", request.id().toString())).andExpect(redirectedUrl(board));
     verify(pauses).request("pause", id, request.id());
+    when(pauses.controls("pause")).thenReturn(Map.of(id, new TicketPauses.Control(request.id(),
+        true)));
+    for (final String page : List.of(board, detail)) {
+      final String stopping = mvc.perform(get(page).session(session)).andExpect(status().isOk())
+          .andReturn().getResponse().getContentAsString();
+      assertThat(stopping).containsPattern("<button[^>]*disabled[^>]*>Stopping\\.\\.\\.</button>")
+          .doesNotContain(">Stop</button>");
+    }
     when(pauses.controls("pause")).thenReturn(Map.of());
     when(workers.activeTickets("pause")).thenReturn(Set.of());
     store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), false,
@@ -2434,6 +2447,7 @@ class TicketRegistrationControllerTest {
         Optional.empty()).toBuilder().paused(true).build());
     for (final String page : List.of(board, detail)) {
       mvc.perform(get(page).session(session)).andExpect(status().isOk())
+          .andExpect(content().string(not(containsString(detail + "/run/pause"))))
           .andExpect(content().string(containsString(detail + "/run/resume")))
           .andExpect(content().string(containsString(">Resume</button>")))
           .andExpect(content().string(not(containsString("Execution failed"))));
