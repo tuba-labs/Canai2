@@ -18,8 +18,7 @@ function registrationPreview(field, preview) {
   update();
 }
 
-const search = document.getElementById("dependency-search");
-if (search) {
+for (const search of document.querySelectorAll("[data-dependencies] input[type=search]")) {
   const field = search.closest("[data-dependencies]");
   const preview = field.querySelector("[data-registration-preview]");
   if (preview) registrationPreview(field, preview);

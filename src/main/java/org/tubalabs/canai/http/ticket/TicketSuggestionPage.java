@@ -77,7 +77,7 @@ class TicketSuggestionPage {
         TicketEngineSelection.from(draft.designEngine().toChoice()),
         TicketEngineSelection.from(draft.implementationEngine().toChoice()),
         choices.aliases().selection(draft.categories()),
-        source.existingOr(draft.dependsOnTicketIds()), null, draft.work().type().name(),
+        source.existingOr(draft.dependsOnTicketIds()), List.of(), null, draft.work().type().name(),
         draft.work().scope(), draft.work().resource(), list.map(SubtaskList::names).orElse(""));
     return page.render(board, session, form, choices, HttpStatus.OK);
   }

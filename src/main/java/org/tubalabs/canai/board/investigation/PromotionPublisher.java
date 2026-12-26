@@ -124,6 +124,12 @@ final class PromotionPublisher {
         .map(goal -> rewrite(goal, references)).toList();
     final TicketRewriteDraft pending = item.editor().map(Registration::rewrite)
         .orElseGet(() -> new TicketRewriteDraft(item.receipt().ticketId()));
+    final List<TicketId> see = item.editor().map(Registration::see).orElse(List.of());
+    if (!see.isEmpty()) {
+      return pending.register(attempts -> tickets.register(fields, edit.categories(), goals, copies,
+          user, attempts, Optional.of(origin), required, Optional.empty(), ignored -> {}, see)
+          .id());
+    }
     return pending.register(attempts -> tickets.register(fields, edit.categories(), goals, copies,
         user, attempts, Optional.of(origin), required).id());
   }

@@ -152,7 +152,7 @@ record TemplateFields(List<String> included) {
             .orElse(base.designEngine()),
         Optional.ofNullable(fields.implementationEngine()).map(TicketEngineSelection::from)
             .orElse(base.implementationEngine()),
-        choices.aliases().selection(template.categories()), List.of(), null,
+        choices.aliases().selection(template.categories()), List.of(), List.of(), null,
         Objects.toString(fields.ticketType(), base.ticketType()),
         Objects.toString(fields.scope(), "READ_ONLY"), fields.resource(), "");
   }

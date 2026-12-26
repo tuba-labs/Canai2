@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Configuration;
 import org.tubalabs.canai.board.ticket.PlanReceiptDbo;
 import org.tubalabs.canai.board.ticket.TicketDependencyDbo;
 import org.tubalabs.canai.board.ticket.TicketOriginDbo;
+import org.tubalabs.canai.board.ticket.TicketReferenceDbo;
 import org.tubalabs.canai.board.ticket.advice.BlockerMessageDbo;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo;
@@ -55,7 +56,7 @@ import org.tubalabs.canai.board.ticket.work.TicketRepairDbo;
 public class TicketDocuments {
   public List<TicketDocument<?>> children() {
     return List.of(subtaskPlans(), subtaskProgress(), subtaskAttempts(), subtaskImages(),
-        healthBatches(), dependencies(), origins(), planReceipts(), recoveries(),
+        healthBatches(), dependencies(), references(), origins(), planReceipts(), recoveries(),
         maintenanceEvents(),
         releaseMembers(), candidateTickets(), candidateGoals(), candidateEvents(),
         merges(), checkoutRefreshes(), dependencyReviews(),
@@ -101,6 +102,11 @@ public class TicketDocuments {
   public TicketDocument<MaintenanceEventDbo> maintenanceEvents() {
     return new TicketDocument<>(MaintenanceEventDbo.class, "maintenance", "metadata.yml",
         Map.of("detail", "detail.md"));
+  }
+
+  @Bean
+  public TicketDocument<TicketReferenceDbo> references() {
+    return new TicketDocument<>(TicketReferenceDbo.class, "references");
   }
 
   @Bean

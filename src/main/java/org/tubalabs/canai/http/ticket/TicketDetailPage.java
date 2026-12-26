@@ -90,6 +90,11 @@ class TicketDetailPage {
             ReleaseCandidateForm.from(ticket.releaseCandidate().orElseThrow()),
             HttpStatus.OK, store)
         : page.existing(board, session, ticket, snapshot.children(), store);
+    if (ticket.releaseCandidate().isPresent()) {
+      final List<String> see = SeeFields.selected(store, key);
+      view.addObject("originalSee", see);
+      SeeFields.populate(view, store, see);
+    }
     view.addObject("exchangeCount", snapshot.history().size());
     if (ticket.status() == TicketStatus.RUNNING && snapshot.feedback() != null) {
       view.addObject("runControl", pauses.controls(board.id()).get(key));

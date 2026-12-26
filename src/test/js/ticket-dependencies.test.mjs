@@ -22,7 +22,7 @@ test("search keeps selected tickets and the editor recomputes only unpublished p
     addEventListener: (_, handler) => handlers.push(handler)
   };
   input.closest = () => field;
-  globalThis.document = { getElementById: () => input };
+  globalThis.document = { querySelectorAll: () => [input] };
   await import("../../main/resources/static/ticket-dependencies.js");
   assert.deepEqual(items.map(item => item.hidden), [false, false]);
   input.value = "founD";

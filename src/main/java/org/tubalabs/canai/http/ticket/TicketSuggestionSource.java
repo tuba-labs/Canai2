@@ -43,12 +43,12 @@ record TicketSuggestionSource(UUID investigation, UUID turn, Integer proposal, S
 
   TicketId register(TicketSuggestionReview review, TicketDraft draft, List<String> categories,
       TicketRegistrationChildren children, TicketRewriteDraft pending, String user,
-      List<TicketId> links) throws IOException {
+      List<TicketId> links, List<TicketId> see) throws IOException {
     final Selection selection = new Selection(proposal, draft.title(), draft.text(),
         children.goalTexts(), categories, children.retained(), review.numbers(), draft.ready(),
         draft.skipDesign(), draft.aiTests());
     final List<Review> batch = new ArrayList<>(review.required());
-    batch.add(new Registration(selection, draft, links, children.uploads(), pending));
+    batch.add(new Registration(selection, draft, links, children.uploads(), pending, see));
     return review.room().promote(review.revision(), turn, batch, user).getLast();
   }
 }

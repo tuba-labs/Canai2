@@ -177,6 +177,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final FileTicketDeletion deletion;
   private final PromotionBatches batches;
   private final TicketDependencies dependencies;
+  private final TicketReferences references;
   private final ChildRecords<MaintenanceEventDbo> maintenanceEvents;
   private final ChildRecords<TicketMergeDbo> merges;
   private final TicketRefreshes refreshes;
@@ -223,6 +224,8 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     dependencies = new TicketDependencies(board,
         live == null ? board.files() : live.board.files(),
         new ChildRecords<>(board, documents.dependencies()), batches);
+    references = new TicketReferences(board, dependencies,
+        new ChildRecords<>(board, documents.references()));
     subtasks = new SubtaskService(board, documents);
     core = new FileTickets(board, ids, batches, subtasks,
         new ChildRecords<>(board, documents.ticketTransitions()));
@@ -1107,6 +1110,14 @@ public final class TicketGitRepoStorage implements ProblemProvider {
       List<TicketAttachmentUpload> uploads, String userId, List<TicketPromptAttempt> attempts,
       Optional<Origin> origin, List<TicketId> dependsOn, Optional<RecoveryRequest> recovery,
       Allocation allocation) {
+    return register(draft, categoryIds, goalTexts, uploads, userId, attempts, origin, dependsOn,
+        recovery, allocation, List.of());
+  }
+
+  public TicketDbo register(TicketDraft draft, List<String> categoryIds, List<String> goalTexts,
+      List<TicketAttachmentUpload> uploads, String userId, List<TicketPromptAttempt> attempts,
+      Optional<Origin> origin, List<TicketId> dependsOn, Optional<RecoveryRequest> recovery,
+      Allocation allocation, List<TicketId> see) {
     if (recovery.isPresent() && (origin.isPresent()
         || draft.type() != TicketType.MAINTENANCE && draft.type() != TicketType.IMPLEMENTATION)) {
       throw new IllegalArgumentException("Choose Maintenance or Implementation for recovery.");
@@ -1134,6 +1145,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
           recoveries.stage(write, recovery.get(), ticket.id());
         }
         allocation.record(ticket.id());
+        references.initial(see).stage(ticket.id(), write);
       };
       if (recovery.isEmpty()) {
         return core.createTicket(draft, children);
@@ -1219,11 +1231,18 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   public TicketDbo edit(TicketId id, Edit edit) {
     synchronized (dependencies) {
       dependencies.validate(id, edit.dependsOn());
-      return saveEdit(id, edit);
+      return saveEdit(id, edit, references.initial(List.of()));
     }
   }
 
-  private TicketDbo saveEdit(TicketId id, Edit edit) {
+  public TicketDbo edit(TicketId id, Edit edit, List<TicketId> expected, List<TicketId> see) {
+    synchronized (dependencies) {
+      dependencies.validate(id, edit.dependsOn());
+      return saveEdit(id, edit, references.prepare(id, expected, see));
+    }
+  }
+
+  private TicketDbo saveEdit(TicketId id, Edit edit, TicketReferences.Change change) {
     return core.edit(id, edit.version(), edit.draft(), () -> {
       final Children previous = children(id);
       if (!previous.revision().equals(edit.childrenRevision())) {
@@ -1240,6 +1259,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         goals.stageEdits(write, id, edit.goals(), previous.goals(), withHistory, edit.user(), now);
         attachments.stageEdits(write, id, edit.uploads(), existingFiles,
             edit.retainedAttachments(), edit.user(), now);
+        change.stage(id, write);
       };
     });
   }

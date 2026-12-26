@@ -10,6 +10,7 @@
      th:href="@{/r/{id}/tickets/{key}/candidate(id=${board.id},key=${editorTicket.id.value})}">Open release candidate</a>
   <div class="ticket-card-meta ticket-editor-id" th:if="${editorTicket != null}">
     <code th:text="${editorTicket.id.value}"></code>
+    <a th:replace="~{fragments/ticket-references :: followUp}"></a>
     <span th:if="${feedback != null && !#strings.isEmpty(feedback.stage)}"
           th:text="${feedback.stage}"></span>
     <span th:if="${writeProtected}">Read-only details</span>
@@ -28,6 +29,9 @@
   <p class="ticket-notice" th:if="${editorTicket != null && !#strings.isEmpty(editorTicket.text)}"
      th:text="${editorTicket.text}"></p>
   <div th:replace="~{fragments/recovery :: history}"></div>
+  <div class="ticket-dependencies" th:if="${originalSee != null}">
+    <div th:replace="~{fragments/ticket-references :: see(${originalSee}, false)}"></div>
+  </div>
   <th:block th:if="${releaseReview != null}">
     <div th:replace="~{fragments/tickets :: releasePanel}"></div>
   </th:block>

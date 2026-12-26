@@ -54,11 +54,14 @@ class TicketRegistrationPage {
       Children children, TicketGitRepoStorage store) throws IOException {
     final List<String> selected = children.categories().stream()
         .map(TicketMemoryCategoryDbo::categoryId).toList();
+    final List<String> see = SeeFields.selected(store, ticket.id());
     return render(board, session, TicketRegistrationForm.from(ticket, selected,
         children.dependsOn(), ticket.type() == TicketType.SEQUENTIAL
-            && ticket.status() == TicketStatus.TODO ? store.subtasks().names(ticket.id()) : ""),
+            && ticket.status() == TicketStatus.TODO ? store.subtasks().names(ticket.id()) : "")
+            .toBuilder().see(see).build(),
         new Choices(defaults(board), memories.displayCategories(board), memories.aliases(board))
             .withCategories(selected), HttpStatus.OK, ticket.metadata(), store)
+        .addObject("originalSee", see)
         .addObject("editorTicket", ticket)
         .addObject("editorVersion", ticket.version())
         .addObject("childrenRevision", children.revision())
@@ -75,7 +78,7 @@ class TicketRegistrationPage {
   private ModelAndView render(BoardBaseDbo board, HttpSession session, TicketRegistrationForm form,
       Choices choices, HttpStatus status, TicketMetadata owner, TicketGitRepoStorage store) {
     final ModelAndView view = new ModelAndView("board/ticket/register", status);
-    return fields(dependencies.render(view, board, form.dependsOn(), owner, store),
+    return fields(dependencies.render(view, board, form, owner, store),
         board, session, form, choices);
   }
 
