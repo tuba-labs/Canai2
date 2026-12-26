@@ -234,6 +234,16 @@ try {
     $null = $harness.Handle
     $agent = (Get-Record (Join-Path $state 'agent.json')).id
     Start-Probes 1
+    Invoke-Git $publisher commit --allow-empty -m 'Begin ordinary handover'
+    [IO.File]::WriteAllText($warming, 'wait')
+    Invoke-Launcher queue
+    Wait-For 'listening candidate' {
+        $candidate = Get-Record $pending
+        if (!$candidate) { return $false }
+        try { return (Invoke-RestMethod "http://127.0.0.1:$($candidate.port)/restart/status").status.phase -eq 'RESTARTING' }
+        catch { return $false }
+    }
+    # Open the socket after startup to avoid an idle timeout. The warming marker still blocks preparation.
     # Hold a write on Jetty itself so a proxy-generated 100 cannot hide an unadmitted write.
     $client = [Net.Sockets.TcpClient]::new('127.0.0.1', $original.port)
     $client.ReceiveTimeout = 20000
@@ -246,15 +256,6 @@ try {
     if ($reader.ReadLine() -notmatch ' 100 ') { throw 'Jetty did not accept the held write.' }
     while ($reader.ReadLine()) { }
 
-    Invoke-Git $publisher commit --allow-empty -m 'Begin ordinary handover'
-    [IO.File]::WriteAllText($warming, 'wait')
-    Invoke-Launcher queue
-    Wait-For 'listening candidate' {
-        $candidate = Get-Record $pending
-        if (!$candidate) { return $false }
-        try { return (Invoke-RestMethod "http://127.0.0.1:$($candidate.port)/restart/status").status.phase -eq 'RESTARTING' }
-        catch { return $false }
-    }
     $stream.WriteByte(100)
     Assert-Serving $original
     Assert-ReleaseJars @($original.jar, (Get-Record $pending).jar)

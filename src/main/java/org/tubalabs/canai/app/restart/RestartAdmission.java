@@ -18,7 +18,7 @@ import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 @Component
 public final class RestartAdmission {
   private final UUID instance = UUID.randomUUID();
-  private final Map<PendingOperation, Integer> operations = new HashMap<>();
+  private final Map<Permit, PendingOperation> operations = new HashMap<>();
   private final Set<Permit> writes = new HashSet<>();
   private final Map<Permit, Thread> interruptible = new HashMap<>();
   private Gate gate = Gate.OPEN;
@@ -52,6 +52,12 @@ public final class RestartAdmission {
     return detach && gate == Gate.PREPARING;
   }
 
+  /** Keep the current MCP endpoint live through preparation, rebuilds and outstanding writes. */
+  public synchronized boolean detachingCalls() {
+    return detach && gate == Gate.HANDOVER && localWorkFinished()
+        && writes.isEmpty() && reconciliations == 0;
+  }
+
   public void beginPreparation() {
     beginPreparation(true);
   }
@@ -68,12 +74,20 @@ public final class RestartAdmission {
   }
 
   public synchronized void awaitPrepared() throws InterruptedException {
-    while (workers > 0 || background > 0 || !operations.isEmpty()
-        || pending.stream().anyMatch(writes::contains)) {
+    while (!localWorkFinished() || pending.stream().anyMatch(writes::contains)) {
       wait();
     }
     pending = Set.of();
     prepared = detach;
+  }
+
+  private boolean localWorkFinished() {
+    return workers == 0 && background == 0 && !hasLocalOperations();
+  }
+
+  private boolean hasLocalOperations() {
+    return !detach ? !operations.isEmpty()
+        : operations.keySet().stream().anyMatch(permit -> !permit.transferable);
   }
 
   public synchronized void request() {
@@ -191,9 +205,9 @@ public final class RestartAdmission {
     if (aiPaused(phase())) {
       throw new RestartPendingException();
     }
-    operations.merge(operation, 1, Integer::sum);
-    return new Permit(() -> operations.compute(operation,
-        (key, count) -> count == 1 ? null : count - 1));
+    final Permit permit = new Permit(() -> { });
+    operations.put(permit, operation);
+    return permit;
   }
 
   public synchronized Optional<Permit> write() {
@@ -207,7 +221,9 @@ public final class RestartAdmission {
 
   public synchronized Status status() {
     final Phase phase = phase();
-    return new Status(instance, phase, workers, Map.copyOf(operations),
+    final Map<PendingOperation, Integer> counts = new HashMap<>();
+    operations.values().forEach(operation -> counts.merge(operation, 1, Integer::sum));
+    return new Status(instance, phase, workers, Map.copyOf(counts),
         acceptingWork(), aiPaused(phase), work.paused(), work.paused() ? work.reason() : "",
         !work.paused() || work.enableOnStart(), detaching(), upgrade);
   }
@@ -225,7 +241,7 @@ public final class RestartAdmission {
     if (gate == Gate.HANDOVER) {
       return Phase.RESTARTING;
     }
-    if (gate == Gate.OPEN || gate == Gate.PREPARING && workers == 0 && operations.isEmpty()) {
+    if (gate == Gate.OPEN || gate == Gate.PREPARING && workers == 0 && !hasLocalOperations()) {
       return Phase.NORMAL;
     }
     if (workers > 0) {
@@ -257,6 +273,7 @@ public final class RestartAdmission {
   public final class Permit implements AutoCloseable {
     private Runnable release;
     private volatile boolean interrupted;
+    private boolean transferable;
 
     private Permit(Runnable release) {
       this.release = release;
@@ -271,12 +288,21 @@ public final class RestartAdmission {
       return interrupted;
     }
 
+    /** The agent has accepted this turn and can return it to the next application owner. */
+    public void allowHandover() {
+      synchronized (RestartAdmission.this) {
+        transferable = true;
+        RestartAdmission.this.notifyAll();
+      }
+    }
+
     @Override
     public void close() {
       synchronized (RestartAdmission.this) {
         if (release != null) {
           release.run();
           release = null;
+          operations.remove(this);
           writes.remove(this);
           interruptible.remove(this);
           RestartAdmission.this.notifyAll();

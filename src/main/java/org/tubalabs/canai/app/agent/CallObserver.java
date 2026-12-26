@@ -24,7 +24,7 @@ final class CallObserver {
   }
 
   boolean detach() {
-    if (request.continuation() == null || !client.detaching()) {
+    if (request.continuation() == null || !client.detachingCalls()) {
       return false;
     }
     client.service().detachCall(client.owner(), id);

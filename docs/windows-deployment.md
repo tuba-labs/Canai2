@@ -117,8 +117,15 @@ before retrying an uncertain request. Never remove a lock or receipt to force a 
 ## What happens during a managed restart
 
 Managed ticket runs and ongoing investigation turns continue across replacement.
+Once the agent accepts a resumable investigation, the current application keeps
+streaming its output and serving its MCP calls during preparation, including any
+rebuild if the testing branch advances. This also applies to messages accepted
+while ticket workers finish.
+
 Canai waits for single-use requests, Git operations, local writes and admitted
-application deployments.
+application deployments. At the final switch, it disconnects the remaining
+investigations from the old application and waits for their observers to exit
+before releasing ownership. The agent keeps the invocations running.
 The replacement reconnects to outstanding runs and collects retained responses
 before admitting competing work. Queued tickets and later workflow steps resume
 under normal priorities, worker limits and the app-wide pause. Saved restart
@@ -128,7 +135,7 @@ When a restart begins, Canai cancels the AI step of scheduled repository instruc
 reviews and waits for those processes to exit. The checks remain due after the
 restart or a rollback. Reviews you start manually can finish.
 
-New submissions wait for the replacement. Canai does not wait for answers, manual tests
+New ticket starts wait for the replacement. Canai does not wait for answers, manual tests
 or recovery of blocked work. Blog publishing and notification delivery, including
 **Send test**, continue until the final handover.
 

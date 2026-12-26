@@ -86,8 +86,8 @@ public final class AgentClient {
         ? List.of(AgentJson.decode(api.pendingCalls(owner), String[].class)) : List.of();
   }
 
-  boolean detaching() {
-    return admission.detaching();
+  boolean detachingCalls() {
+    return admission.detachingCalls();
   }
 
   AgentObservation open(HarnessRequest request, Duration timeout) {
