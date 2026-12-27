@@ -31,12 +31,15 @@ function fixture(posts, file, width) {
     html = html.replace("<!-- controls -->", controls);
   }
   if (file === "board-counts.html") {
-    const tab = boardTemplate("../layout").match(/<div class="board-tab"[\s\S]*?<\/button>/)[0]
+    const tab = boardTemplate("../layout").match(/<div class="board-tab"[\s\S]*?Show dashboard<\/a>/)[0]
       .replace(/<img[\s\S]*?>/, "")
+      .replace('th:attr="popovertarget=|actions-${entry.id}|"', 'popovertarget="actions-export"')
+      .replace('th:id="|actions-${entry.id}|"', 'id="actions-export"')
+      .replaceAll('<a target="_blank"', '<a href="#" target="_blank"')
       .replace('<a th:href', '<a href="/r/export/" th:href')
       .replace('th:text="${entry.name}"></span>', '>Delivery</span>')
       .replace('th:attr="data-counts=${entry.id}"', 'data-counts="export"');
-    html = html.replace("<!-- tab -->", tab + "</div>");
+    html = html.replace("<!-- tab -->", tab + "</div></div>");
   }
   if (file === "board-tooltip.html") {
     const layout = boardTemplate("../layout");

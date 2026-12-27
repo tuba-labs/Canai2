@@ -38,9 +38,12 @@ board.addEventListener("click", async event => {
   const button = event.target.closest("#deploy-now");
   if (!button || deploying || button.disabled) return;
   const status = board.querySelector("#deployment-status");
+  const progress = board.querySelector("#deployment-progress");
   deploying = true;
   cancelRead();
   button.disabled = true;
+  progress.hidden = false;
+  document.dispatchEvent(new Event("canai-deployment"));
   status.textContent = "Requesting deployment…";
   try {
     const response = await mutate(button.dataset.url, {
@@ -51,12 +54,15 @@ board.addEventListener("click", async event => {
     if (!response.ok) throw new Error();
     const result = await response.json();
     status.textContent = result.message;
+    progress.hidden = !result.running;
     button.disabled = !result.available;
   } catch (failure) {
+    progress.hidden = true;
     status.textContent = failure instanceof MutationBlocked ? failure.message
       : "Request unconfirmed. Check deployment status before retrying.";
   } finally {
     deploying = false;
+    document.dispatchEvent(new Event("canai-deployment"));
     // Even a failed submission may have changed both the button and the server state.
     delete board.dataset.boardRevision;
     live.reconnect();

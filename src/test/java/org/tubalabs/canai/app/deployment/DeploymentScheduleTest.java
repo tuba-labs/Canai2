@@ -114,6 +114,9 @@ class DeploymentScheduleTest {
     when(launcher.start()).thenReturn(pending).thenReturn(CompletableFuture.completedFuture(0));
     assertThat(deployment.request("other").available()).isFalse();
     assertThat(deployment.request("demo").message()).contains("requested");
+    assertThat(deployment.running("demo")).isTrue();
+    assertThat(deployment.running("other")).isFalse();
+    assertThat(deployment.display(board, branch).orElseThrow().running()).isTrue();
     assertThat(deployment.request("demo").message()).contains("underway");
     assertThat(deployment.reserveUpgrade()).isEmpty();
     when(timer.scheduleWithFixedDelay(any(), eq(1L), eq(1L), eq(TimeUnit.MINUTES)))
@@ -123,6 +126,7 @@ class DeploymentScheduleTest {
     check.run();
     verify(launcher).start();
     pending.complete(1);
+    assertThat(deployment.running("demo")).isFalse();
     assertThat(deployment.display(board, branch).orElseThrow().message()).contains("failed");
     deployment.request("demo");
     assertThat(deployment.display(board, branch).orElseThrow().message()).contains("up to date");
@@ -133,7 +137,9 @@ class DeploymentScheduleTest {
     }
     admission.beginPreparation();
     check.run();
-    assertThat(deployment.request("demo").available()).isFalse();
+    final TestDeployment.Status rejected = deployment.request("demo");
+    assertThat(rejected.available()).isFalse();
+    assertThat(rejected.running()).isFalse();
     schedule.save();
     check.run();
     verify(launcher, times(2)).start();

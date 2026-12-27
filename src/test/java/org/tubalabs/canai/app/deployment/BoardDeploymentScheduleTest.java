@@ -103,12 +103,17 @@ class BoardDeploymentScheduleTest {
     schedule.open();
     assertThat(callbacks).isEmpty();
     assertThat(action.display(board, Optional.empty()).orElseThrow().available()).isFalse();
+    assertThat(action.display(board, Optional.empty()).orElseThrow().running()).isFalse();
     assertThat(action.display(board, branch).orElseThrow().available()).isTrue();
     assertThat(action.request(board.id()).message()).contains("in progress");
+    assertThat(action.running(board.id())).isTrue();
+    assertThat(action.running(other.id())).isFalse();
+    assertThat(action.display(board, branch).orElseThrow().running()).isTrue();
     assertThat(action.request(board.id()).available()).isFalse();
     assertThat(work).hasSize(1);
     work.remove().run();
     assertThat(action.display(board, branch).orElseThrow().message()).isEqualTo("Deployed qa.");
+    assertThat(action.running(board.id())).isFalse();
     verifyNoInteractions(launcher);
     when(hooks.load(board)).thenReturn(new BoardHookSettingsDbo(Map.of()));
     schedule.changed(new BoardDeploymentChanged(board));

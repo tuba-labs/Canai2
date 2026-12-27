@@ -3,11 +3,12 @@ package org.tubalabs.canai.http;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import lombok.With;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
 
 record BoardCounts(int ready, int unready, int running, int input, int outside, int included,
-                   BoardAction tickets) {
+                   BoardAction tickets, @With boolean deploying) {
   static BoardCounts from(BoardPlacement placement, List<BoardCard> cards) {
     final Optional<TicketMetadata> release = placement.store().releases().active();
     final Set<TicketId> members = release.map(rc -> BoardPlacement.members(
@@ -48,6 +49,6 @@ record BoardCounts(int ready, int unready, int running, int input, int outside, 
       }
     }
     return new BoardCounts(ready, todo - ready, running, input, tests - included, included,
-        latest.snapshot());
+        latest.snapshot(), false);
   }
 }

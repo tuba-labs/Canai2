@@ -41,6 +41,10 @@
         </button>
         <div class="board-tab-menu" popover th:id="|actions-${entry.id}|" role="group"
              th:aria-label="|${entry.name} actions, open in a new tab|">
+          <div class="menu-deployment" role="status" hidden>
+            Deploying…
+            <progress aria-label="Deployment in progress"></progress>
+          </div>
           <a target="_blank" rel="noopener" autofocus
              th:href="@{/r/{id}/investigations/new(id=${entry.id})}">Begin investigation</a>
           <a target="_blank" rel="noopener"

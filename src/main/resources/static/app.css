@@ -502,6 +502,13 @@ button.nav-icon {
   overflow-wrap: anywhere;
 }
 .board-tab-menu a::after { content: "↗" / ""; color: var(--muted); }
+.menu-deployment {
+  padding: .35rem .65rem .6rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: .85rem;
+}
+.menu-deployment progress { margin-top: .3rem; }
 .board-tab-menu :is(a, button):is(:hover, :focus-visible) { background: var(--selected); }
 
 .board-tabs img { vertical-align: middle; margin-inline-end: .4rem; }
@@ -1562,6 +1569,8 @@ details .context-filters { margin-top: .65rem; }
   border-bottom: 1px solid var(--line);
 }
 .lane-toolbar [hidden] { display: none; }
+.lane-deployment { display: flex; align-items: center; gap: .4rem; }
+.lane-deployment progress:not([hidden]) { width: 4rem; }
 #deployment-status { flex-basis: 100%; color: var(--muted); font-size: .85rem; }
 #deployment-status:empty { display: none; }
 .lane-icon {

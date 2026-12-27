@@ -90,6 +90,9 @@ export async function checkDeploymentControls({ command, evaluate, directory }) 
   const status = 'document.querySelector("#deployment-status").innerText';
   const selected = 'document.querySelector("input[form=approve-tests]")';
   const click = 'document.querySelector("#deploy-now").click()';
+  const idle = `!document.querySelector("#deploy-now").disabled &&
+    document.querySelector("#deployment-progress").hidden &&
+    document.querySelector("#actions-fixture .menu-deployment").hidden`;
   const release = 'document.querySelector("[aria-label=\\\"Release Candidate\\\"]").href';
   const originalRelease = await evaluate(release);
   const original = await evaluate(status);
@@ -111,6 +114,9 @@ export async function checkDeploymentControls({ command, evaluate, directory }) 
   })()`);
   await waitFor("window.deploymentRequested");
   await waitFor(status + '.includes("failed")');
+  assert.ok(await evaluate(idle));
+  assert.equal(await evaluate(`performance.getEntriesByName(location.origin + "/r/fixture/deploy")
+    .length`), 1);
   assert.equal(await evaluate(selected + ".checked"), false);
   unlinkSync(join(directory, "..", "fail-build"));
   await evaluate(selected + ".click()");
@@ -119,7 +125,19 @@ export async function checkDeploymentControls({ command, evaluate, directory }) 
   await evaluate(click);
   await waitFor(status + '.includes("underway")');
   assert.equal(await evaluate('document.querySelector("#deploy-now").disabled'), true);
+  await evaluate(click);
+  await evaluate('document.querySelector("[popovertarget=actions-fixture]").click()');
+  await waitFor(`document.querySelector("#deployment-progress").offsetWidth &&
+    document.querySelector("#actions-fixture progress").offsetWidth`);
+  assert.ok(await evaluate(`(async () => {
+    const counts = await (await fetch("/board-counts")).json();
+    return counts.fixture.deploying && !counts.project.deploying;
+  })()`));
+  await capture("deploying", "[data-stage=MANUAL_TEST] .lane-toolbar");
+  await capture("deployment-menu", "#actions-fixture");
+  await evaluate('document.querySelector("#actions-fixture").hidePopover()');
   await waitFor(status + '.startsWith("Deployed ") && ' + status + ' !== ' + JSON.stringify(original), 65);
+  assert.ok(await evaluate(idle));
   assert.equal(await evaluate(selected + ".checked"), true);
   assert.equal(await evaluate(selected + ".value"), value);
   assert.equal(await evaluate(selected + ".dataset.revision"), evidence);
