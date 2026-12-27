@@ -5,7 +5,17 @@
 <header th:replace="~{layout :: nav('board')}"></header>
 <main class="settings-page knowledge-page">
   <a th:replace="~{layout :: boardBackLink}"></a>
-  <h1>Knowledge</h1>
+  <div class="board-heading">
+    <h1>Knowledge</h1>
+    <th:block th:if="${unavailable != true and knowledgeDisabled == false
+        and (tab == 'browse' or tab == 'entries' or tab == 'lessons')}">
+      <button type="button" class="secondary-action" id="shorten-summaries" hidden
+              th:data-url="@{/r/{id}/knowledge/summaries(id=${board.id})}"
+              th:data-token="${token}">Shorten summaries</button>
+      <template th:replace="~{fragments/summary-review :: review}"></template>
+      <script type="module" th:src="@{/summary-review.js}"></script>
+    </th:block>
+  </div>
   <p class="board-form-error" role="alert" th:if="${runError}" th:text="${runError}"></p>
   <p th:if="${knowledgeDisabled}" role="status">Knowledge is disabled. Dreaming is paused. Products, Lessons and review
     history are read-only. Category instructions and skills remain available.

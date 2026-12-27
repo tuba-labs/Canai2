@@ -223,6 +223,28 @@ final class RepositoryMemoryService implements MemoryService {
   }
 
   @Override
+  public synchronized void rename(UUID id, String summary) {
+    // Preserve the exact stored category references, including legacy assignments.
+    final MemoryDbo current = find(id).orElseThrow();
+    final Path file = files.path(current.memoryId());
+    try {
+      requireWritable();
+      final Optional<MemoryDbo> saved = files.find(file);
+      final Optional<MemoryDbo> visible = saved.map(aliases()::product);
+      if (visible.filter(current::equals).isEmpty()) {
+        publish(cache.with(file, visible));
+        throw new MemoryReviewConflict("The saved entry changed. Review it again.");
+      }
+      if (!current.memorySummary().equals(summary)) {
+        files.save(file, saved.orElseThrow().toBuilder().memorySummary(summary).build());
+        publish(cache.with(file, Optional.of(current.toBuilder().memorySummary(summary).build())));
+      }
+    } catch (final IOException e) {
+      throw new UncheckedIOException("Could not save the summary.", e);
+    }
+  }
+
+  @Override
   public synchronized void saveReviewed(MemoryDbo input, String expectedRevision) {
     publish(writeReviewed(input, expectedRevision));
   }

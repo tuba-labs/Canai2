@@ -18,6 +18,8 @@ import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.board.memories.LessonService;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.memories.SummaryReview;
+import org.tubalabs.canai.board.memories.SummaryReview.Entry;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
@@ -86,6 +88,35 @@ class KnowledgeStatisticsTest {
     assertThat(result.percentage()).contains(0L);
     assertThat(result.history()).extracting(ObservationDbo::result)
         .containsExactly(ObservationDbo.Result.OMITTED, ObservationDbo.Result.UNKNOWN);
+  }
+
+  @Test
+  void applyingSummariesOnlyResetsCurrentUsageForChangedEntries() throws IOException {
+    final MemoryService catalog = MemoryService.products(board);
+    final LessonService lessons = new LessonService(board, catalog);
+    final SummaryReview review = new SummaryReview(catalog, lessons);
+    final Set<UUID> both = Set.of(product.entryId(), lesson.entryId());
+    statistics.rate(pin.snapshot(), UUID.randomUUID(),
+        Map.of(product.entryId(), 4, lesson.entryId(), 3));
+    observe(1, PromptType.DESIGN, both, report(lesson.entryId()));
+    for (final Entry entry : review.entries()) {
+      assertThat(review.apply(entry, entry.summary())).isEqualTo(entry);
+    }
+    assertThat(lessons.find(lesson.entryId())).contains(lesson);
+    assertThat(catalog.current().revision()).isEqualTo(pin.revision());
+    for (final Entry entry : review.entries()) {
+      review.apply(entry, entry.id().equals(lesson.entryId()) ? "Clock" : "Filter");
+    }
+    for (final EntryVersionDbo text : List.of(
+        EntryVersionDbo.product(catalog.find(product.entryId()).orElseThrow()),
+        EntryVersionDbo.lesson(lessons.find(lesson.entryId()).orElseThrow()))) {
+      final List<VersionStatistics> versions = statistics.compare(text);
+      assertThat(versions).hasSize(2);
+      assertThat(versions.getFirst().history()).isEmpty();
+      assertThat(versions.getFirst().generality()).isEmpty();
+      assertThat(versions.getLast().generality()).isPresent();
+      assertThat(versions.getLast().supplied()).isOne();
+    }
   }
 
   @Test

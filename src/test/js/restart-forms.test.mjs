@@ -94,6 +94,10 @@ function fixture(posts, file, width) {
     const queue = boardTemplate("../fragments/proposal-queue");
     html = html.replace("<!-- queue -->", queue.slice(queue.indexOf("<section"), queue.indexOf("</body>")));
   }
+  if (file === "summary-review.html") {
+    const review = boardTemplate("../fragments/summary-review");
+    html = html.replace("<!-- review -->", review.match(/<template[\s\S]*?<\/template>/)[0]);
+  }
   if (file === "suggestions.html") {
     const card = boardTemplate("investigation").match(/<template id="ticket-proposal"[\s\S]*?<\/template>/);
     html = html.replace("<!-- card -->", card[0]);
@@ -213,6 +217,11 @@ async function runBrowser(t, file, posts, width) {
 const options = { skip: browser ? false : "Set CHROME_BIN to Chrome, Chromium or Edge" };
 
 for (const width of [360, 1050]) {
+  test("Knowledge summary decisions and retries at " + width, options, async t => {
+    const stdout = await runBrowser(t, "summary-review.html", [], width);
+    assert.match(stdout, /<output>Passed<\/output>/);
+  });
+
   test("board tabs keep visibility and order at " + width, options, async t => {
     const stdout = await runBrowser(t, "board-tabs.html", [], width);
     assert.match(stdout, /<output>Passed<\/output>/);

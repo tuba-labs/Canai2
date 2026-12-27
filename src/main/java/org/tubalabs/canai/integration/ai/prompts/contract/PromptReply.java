@@ -136,6 +136,9 @@ public sealed interface PromptReply {
   record Fact(String fact) implements PromptReply {
   }
 
+  record Summary(String summary) implements PromptReply {
+  }
+
   record Repair(String operation, String summary, List<Replacement> replacements)
       implements PromptReply {
     public Repair {

@@ -252,9 +252,17 @@ public final class PromptContracts {
   }
 
   public ResponseContract forFact(int maximum) {
-    final ObjectNode schema = schemas.get(ReplyKind.FACT).json().deepCopy();
-    schema.withObject("/properties/fact").put("maxLength", maximum);
-    return contract(ReplyKind.FACT, schema);
+    return limited(ReplyKind.FACT, "fact", maximum);
+  }
+
+  public ResponseContract forSummary(int maximum) {
+    return limited(ReplyKind.SUMMARY, "summary", maximum);
+  }
+
+  private ResponseContract limited(ReplyKind kind, String field, int maximum) {
+    final ObjectNode schema = schemas.get(kind).json().deepCopy();
+    schema.withObject("/properties/" + field).put("maxLength", maximum);
+    return contract(kind, schema);
   }
 
   public ResponseContract forRequest(ReplyKind kind, List<PromptEngineChoice> engines,

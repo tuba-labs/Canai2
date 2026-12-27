@@ -52,6 +52,7 @@ descriptions:
   productScope: Selected category, alternate names, saved instructions, approved entries and pending proposals.
   instructionDraft: Editor type, category or skill name, skill description if applicable, unsaved Markdown, request and selected Lessons as JSON.
   entryText: The current result text in the Product knowledge review.
+  summaryEntry: Saved Knowledge summary and full entry text as JSON.
   maxFactCharacters: Inclusive maximum number of Unicode code points in a fact on this board.
   comments: The ticket’s comments with each author, age and ticket state when posted.
   productKnowledge: Approved Product knowledge linked directly or through ticket categories.
@@ -123,6 +124,7 @@ example:
   productScope: '{"name":"Interface","aliases":["UI"],"instructions":"","approved":[],"pending":[]}'
   instructionDraft: '{"editor":"CATEGORY","name":"Interface","markdown":"","request":"Cover keyboard navigation.","lessons":[]}'
   entryText: Keep active board filters when the page refreshes so operators can monitor one queue.
+  summaryEntry: '{"summary":"Keep board filters on page refresh.","text":"Preserve all active board filters when the page refreshes."}'
   maxFactCharacters: 199
   comments:
     - author: { id: Sam, type: human }

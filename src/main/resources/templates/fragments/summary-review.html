@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<template th:fragment="review" id="summary-template">
+  <dialog id="summary-review" aria-labelledby="summary-title">
+    <button type="button" class="proposal-close" aria-label="Close">×</button>
+    <h2 id="summary-title" tabindex="-1">Shorten summaries</h2>
+    <div id="summary-options">
+      <p>Use AI to shorten saved Product knowledge and Lesson summaries.
+        Entries with Force fact enabled are excluded.</p>
+      <p class="settings-note">Only saved text goes to the design engine. Unsaved edits stay in the editor.</p>
+      <label for="summary-scope">Scope</label>
+      <select id="summary-scope">
+        <option value="all">All Knowledge</option>
+        <option value="category">One category</option>
+        <option value="entry">One saved entry</option>
+      </select>
+      <label hidden>Category<select id="summary-category"></select></label>
+      <label hidden>Saved entry<select id="summary-entry"></select></label>
+      <p id="summary-count" role="status"></p>
+    </div>
+    <section id="summary-results" hidden>
+      <div class="summary-tools">
+        <strong id="summary-status" role="status"></strong>
+        <button class="secondary-action" id="retry-summaries" hidden>Retry failed</button>
+        <div id="summary-all"></div>
+      </div>
+      <div id="summary-groups"></div>
+      <p id="summary-warning">Changed summaries start fresh usage statistics and generality ratings.
+        Previous versions and their usage history are retained.</p>
+    </section>
+    <p id="summary-error" role="alert" class="proposal-error" hidden></p>
+    <footer>
+      <span class="settings-note">Only accepted changes are saved when you apply.</span>
+      <button class="secondary-action" id="cancel-summaries">Cancel</button>
+      <button class="primary-action" id="generate-summaries" disabled>Generate suggestions</button>
+      <button class="primary-action" id="apply-summaries" aria-describedby="summary-warning" hidden>Apply accepted</button>
+    </footer>
+  </dialog>
+</template>
+</body>
+</html>

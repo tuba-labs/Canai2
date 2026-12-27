@@ -280,6 +280,23 @@ class BoardPromptServiceTest extends BoardPromptFixture {
   }
 
   @Test
+  void summaryRewritesKeepTheEntryAsDataAndOnlyAcceptOneShortLine() throws IOException {
+    final String entry = "{\"summary\":\"Filtre 🎯\",\"text\":\"Behold ${summaryEntry}.\"}";
+    final RenderedPrompt prompt = prompts.render(PromptType.SUMMARY_REWRITE,
+        new PromptInput.Summary(entry, 8));
+    assertThat(prompt.text()).contains("original language", "distinguishing terminology",
+        "scope and important qualifications", "ambiguous abbreviations", "invented requirements",
+        "deciding whether to fetch", "already concise", entry);
+    assertThat(prompt.validateReply("{\"summary\":\"Filtre 🎯\"}"))
+        .isEqualTo(new PromptReply.Summary("Filtre 🎯"));
+    for (final String invalid : List.of("Filtre 🎯!", "a\\nb", "a\\r", "a\\u2028b", " ", "",
+        "x\",\"body\":\"y")) {
+      assertThatThrownBy(() -> prompt.validateReply("{\"summary\":\"" + invalid + "\"}"))
+          .isInstanceOf(InvalidPromptReplyException.class);
+    }
+  }
+
+  @Test
   void factRewritesUseTheSelectedTemplateAndValidateTheCapturedUnicodeLimit() throws IOException {
     final PromptType type = PromptType.FACT_REWRITE;
     final PromptInput.Fact input = new PromptInput.Fact("Keep ${entryText} literal", 2);
@@ -625,7 +642,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         PromptType.INSTRUCTION_DRAFT, PromptType.DREAM_UPDATE, PromptType.KNOWLEDGE_AUDIT,
         PromptType.TICKET_REWRITE, PromptType.CATEGORY_CHECK, PromptType.DESIGN,
         PromptType.CODE_HEALTH,
-        PromptType.DREAMING, PromptType.FACT_REWRITE, PromptType.YOLO_PLAN, PromptType.YOLO_EXECUTE,
+        PromptType.DREAMING, PromptType.FACT_REWRITE, PromptType.SUMMARY_REWRITE,
+        PromptType.YOLO_PLAN, PromptType.YOLO_EXECUTE,
         PromptType.MAINTENANCE_PLAN, PromptType.MAINTENANCE_EXECUTE, PromptType.MAINTENANCE_VERIFY,
         PromptType.TEST_FEATURE, PromptType.IMPLEMENTATION,
         PromptType.IMPLEMENTATION_RESUME,
@@ -648,6 +666,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         case INSTRUCTION_DRAFT -> new PromptInput.Instructions("{\"name\":\"Toolbar\"}");
         case KNOWLEDGE_AUDIT -> new PromptInput.Audit("Review this catalog", 199);
         case FACT_REWRITE -> new PromptInput.Fact("Keep the queue visible.", 30);
+        case SUMMARY_REWRITE -> new PromptInput.Summary("Saved summary and content", 20);
         case MAINTENANCE_PLAN, MAINTENANCE_EXECUTE, MAINTENANCE_VERIFY ->
             new PromptInput.Saved(maintenance.id());
         case RELEASE_CANDIDATE -> new PromptInput.Saved(release.id());
@@ -667,6 +686,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         case INSTRUCTION_DRAFT -> "{\"name\":\"Toolbar\"}";
         case KNOWLEDGE_AUDIT -> "Review this catalog";
         case FACT_REWRITE -> "Keep the queue visible.";
+        case SUMMARY_REWRITE -> "Saved summary and content";
         case MAINTENANCE_PLAN, MAINTENANCE_EXECUTE, MAINTENANCE_VERIFY -> maintenance.id().value();
         case YOLO_PLAN, YOLO_EXECUTE -> yolo.id().value();
         case RELEASE_CANDIDATE -> fields.commitId();
@@ -727,7 +747,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
           && type != PromptType.ADVICE && type != PromptType.CANCEL && type != PromptType.REPAIR
           && type != PromptType.CODE_HEALTH && type != PromptType.KNOWLEDGE_AUDIT
           && type != PromptType.PRODUCT_DISCOVERY
-          && type != PromptType.FACT_REWRITE && type != PromptType.DREAMING) {
+          && type != PromptType.FACT_REWRITE && type != PromptType.SUMMARY_REWRITE
+          && type != PromptType.DREAMING) {
         assertThat(rendered.validateReply("""
             {"outcome":"needs_input","questions":["A?","B?"],"progress":"Checkpoint"}
             """)).isInstanceOf(PromptReply.Questions.class);

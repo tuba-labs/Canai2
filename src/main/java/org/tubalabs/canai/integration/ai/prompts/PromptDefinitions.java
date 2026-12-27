@@ -52,6 +52,11 @@ class PromptDefinitions {
   }
 
   @Bean
+  PromptDefinition summaryRewritePrompt() {
+    return new PromptDefinition(PromptType.SUMMARY_REWRITE, ReplyKind.SUMMARY);
+  }
+
+  @Bean
   PromptDefinition instructionDraftPrompt() {
     return new PromptDefinition(PromptType.INSTRUCTION_DRAFT, ReplyKind.INSTRUCTION_DRAFT);
   }

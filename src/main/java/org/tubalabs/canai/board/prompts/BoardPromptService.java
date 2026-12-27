@@ -239,7 +239,15 @@ public final class BoardPromptService implements PromptGeneratorService {
           "maxFactCharacters", Integer.toString(fact.maxFactCharacters())),
           contracts.forFact(fact.maxFactCharacters()));
     }
-    if (kind == ReplyKind.FACT || input instanceof PromptInput.Fact) {
+    if (kind == ReplyKind.SUMMARY && input instanceof PromptInput.Summary summary) {
+      if (settings.get().knowledgeDisabled()) {
+        throw new IllegalStateException("Knowledge is disabled.");
+      }
+      return assemble(original, Map.of("summaryEntry", summary.entry()),
+          contracts.forSummary(summary.maximum()));
+    }
+    if (kind == ReplyKind.FACT || input instanceof PromptInput.Fact
+        || kind == ReplyKind.SUMMARY || input instanceof PromptInput.Summary) {
       throw new IllegalArgumentException("Invalid input for " + type);
     }
     final boolean proposals = type == PromptType.INVESTIGATION_TO_TICKETS;

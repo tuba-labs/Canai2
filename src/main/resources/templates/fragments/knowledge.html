@@ -48,6 +48,7 @@
 <form th:fragment="editor" id="knowledge-editor" method="post" class="settings-editor knowledge-editor"
       enctype="multipart/form-data"
       th:data-creating="${creating == true ? 'true' : null}"
+      th:data-entry-id="${selected != null ? selected.entryId() : null}"
       th:with="submitLabel=${advice ? 'Save lesson' : (creating ? 'Create entry' : 'Save entry')}"
       th:action="${advice} ? @{/r/{id}/knowledge/lessons/{key}/save(id=${board.id},key=${selected.entryId()})}
                  : (${creating} ? @{/r/{id}/knowledge/new(id=${board.id})} : @{/r/{id}/knowledge(id=${board.id})})">

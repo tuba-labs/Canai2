@@ -98,7 +98,7 @@ function canReplaceEditor() {
   const editor = document.querySelector("form.knowledge-editor");
   if (!editor) return true;
   // An earlier filter can finish while the editor is waiting for a rewrite.
-  if (editor.inert || document.querySelector(".modal-progress:modal")) return false;
+  if (editor.inert || document.querySelector(".modal-progress:modal, #summary-review:modal")) return false;
   if (editor.querySelector("[data-fact-suggestion]:not([hidden])")) {
     return confirm("Discard the suggestion and any unsaved entry changes to update the results?");
   }

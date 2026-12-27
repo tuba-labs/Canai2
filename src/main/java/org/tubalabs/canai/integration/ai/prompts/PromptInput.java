@@ -70,6 +70,9 @@ public sealed interface PromptInput {
   record Fact(String entryText, int maxFactCharacters) implements PromptInput {
   }
 
+  record Summary(@NonNull String entry, int maximum) implements PromptInput {
+  }
+
   record Classification(@NonNull TicketId id, boolean implementation, List<String> categories)
       implements PromptInput {
     public Classification {
