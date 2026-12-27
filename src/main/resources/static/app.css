@@ -1001,6 +1001,19 @@ h1 {
   overflow: auto;
 }
 #tool-permission p { white-space: pre-wrap; margin: .35rem 0; }
+#tool-permission dl {
+  display: grid;
+  grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+  gap: .35rem .75rem;
+  margin: .55rem 0;
+}
+#tool-permission dt { font-weight: 600; }
+#tool-permission dd { margin: 0; white-space: pre-wrap; }
+#tool-permission code { font-variant-ligatures: none; }
+@media (max-width: 640px) {
+  #tool-permission dl { grid-template-columns: minmax(0, 1fr); gap: .15rem; }
+  #tool-permission dd { margin-bottom: .35rem; }
+}
 #tool-permission small { color: var(--muted); display: block; margin-bottom: .5rem; }
 #chat-error { margin: 0; }
 #history, .advice-history { display: grid; gap: 1.4rem; grid-template-columns: minmax(0, 1fr); }

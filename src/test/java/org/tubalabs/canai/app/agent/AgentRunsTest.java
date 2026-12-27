@@ -42,11 +42,11 @@ import org.tubalabs.canai.integration.ai.HarnessRequest.Operation;
 import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.HarnessSteering.Delivery;
-import org.tubalabs.canai.integration.ai.McpApproval;
 import org.tubalabs.canai.integration.ai.RepositoryBaseline;
 import org.tubalabs.canai.integration.ai.RepositoryFork;
 import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.TokenUsage;
+import org.tubalabs.canai.integration.ai.ToolApproval;
 import org.tubalabs.canai.integration.ai.activity.AgentActivity;
 import org.tubalabs.canai.integration.ai.activity.LiveActivity;
 import org.tubalabs.canai.integration.ai.activity.WhipReaction;
@@ -94,13 +94,14 @@ class AgentRunsTest {
   @Test
   void managedPermissionsBelongToOneCallAndOwner() {
     final CallRequest input = new CallRequest(request(id, Duration.ofMinutes(1)),
-        Optional.empty(), UUID.randomUUID(), 0, "", true);
+        Optional.empty(), UUID.randomUUID(), 0, "", true, false);
     final String run = id.toString();
     service.openCall("first", AgentJson.encode(input), "", "");
     final ArgumentCaptor<HarnessRequest> started = ArgumentCaptor.forClass(HarnessRequest.class);
     verify(harness).start(started.capture());
     assertThat(started.getValue().interactiveMcp()).isTrue();
-    final McpApproval prompt = new McpApproval(UUID.randomUUID(), "Calendar", "Save event", "");
+    assertThat(started.getValue().interactiveCommands()).isFalse();
+    final ToolApproval prompt = new ToolApproval(UUID.randomUUID(), "Calendar", "Save event", "");
     final List<Boolean> decisions = new ArrayList<>();
     started.getValue().responseText().orElseThrow().approvals(List.of(prompt),
         (key, allow) -> key.equals(prompt.id()) && decisions.add(allow));

@@ -6,12 +6,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.tubalabs.canai.board.ticket.evidence.EvidenceText;
-import org.tubalabs.canai.integration.ai.McpApproval;
+import org.tubalabs.canai.integration.ai.ToolApproval;
 
-/** Accept only a one-shot choice or confirmation. Never fill credentials or arbitrary forms. */
-record CodexConfirmation(JsonNode id, String item, McpApproval prompt, String question,
-                         String accept, String decline, String field) {
-  static CodexConfirmation parse(JsonNode request, Map<String, JsonNode> calls) {
+/** Bind both one-shot responses to the original RPC. The browser only chooses between them. */
+record CodexConfirmation(JsonNode id, String item, ToolApproval prompt,
+                         Map<String, ?> accept, Map<String, ?> decline) {
+  static CodexConfirmation mcp(JsonNode request, Map<String, JsonNode> calls) {
     final JsonNode params = request.path("params");
     final String item = params.path("itemId").asText("");
     final JsonNode call = calls.get(item);
@@ -46,7 +46,11 @@ record CodexConfirmation(JsonNode id, String item, McpApproval prompt, String qu
     return new CodexConfirmation(id, item,
         prompt(tool, action, params, choice, params.path("_meta"), context,
             context.path("arguments")),
-        key, yes, no, "");
+        answer(key, yes), answer(key, no));
+  }
+
+  private static Map<String, ?> answer(String key, String choice) {
+    return Map.of("answers", Map.of(key, Map.of("answers", List.of(choice))));
   }
 
   private static String label(JsonNode choice, Set<String> names) {
@@ -88,34 +92,27 @@ record CodexConfirmation(JsonNode id, String item, McpApproval prompt, String qu
     return new CodexConfirmation(id, call.path("id").asText(""),
         prompt(tool, message + (description.isBlank() ? "" : "\n" + description),
             params, meta, meta.path("tool_params"), call, call.path("arguments"), schema,
-            fields.path(field)), "", "", "", field);
+            fields.path(field)),
+        Map.of("action", "accept", "content", field.isEmpty() ? Map.of() : Map.of(field, true)),
+        Map.of("action", "decline"));
   }
 
-  private static McpApproval prompt(String tool, String action, JsonNode... sources) {
+  private static ToolApproval prompt(String tool, String action, JsonNode... sources) {
     for (final JsonNode source : sources) {
       for (final String key : List.of("cost", "estimatedCost", "estimated_cost", "price",
           "credits")) {
         final JsonNode cost = source.path(key);
         if (!cost.isMissingNode() && !cost.isNull()) {
-          return new McpApproval(UUID.randomUUID(), safe(tool), safe(action),
+          return new ToolApproval(UUID.randomUUID(), safe(tool), safe(action),
               safe(cost.isContainerNode() ? cost.toString() : cost.asText())
                   + ("credits".equals(key) ? " credits" : ""));
         }
       }
     }
-    return new McpApproval(UUID.randomUUID(), safe(tool), safe(action), "");
+    return new ToolApproval(UUID.randomUUID(), safe(tool), safe(action), "");
   }
 
   private static String safe(String value) {
     return EvidenceText.safe(value.replaceAll("(?i)https?://\\S+", "[link]"));
-  }
-
-  Object result(boolean allow) {
-    if (!question.isEmpty()) {
-      return Map.of("answers", Map.of(question, Map.of("answers",
-          List.of(allow ? accept : decline))));
-    }
-    return allow ? Map.of("action", "accept", "content",
-        field.isEmpty() ? Map.of() : Map.of(field, true)) : Map.of("action", "decline");
   }
 }

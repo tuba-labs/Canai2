@@ -73,6 +73,7 @@ public enum PromptType {
   INVESTIGATION_COMMUNICATION("Investigation", "Investigation communication", "investigation"),
   INVESTIGATION_PROGRESS("Investigation", "Investigation progress"),
   LIVE_DISCUSSION("Investigation", "Live discussion"),
+  COMMAND_APPROVALS("Investigation", "One-time shell commands"),
   DOWNLOADS("Investigation", "Download instructions"),
   NO_DOWNLOADS("Investigation", "Downloads unavailable"),
   BOARD_TOOLS("Investigation", "Board tools and proposals"),

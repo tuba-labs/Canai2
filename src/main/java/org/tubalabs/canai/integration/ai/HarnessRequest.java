@@ -127,6 +127,10 @@ public record HarnessRequest(
         && responseText.filter(ResponseText::interactiveMcp).isPresent();
   }
 
+  public boolean interactiveCommands() {
+    return interactiveMcp() && responseText.orElseThrow().interactiveCommands();
+  }
+
   public Optional<Path> reportDirectory() {
     return operation.hasReportDirectory()
         ? Optional.of(reportDirectory(runDirectory)) : Optional.empty();
@@ -157,7 +161,11 @@ public record HarnessRequest(
       return false;
     }
 
-    default void approvals(List<McpApproval> pending, McpApproval.Decision decision) {
+    default boolean interactiveCommands() {
+      return false;
+    }
+
+    default void approvals(List<ToolApproval> pending, ToolApproval.Decision decision) {
     }
 
     default void steering(HarnessSteering steering) {

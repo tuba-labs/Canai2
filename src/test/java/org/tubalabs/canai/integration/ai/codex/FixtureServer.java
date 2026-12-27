@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 final class FixtureServer {
   static final String THREAD = "9570529b-e1c7-4ace-9bb1-55e2d64d8ebd";
+  static final String STUDIO = "Start-Process RobloxStudioBeta.exe -ArgumentList 'Demo Place.rbxl'";
   private static final String SCOPE = "\"threadId\":\"" + THREAD + "\",\"turnId\":\"current\"";
   private final Path directory;
   private final BufferedReader input = new BufferedReader(
@@ -36,9 +37,11 @@ final class FixtureServer {
       return;
     }
     send("{\"id\":42,\"result\":{\"thread\":{\"id\":\"other\"}}}");
-    final String policy = mode.equals("server-mcp")
-        ? "\"approvalPolicy\":{\"granular\":{\"mcp_elicitations\":true,\"rules\":false,"
-            + "\"sandbox_approval\":false,\"request_permissions\":false,\"skill_approval\":false}},"
+    final boolean commands = mode.equals("server-commands");
+    final String policy = mode.equals("server-mcp") || commands
+        ? "\"approvalPolicy\":{\"granular\":{\"mcp_elicitations\":true,\"rules\":" + commands
+            + ",\"sandbox_approval\":" + commands
+            + ",\"request_permissions\":false,\"skill_approval\":false}},"
             + "\"approvalsReviewer\":\"user\",\"sandbox\":{\"type\":\"readOnly\"},"
         : mode.equals("server-write-steer")
         ? "\"approvalPolicy\":\"on-request\",\"approvalsReviewer\":\"auto_review\","
@@ -70,6 +73,9 @@ final class FixtureServer {
     if (mode.equals("server-mcp")) {
       permissions();
     }
+    if (commands) {
+      commands();
+    }
     messages(mode);
     if (mode.equals("server-cancel") || mode.equals("server-stuck")) {
       read();
@@ -86,6 +92,35 @@ final class FixtureServer {
     finish(mode.equals("server-failed") ? "failed" : "completed");
     while (input.readLine() != null) {
       throw new IOException("Unexpected extra request");
+    }
+  }
+
+  private void commands() throws IOException {
+    final String inspection = "\"item\":{\"type\":\"commandExecution\",\"id\":\"inspect\","
+        + "\"command\":\"git status\",\"cwd\":\"C:/Demo\"}";
+    event("item/started", SCOPE, inspection);
+    event("item/completed", SCOPE, inspection);
+    final Path executions = directory.resolve("executions");
+    Files.writeString(executions, "git status\n");
+    for (final int id : new int[]{41, 42, 43}) {
+      final String request = """
+          {"method":"item/commandExecution/requestApproval","id":%d,"params":{%s,\
+          "itemId":"item%d","command":"%s","cwd":"C:/Demo","kind":"command",\
+          "reason":"Launch Studio to check the place. This opens a process.",\
+          "commandActions":[{"type":"unknown","command":"private summary"}],\
+          "availableDecisions":["accept","acceptForSession","cancel"],\
+          "proposedExecpolicyAmendment":["Start-Process"]}}
+          """.formatted(id, SCOPE, id, STUDIO).strip();
+      send(request);
+      send(request);
+      final String decision = read();
+      if (decision.contains("\"decision\":\"accept\"")) {
+        Files.writeString(executions, STUDIO + " @ C:/Demo\n", StandardOpenOption.APPEND);
+      } else if (!decision.contains("\"decision\":\"decline\"")) {
+        throw new IOException("Expected one decision, without a session or prefix grant");
+      }
+      event("item/completed", SCOPE, "\"item\":{\"type\":\"commandExecution\",\"id\":\"item"
+          + id + "\"}");
     }
   }
 
@@ -182,7 +217,9 @@ final class FixtureServer {
       delta(SCOPE, "answer", "{\\\"answer\\\":\\\"part");
       delta(SCOPE, "answer", "ial\\\"}");
     }
-    item("completed", "answer", "final_answer", "{\\\"answer\\\":\\\"final\\\"}");
+    final String answer = mode.equals("server-commands")
+        ? "Launch attempted once. Repeat declined. Place contents unverified." : "final";
+    item("completed", "answer", "final_answer", "{\\\"answer\\\":\\\"" + answer + "\\\"}");
     item("started", "update", "", "");
     item("completed", "update", "", "{\\\"progress\\\":95}");
     delta(SCOPE, "answer", "late");

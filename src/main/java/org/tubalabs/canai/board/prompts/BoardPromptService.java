@@ -147,9 +147,10 @@ public final class BoardPromptService implements PromptGeneratorService {
     final ResponseContract contract = tools == ChatTools.BOARD
         ? contracts.withProposals(chat, RewriteEngines.choices(harnesses, List.of()), !disabled)
         : chat;
-    final String review = category.isEmpty() ? "" : new CategoryContext(category.get(),
-        CategoryDiscussion.read(tickets.get(), memories.get(), !disabled)).guidance(fragments());
     final PromptFragments parts = fragments();
+    final String review = category.isEmpty() ? parts.lines(PromptType.COMMAND_APPROVALS)
+        : new CategoryContext(category.get(),
+            CategoryDiscussion.read(tickets.get(), memories.get(), !disabled)).guidance(parts);
     final String instruction = parts.lines(PromptType.LIVE_DISCUSSION) + switch (tools) {
       case NONE -> parts.lines(PromptType.NO_DOWNLOADS);
       case DOWNLOADS_ONLY -> parts.lines(PromptType.DOWNLOADS);

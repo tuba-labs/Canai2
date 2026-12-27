@@ -20,7 +20,8 @@ final class CallSession {
 
   CallSession(CallRequest input, String endpoint, String token) {
     continuation = input.continuation();
-    events = new CallEvents(input.mediaBytes(), steering, input.interactiveMcp());
+    events = new CallEvents(input.mediaBytes(), steering, input.interactiveMcp(),
+        input.interactiveCommands());
     final Optional<McpConnection> upstream = endpoint.isEmpty() ? Optional.empty()
         : Optional.of(new McpConnection(URI.create(endpoint), token, () -> {}));
     try {

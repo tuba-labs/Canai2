@@ -52,7 +52,7 @@ public class AgentUpgrade {
     try {
       final AgentClient agent = client.orElseThrow();
       canLaunch = agent.canLaunch();
-      compatible = canLaunch && agent.supportsInteractiveMcp();
+      compatible = canLaunch && agent.supportsInteractiveMcp() && agent.supportsCommandApprovals();
     } catch (final RuntimeException failure) {
       return unavailable("Agent check failed", "Check the local JMX connection and agent logs.");
     }
@@ -64,7 +64,8 @@ public class AgentUpgrade {
         return unavailable(label, "Another deployment is underway.");
       }
       final String detail = progress.isEmpty() && canLaunch && !compatible
-          ? "Upgrade the agent to enable investigation chat approvals. Ticket work can continue."
+          ? "Upgrade the agent for investigation chat approvals, including shell commands."
+              + " Ticket work can continue."
           : progress;
       return new Status(label, detail, !pending, pending);
     } catch (final IOException | RuntimeException failure) {

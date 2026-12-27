@@ -202,8 +202,9 @@ lock. Standalone application starts retain in-process execution.
 Open **App settings → Board defaults → Agent service**. This is available for both
 **Begin manual test** hook installations and board-managed testing deployments.
 A standalone process has no separate agent. **Agent outdated** means the running
-service lacks support for execution requests, board tool forwarding or interactive
-MCP approvals. If only approvals are missing, ticket work can continue. Upgrade
+service lacks support for execution requests, board tool forwarding, interactive
+MCP approvals or [one-time shell commands](investigation-exports.md#one-time-shell-commands).
+If only approvals are missing, ticket work can continue. Upgrade
 the agent before retrying investigation chat. The agent holds the live Codex
 connection and relays permission requests after launch. Older versions also
 save raw replies that can contain private download links.

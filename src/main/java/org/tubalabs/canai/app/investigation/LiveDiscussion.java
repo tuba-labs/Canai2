@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import lombok.extern.slf4j.Slf4j;
+import org.tubalabs.canai.board.investigation.Conversation;
 import org.tubalabs.canai.board.investigation.Conversation.Turn;
 import org.tubalabs.canai.board.investigation.InvestigationConflict;
 import org.tubalabs.canai.board.investigation.InvestigationLive;
@@ -18,7 +19,7 @@ import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessRequest.ResponseText;
 import org.tubalabs.canai.integration.ai.HarnessSteering;
 import org.tubalabs.canai.integration.ai.HarnessSteering.Delivery;
-import org.tubalabs.canai.integration.ai.McpApproval;
+import org.tubalabs.canai.integration.ai.ToolApproval;
 
 /** One chat attempt. Serialize callbacks with snapshots, Stop and completion in its room. */
 @Slf4j
@@ -26,13 +27,14 @@ final class LiveDiscussion implements ResponseText {
   private final InvestigationRoom room;
   private final InvestigationLive history;
   private final Turn turn;
+  private final boolean commands;
   private int sequence;
   private HarnessSteering channel;
   private CompletableFuture<Delivery> pending;
   private boolean closed;
   private final Set<UUID> decided = new HashSet<>();
-  private List<McpApproval> prompts = List.of();
-  private McpApproval.Decision handler;
+  private List<ToolApproval> prompts = List.of();
+  private ToolApproval.Decision handler;
 
   @Override
   public boolean interactiveMcp() {
@@ -40,11 +42,16 @@ final class LiveDiscussion implements ResponseText {
   }
 
   @Override
-  public void approvals(List<McpApproval> pending, McpApproval.Decision decision) {
+  public boolean interactiveCommands() {
+    return commands;
+  }
+
+  @Override
+  public void approvals(List<ToolApproval> pending, ToolApproval.Decision decision) {
     synchronized (room) {
       if (!closed) {
         handler = decision;
-        final List<McpApproval> current = pending.stream()
+        final List<ToolApproval> current = pending.stream()
             .filter(prompt -> !decided.contains(prompt.id())).toList();
         if (!current.equals(prompts)) {
           prompts = current;
@@ -54,7 +61,7 @@ final class LiveDiscussion implements ResponseText {
     }
   }
 
-  List<McpApproval> approvals() {
+  List<ToolApproval> approvals() {
     return prompts;
   }
 
@@ -67,10 +74,11 @@ final class LiveDiscussion implements ResponseText {
     return handler.respond(key, allow);
   }
 
-  LiveDiscussion(InvestigationRoom room, InvestigationLive history, Turn turn) {
+  LiveDiscussion(InvestigationRoom room, InvestigationLive history, Conversation chat) {
     this.room = room;
     this.history = history;
-    this.turn = turn;
+    turn = chat.latest().orElseThrow();
+    commands = !chat.discovering() && chat.header().sourceCategory().isEmpty();
     sequence = turn.live().stream().mapToInt(entry -> entry.item().sequence()).max().orElse(0);
   }
 

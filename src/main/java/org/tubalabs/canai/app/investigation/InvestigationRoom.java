@@ -51,7 +51,7 @@ import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessRequest.ResponseText;
 import org.tubalabs.canai.integration.ai.HarnessSteering.Delivery;
-import org.tubalabs.canai.integration.ai.McpApproval;
+import org.tubalabs.canai.integration.ai.ToolApproval;
 import org.tubalabs.canai.integration.ai.preparation.Preparation.Phase;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer.Span;
@@ -169,7 +169,7 @@ public final class InvestigationRoom {
     }
   }
 
-  public synchronized void decideMcp(UUID request, boolean allow) {
+  public synchronized void decideTool(UUID request, boolean allow) {
     if (stopping || discussion == null || !discussion.decide(request, allow)) {
       throw new InvestigationConflict("This tool request is no longer pending.");
     }
@@ -321,7 +321,7 @@ public final class InvestigationRoom {
     try {
       attempt = latest.attempt().id();
       if (latest.message().kind() == Kind.CHAT && latest.message().interview().isEmpty()) {
-        discussion = new LiveDiscussion(this, store.live(), latest);
+        discussion = new LiveDiscussion(this, store.live(), current);
       }
       preview = new AnswerPreview();
       publish("Reconnecting to the running investigation…");
@@ -355,7 +355,7 @@ public final class InvestigationRoom {
     attempt = latest.attempt().id();
     if (latest.message().kind() == Kind.CHAT && latest.message().interview().isEmpty()
         && !current.header().yolo()) {
-      discussion = new LiveDiscussion(this, store.live(), latest);
+      discussion = new LiveDiscussion(this, store.live(), current);
     }
     preview = new AnswerPreview();
     publish(switch (kind) {
@@ -750,7 +750,7 @@ public final class InvestigationRoom {
   }
 
   public record Signal(long version, long snapshot, HarnessProgress progress,
-                       Optional<Conversation> chat, List<McpApproval> approvals, Preview preview) {
+                       Optional<Conversation> chat, List<ToolApproval> approvals, Preview preview) {
   }
 
   public record Preview(Optional<UUID> attempt, long revision, String answer) {

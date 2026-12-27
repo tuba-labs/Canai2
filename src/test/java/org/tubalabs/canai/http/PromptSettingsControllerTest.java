@@ -161,6 +161,13 @@ class PromptSettingsControllerTest {
       }
       assertThat(page).contains("class=\"permission-source\">Sandbox",
           "class=\"permission-source\">Canai");
+      if (type == PromptType.INVESTIGATION) {
+        assertThat(page).contains("Read-only by default", "Permitted inspections run without asking",
+            "Allow once", "Decline", "remote users", "working directory", "fresh approval",
+            "MCP actions", "launch processes");
+      } else {
+        assertThat(page).doesNotContain("One command or MCP action at a time");
+      }
       assertThat(page.contains("Writable report directory")).as(type.name())
           .isEqualTo(type.operation().hasReportDirectory());
       assertThat(page.contains("class=\"permission-source\">Automatic review")).as(type.name())

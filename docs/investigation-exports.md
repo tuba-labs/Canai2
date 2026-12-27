@@ -13,6 +13,28 @@ about a private ticket gets only the generator and media lookup, with no board t
 publication access. Its files stay with the local conversation. YOLO execution,
 interviews and ticket requests do not receive these tools.
 
+## One-time shell commands
+
+Ordinary Codex investigations start read-only. Permitted inspections run
+directly. If verification needs more access, the agent can ask in chat to
+run one command on the Canai server. For example, it can request a manual
+launch of Roblox Studio without a Studio MCP connection or YOLO mode.
+
+Review the purpose, the full command with its arguments and the working
+directory. A leading `~` stands for the server account's home directory.
+Keep private details out of requests. Canai declines incomplete requests
+and those it detects as sensitive. It never asks you to approve a partially
+hidden command.
+
+Anyone with board access, including remote users, can choose **Allow once**
+or **Decline**. The first valid response wins. An allowed command can change
+files, send data or start processes as the server account. Those effects
+can persist after the investigation ends. Repeating the command needs a new
+approval. A declined command doesn't run or retry automatically.
+
+Chat continues after either decision. Check the answer for what ran and
+what remains unverified. Stopping or finishing clears unanswered requests.
+
 ## Connected tools and temporary downloads
 
 In ordinary Codex investigation chat, ask for one action, such as generating

@@ -36,8 +36,8 @@ import org.tubalabs.canai.http.preparation.PreparationView;
 import org.tubalabs.canai.integration.ai.ContextUsage;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
-import org.tubalabs.canai.integration.ai.McpApproval;
 import org.tubalabs.canai.integration.ai.TokenUsage;
+import org.tubalabs.canai.integration.ai.ToolApproval;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.CreationPlan;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
 
@@ -60,8 +60,12 @@ class InvestigationView {
   }
 
   Snapshot snapshot(BoardBaseDbo board, Signal update) {
+    // Older tabs only understand MCP prompts. Never offer a command without its details.
+    final List<ToolApproval> pending = update.approvals();
+    final ToolApproval first = pending.isEmpty() ? null : pending.getFirst();
     return snapshot(board, update.chat().orElseThrow(), update.progress(), update.preview())
-        .toBuilder().approvals(update.approvals()).build();
+        .toBuilder().approvals(pending.stream().takeWhile(item -> item.command() == null).toList())
+        .commandApproval(first != null && first.command() != null ? first : null).build();
   }
 
   Snapshot snapshot(BoardBaseDbo board, Conversation chat, HarnessProgress report,
@@ -111,7 +115,7 @@ class InvestigationView {
                   .toList(), item.questions().stream()
                       .map(AnswerField::new).toList(),
               new InvestigationMetrics(pricing).interview(item.usage()));
-        }).orElse(null), List.of());
+        }).orElse(null), List.of(), null);
   }
 
   private List<Review> proposals(BoardBaseDbo board, UUID exchange) {
@@ -168,7 +172,7 @@ class InvestigationView {
                   String planDigest, boolean canSuggest,
                   boolean canCompact, List<Message> history, Progress progress,
                   PreviewView preview, List<String> categories, Interview interview,
-                  List<McpApproval> approvals) {
+                  List<ToolApproval> approvals, ToolApproval commandApproval) {
   }
 
   record Interview(String mode, String instructions, boolean ready, TicketOrder order, UUID round,

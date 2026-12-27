@@ -27,7 +27,7 @@
               th:attr="data-name=${sourceCategory.name},data-category-id=${sourceCategory.categoryId},
                        data-color=${sourceCategory.color},data-instructions=${sourceCategory.instructions}"
               th:text="|Category · ${categoryLabel}|"></button>
-      <div class="chat-info" id="read-only" th:hidden="${chat.yolo}">Read-only repository <span id="revision"></span></div>
+      <div class="chat-info" id="read-only" th:hidden="${chat.yolo}">Read-only by default <span id="revision"></span></div>
       <div id="yolo-warning" th:hidden="${!chat.yolo}" role="status">
         <strong>YOLO · Unrestricted server access</strong>
         <p>Anyone with board access can authorize commands without a sandbox or routine permission prompts.
@@ -87,7 +87,7 @@
     <button type="button" id="jump-bottom" class="secondary-action"
             aria-controls="transcript" hidden>↓ Jump to bottom</button>
   </div>
-  <section id="tool-permission" aria-label="Tool permission" aria-live="polite" hidden></section>
+  <section id="tool-permission" aria-label="Permission request" aria-live="polite" hidden></section>
   <div id="typing">
     <span id="chat-status" role="status">Connecting…</span>
     <progress id="chat-progress" max="100" aria-label="Investigation progress" hidden></progress>

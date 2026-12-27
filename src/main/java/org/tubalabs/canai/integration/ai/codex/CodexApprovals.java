@@ -11,7 +11,8 @@ import java.util.Set;
 import java.util.UUID;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.HarnessRequest.ResponseText;
-import org.tubalabs.canai.integration.ai.McpApproval;
+import org.tubalabs.canai.integration.ai.ToolApproval;
+import org.tubalabs.canai.integration.ai.ToolApproval.Command;
 
 /** The reader keeps draining notifications, including withdrawal, while a human decides. */
 final class CodexApprovals implements AutoCloseable {
@@ -21,6 +22,8 @@ final class CodexApprovals implements AutoCloseable {
   private final String turn;
   private final Map<String, JsonNode> calls = new HashMap<>();
   private final Set<JsonNode> seen = new HashSet<>();
+  private final Set<String> completed = new HashSet<>();
+  private final Set<Command> declined = new HashSet<>();
   private final Map<UUID, CodexConfirmation> pending = new LinkedHashMap<>();
   private boolean closed;
 
@@ -40,21 +43,44 @@ final class CodexApprovals implements AutoCloseable {
             .filter(item -> item.path("server").equals(params.path("serverName"))).count() == 1;
     if (!thread.equals(params.path("threadId").textValue())
         || !correlated && !turn.equals(params.path("turnId").textValue())
-        || !(id.isTextual() || id.isIntegralNumber())) {
+        || !(id.isIntegralNumber() || id.isTextual() && !id.textValue().isBlank())) {
       return false;
     }
-    final CodexConfirmation confirmation = CodexConfirmation.parse(message, calls);
-    if (confirmation == null) {
+    final boolean command = CodexCommandApproval.METHOD.equals(message.path("method").textValue())
+        && listener.interactiveCommands();
+    final CodexConfirmation confirmation = command ? CodexCommandApproval.parse(id, params)
+        : CodexConfirmation.mcp(message, calls);
+    if (!command && confirmation == null) {
       return false;
     }
     synchronized (this) {
-      if (closed || !seen.add(id)) {
+      if (closed) {
         return true;
       }
-      pending.put(confirmation.prompt().id(), confirmation);
+      if (!seen.add(id)) {
+        // An identical retransmission needs no reply. A changed invocation under a live
+        // RPC id would let the user approve different arguments from the ones displayed.
+        if (!command || !pending.values().removeIf(prior -> prior.id().equals(id)
+            && !sameCommand(prior, confirmation))) {
+          return true;
+        }
+        reply(id, CodexCommandApproval.DECLINE);
+      } else if (command && (confirmation == null || completed.contains(confirmation.item())
+          || declined.contains(confirmation.prompt().command()))) {
+        reply(id, CodexCommandApproval.DECLINE);
+        return true;
+      } else {
+        pending.put(confirmation.prompt().id(), confirmation);
+      }
     }
     publish();
     return true;
+  }
+
+  private static boolean sameCommand(CodexConfirmation prior, CodexConfirmation next) {
+    return next != null && next.item().equals(prior.item())
+        && next.prompt().command().equals(prior.prompt().command())
+        && next.prompt().action().equals(prior.prompt().action());
   }
 
   void observe(JsonNode event) {
@@ -68,7 +94,11 @@ final class CodexApprovals implements AutoCloseable {
     } else if (turn.equals(params.path("turnId").textValue())) {
       final JsonNode item = params.path("item");
       final String key = item.path("id").asText("");
-      if ("mcpToolCall".equals(item.path("type").textValue()) && !key.isBlank()) {
+      if ("commandExecution".equals(item.path("type").textValue()) && !key.isBlank()
+          && "item/completed".equals(method)) {
+        completed.add(key);
+        withdraw(null, key);
+      } else if ("mcpToolCall".equals(item.path("type").textValue()) && !key.isBlank()) {
         if ("item/started".equals(method)) {
           calls.put(key, item);
         } else if ("item/completed".equals(method)) {
@@ -90,7 +120,7 @@ final class CodexApprovals implements AutoCloseable {
   }
 
   private void publish() {
-    final List<McpApproval> prompts;
+    final List<ToolApproval> prompts;
     synchronized (this) {
       prompts = pending.values().stream().map(CodexConfirmation::prompt).toList();
     }
@@ -103,15 +133,22 @@ final class CodexApprovals implements AutoCloseable {
       if (confirmation == null) {
         return false;
       }
-      try {
-        rpc.write(Map.of("id", confirmation.id(), "result", confirmation.result(allow)));
-      } catch (final IOException failure) {
-        throw new AgentException("MCP decision delivery unconfirmed.", failure);
+      if (!allow && confirmation.prompt().command() != null) {
+        declined.add(confirmation.prompt().command());
       }
+      reply(confirmation.id(), allow ? confirmation.accept() : confirmation.decline());
     }
     // Both consumers remove the decided request locally. Only the reader publishes
     // snapshots so a late decision cannot overwrite a newer request.
     return true;
+  }
+
+  private void reply(JsonNode id, Map<String, ?> result) {
+    try {
+      rpc.write(Map.of("id", id, "result", result));
+    } catch (final IOException failure) {
+      throw new AgentException("Tool decision delivery unconfirmed.", failure);
+    }
   }
 
   @Override

@@ -51,8 +51,8 @@ import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.HarnessSteering;
 import org.tubalabs.canai.integration.ai.HarnessSteering.Delivery;
 import org.tubalabs.canai.integration.ai.HarnessThread;
-import org.tubalabs.canai.integration.ai.McpApproval;
 import org.tubalabs.canai.integration.ai.TokenUsage;
+import org.tubalabs.canai.integration.ai.ToolApproval;
 
 class CodexServerRunTest {
   private static final UUID THREAD = UUID.fromString(FixtureServer.THREAD);
@@ -67,7 +67,8 @@ class CodexServerRunTest {
   private Path response;
   private final CompletableFuture<HarnessSteering> input = new CompletableFuture<>();
   private final List<String> replies = new CopyOnWriteArrayList<>();
-  private final List<McpApproval> approved = new CopyOnWriteArrayList<>();
+  private final List<ToolApproval> approved = new CopyOnWriteArrayList<>();
+  private final CompletableFuture<ToolApproval.Decision> commands = new CompletableFuture<>();
   private final StringWriter sent = new StringWriter();
 
   private HarnessRun start(String mode, Optional<UUID> thread) throws Exception {
@@ -79,14 +80,23 @@ class CodexServerRunTest {
         Optional.of(new HarnessRequest.ResponseText() {
           @Override
           public boolean interactiveMcp() {
-            return "server-mcp".equals(mode);
+            return "server-mcp".equals(mode) || interactiveCommands();
           }
 
           @Override
-          public void approvals(List<McpApproval> pending, McpApproval.Decision decision) {
+          public boolean interactiveCommands() {
+            return "server-commands".equals(mode);
+          }
+
+          @Override
+          public void approvals(List<ToolApproval> pending, ToolApproval.Decision decision) {
             if (!pending.isEmpty()) {
-              final McpApproval prompt = pending.getFirst();
+              final ToolApproval prompt = pending.getFirst();
               approved.add(prompt);
+              if (interactiveCommands()) {
+                commands.complete(decision);
+                return;
+              }
               assertThat(decision.respond(prompt.id(), approved.size() != 2)).isTrue();
               assertThat(decision.respond(prompt.id(), true)).isFalse();
             }
@@ -174,11 +184,11 @@ class CodexServerRunTest {
     assertThat(pending.request(json.readTree(form.replace("form", "url")))).isFalse();
     assertThat(pending.request(json.readTree(form.replace("notes", "other")))).isFalse();
     assertThat(pending.request(json.readTree(form))).isTrue();
-    final ArgumentCaptor<McpApproval.Decision> handler =
-        ArgumentCaptor.forClass(McpApproval.Decision.class);
-    final ArgumentCaptor<List<McpApproval>> prompts = ArgumentCaptor.captor();
+    final ArgumentCaptor<ToolApproval.Decision> handler =
+        ArgumentCaptor.forClass(ToolApproval.Decision.class);
+    final ArgumentCaptor<List<ToolApproval>> prompts = ArgumentCaptor.captor();
     verify(listener).approvals(prompts.capture(), handler.capture());
-    final McpApproval prompt = prompts.getValue().getFirst();
+    final ToolApproval prompt = prompts.getValue().getFirst();
     assertThat(prompt.tool()).isEqualTo("notes · add");
     pending.observe(json.readTree("""
         {"method":"serverRequest/resolved","params":{"threadId":"%s","requestId":55}}
@@ -190,10 +200,64 @@ class CodexServerRunTest {
   }
 
   @Test
+  void readOnlyInspectionAndOneStudioLaunchWithoutMcpOrYolo() throws Exception {
+    final HarnessRun run = start("server-commands", Optional.empty());
+    try {
+      final ToolApproval.Decision decide = commands.get(8, TimeUnit.SECONDS);
+      assertThat(request.mcp()).isEmpty();
+      final Path executions = root.resolve("logs/executions");
+      assertThat(Files.readAllLines(executions)).containsExactly("git status");
+      final ToolApproval first = approved.getFirst();
+      assertThat(first.command()).isEqualTo(new ToolApproval.Command(FixtureServer.STUDIO,
+          "C:/Demo"));
+      assertThat(first.action()).contains("Launch Studio", "opens a process");
+      assertThat(first.toString()).doesNotContain("private summary");
+      assertThat(decide.respond(first.id(), true)).isTrue();
+      await().until(() -> approved.size() == 2);
+      final ToolApproval second = approved.getLast();
+      assertThat(second.id()).isNotEqualTo(first.id());
+      assertThat(second.command()).isEqualTo(first.command());
+      assertThat(decide.respond(first.id(), true)).isFalse();
+      assertThat(decide.respond(second.id(), false)).isTrue();
+      assertThat(HarnessRun.await(run, Duration.ofSeconds(8)).response())
+          .contains("Launch attempted once. Repeat declined. Place contents unverified.");
+      assertThat(approved).hasSize(2);
+      assertThat(Files.readAllLines(executions)).containsExactly("git status",
+          FixtureServer.STUDIO + " @ C:/Demo");
+      final List<String> requests = Files.readAllLines(root.resolve("logs/requests"));
+      assertThat(requests).hasSize(7);
+      for (final String line : requests.subList(2, 4)) {
+        final JsonNode params = json.readTree(line).path("params");
+        assertThat(params.path("approvalsReviewer").asText()).isEqualTo("user");
+        assertThat(params.at("/approvalPolicy/granular")).isEqualTo(json.readTree("""
+            {"sandbox_approval":true,"rules":true,"request_permissions":false,
+            "skill_approval":false,"mcp_elicitations":true}
+            """));
+      }
+      assertThat(json.readTree(requests.get(2)).at("/params/sandbox").asText())
+          .isEqualTo("read-only");
+      assertThat(json.readTree(requests.get(3)).at("/params/sandboxPolicy")).isEqualTo(
+          json.readTree("{\"type\":\"readOnly\",\"networkAccess\":false}"));
+      final String decisions = String.join(",", requests.subList(4, 7));
+      assertThat(json.readTree("[" + decisions + "]")).isEqualTo(json.readTree("""
+          [{"id":41,"result":{"decision":"accept"}},
+           {"id":42,"result":{"decision":"decline"}},
+           {"id":43,"result":{"decision":"decline"}}]
+          """));
+      assertThat(Files.readString(root.resolve("logs/stdout.jsonl")))
+          .doesNotContain("Studio", "private summary", "C:/Demo");
+    } finally {
+      if (!run.completion().toCompletableFuture().isDone()) {
+        run.cancel();
+      }
+    }
+  }
+
+  @Test
   void scopedMcpDecisionsContinueOneReadOnlyTurn() throws Exception {
     final HarnessRun run = start("server-mcp", Optional.empty());
     assertThat(HarnessRun.await(run, Duration.ofSeconds(8)).response()).contains("final");
-    assertThat(approved).extracting(McpApproval::tool)
+    assertThat(approved).extracting(ToolApproval::tool)
         .containsExactly("ElevenLabs · generate", "calendar", "ElevenLabs · generate");
     assertThat(approved.getLast().cost()).isEqualTo("3 credits");
     assertThat(approved.getLast().toString()).doesNotContain("private");
