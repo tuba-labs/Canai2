@@ -6,10 +6,11 @@ import { trackNavigation } from "./request-progress.js";
 // Run after validation, attachment handling and editor-specific submit handlers.
 export function guardForms(mutate, refresh) {
   watchFields();
-  // A radio can trigger implicit submission even with a disabled default button.
+  // Radios and checkboxes can submit a decision even with a disabled default button.
   // Leave Enter on the decision buttons and newlines in textareas untouched.
   document.addEventListener("keydown", event => {
-    if (event.key !== "Enter" || !event.target.matches('input[type="radio"]')) return;
+    if (event.key !== "Enter"
+        || !event.target.matches('input[type="radio"], input[type="checkbox"]')) return;
     const first = event.target.form?.querySelector('button[type="submit"]');
     if (first?.hidden && first.disabled) event.preventDefault();
   });

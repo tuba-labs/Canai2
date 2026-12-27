@@ -100,9 +100,10 @@
                  th:attr="aria-current=${item == selected ? 'page' : null}"
                  th:text="${item.memorySummary()}"></a>
             </nav>
-            <th:block th:if="${creating or selected != null}">
+            <div th:if="${creating or selected != null}">
               <form th:replace="~{fragments/knowledge :: editor}"></form>
-            </th:block>
+              <details th:replace="~{fragments/knowledge :: deletion}"></details>
+            </div>
           </div>
         </th:block>
         <th:block th:case="'proposals'">

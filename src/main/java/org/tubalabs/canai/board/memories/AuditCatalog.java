@@ -53,25 +53,9 @@ public final class AuditCatalog {
       throw new MemoryReviewConflict("Choose a different, current merge destination.");
     }
     if (change.removesOriginal()) {
-      requireRemovable(original, Optional.empty());
+      new EntryRemoval(tickets, products).requireRemovable(original, Optional.empty());
     }
     publish(original, destination, change);
-  }
-
-  void requireRemovable(AuditEntry original, Optional<UUID> ownReview) {
-    final Optional<MemoryDbo> product = original.product()
-        ? products.find(original.id()) : Optional.empty();
-    if (products.cache().reviews().pending().stream()
-        .filter(review -> !ownReview.equals(Optional.of(review.id())))
-        .anyMatch(review -> review.entryId().equals(original.id())
-            || product.map(MemoryDbo::memoryId).filter(review.proposal().filename()::equals)
-                .isPresent())) {
-      throw new MemoryReviewConflict("Review pending proposals for this entry first.");
-    }
-    if (original.product() && tickets.referencesMemory(original.id(),
-        product.orElseThrow().memoryId())) {
-      throw new MemoryReviewConflict("This product is still linked to a ticket.");
-    }
   }
 
   private void publish(AuditEntry original, AuditEntry destination, AuditDecision change)

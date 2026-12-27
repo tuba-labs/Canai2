@@ -31,7 +31,7 @@ final class BoardMutation {
           "/knowledge/categories", "/knowledge/categories/create", "/knowledge/categories/rename",
           "/knowledge/categories/discover", "/knowledge/merges/manual", "/knowledge/merges/discover",
           "/knowledge/merges/{proposal}/{choice:approve|reject}", "/knowledge/skills/confirm",
-          "/knowledge/category-removal/{action:move|delete}",
+          "/knowledge/category-removal/{action:move|delete}", "/knowledge/entries/{entry}/delete",
           "/knowledge/lessons/{lesson}/{action:save|delete}",
           "/knowledge/proposals/{proposal}/{action:accept|reject|remove|replace|create}" -> true;
       default -> ticket(path) || investigation(path);

@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -33,9 +32,11 @@ class BoardRequestsTest {
     check(method, "/r/{id}/tickets/{ticketId}/actions/{action}", 302, false);
   }
 
-  @Test
-  void savedReferencesExtendTheWindow() {
-    check("POST", "/r/{id}/tickets/{ticketId}/see", 302, false);
+  @ParameterizedTest
+  @ValueSource(strings = {"/r/{id}/tickets/{ticketId}/see",
+      "/r/{id}/knowledge/entries/{entry}/delete"})
+  void acceptedBoardChangesExtendTheWindow(String path) {
+    check("POST", path, 302, false);
   }
 
   @ParameterizedTest

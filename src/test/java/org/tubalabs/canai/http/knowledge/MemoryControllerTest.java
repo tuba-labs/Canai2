@@ -858,7 +858,7 @@ class MemoryControllerTest {
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     assertThat(draft).contains("New entry in UI", "name=\"category\" value=\"UI\"")
         .containsSubsequence(">Create entry</button>", "name=\"body\"", ">Create entry</button>")
-        .doesNotContain("name=\"categories\"", ">Save entry</button>");
+        .doesNotContain("name=\"categories\"", ">Save entry</button>", "entry-delete");
     mvc.perform(post(path + "/new").session(session).param("token", token)
         .param("category", "UI").param("summary", "Keep filters").param("body", " "))
         .andExpect(status().isBadRequest())
@@ -900,6 +900,77 @@ class MemoryControllerTest {
         .andExpect(content().string(containsString("Do not lose this.")))
         .andExpect(content().string(containsString("Filter persistence")));
     assertThat(catalog.find(entry.entryId())).contains(edited);
+  }
+
+  @Test
+  void deletesOnlyTheConfirmedProductAndKeepsTheEntryFilters(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    final BoardBaseDbo board = register(boards, "delete-entry");
+    final MemoryService catalog = knowledge.forBoard(board);
+    final MemoryDbo keep = catalog.createProduct("Filters", List.of("UI"), "Keep search.");
+    final MemoryDbo remove = catalog.createProduct("Filters", List.of("UI"), "Save category.");
+    final String path = "/r/delete-entry/knowledge/entries";
+    final String action = path + "/" + remove.entryId() + "/delete";
+    final String filtered = path + "?category=UI&text=Save";
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    final String html = mvc.perform(get(filtered).session(session)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(html).containsSubsequence("id=\"knowledge-editor\"", "</form>", "Delete entry",
+        "id=\"entry-delete\"", "action=\"" + action + "\"", "name=\"token\"", token,
+        "name=\"category\" value=\"UI\"", "name=\"text\" value=\"Save\"", remove.revision(),
+        "name=\"confirm\"", "required", "Filters", "Confirm deletion");
+    mvc.perform(post(action).session(session).param("token", token)
+        .param("revision", remove.revision())).andExpect(status().isBadRequest())
+        .andExpect(model().attribute("field", "confirm"))
+        .andExpect(content().string(containsString("data-form-error-for=\"entry-delete\"")));
+    assertThat(catalog.find(remove.entryId())).contains(remove);
+
+    final MvcResult deleted = mvc.perform(post(action).session(session).param("token", token)
+        .param("revision", remove.revision()).param("confirm", "true")
+        .param("category", "UI").param("text", "Save"))
+        .andExpect(redirectedUrl(filtered)).andReturn();
+    final String result = mvc.perform(get(filtered).session(session)
+        .flashAttrs(deleted.getFlashMap())).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(result).contains("Entry deleted.", "No entries match these filters.")
+        .doesNotContain("entry-delete");
+    mvc.perform(post(action).session(session).param("token", token)
+        .param("revision", remove.revision()).param("confirm", "true"))
+        .andExpect(status().isConflict());
+    assertThat(MemoryService.products(boards.boardCheckoutDirectory(board)).getMemories())
+        .containsExactly(keep);
+  }
+
+  @Test
+  void protectsEntryDeletionAgainstInvalidSessionsStaleViewsAndDisabledKnowledge(
+      @Autowired MockMvc mvc, @Autowired BoardBaseService boards,
+      @Autowired BoardMemoryManager knowledge, @Autowired BoardSettingsManager settings)
+      throws Exception {
+    final BoardBaseDbo board = register(boards, "protected-entry");
+    final MemoryService catalog = knowledge.forBoard(board);
+    final MemoryDbo saved = catalog.createProduct("Filters", List.of("UI"), "Remember search.");
+    final String path = "/r/protected-entry/knowledge/entries";
+    final String action = path + "/" + saved.entryId() + "/delete";
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    mvc.perform(post(action).session(session).param("token", "wrong")
+        .param("revision", saved.revision()).param("confirm", "true"))
+        .andExpect(status().isForbidden());
+    mvc.perform(post(action).session(session).param("token", token)
+        .param("revision", "stale").param("confirm", "true"))
+        .andExpect(status().isConflict())
+        .andExpect(model().attribute("errorForm", "entry-delete"))
+        .andExpect(model().attribute("selected", saved));
+    settings.knowledgeEnabled(board, false);
+    assertThat(mvc.perform(get(path)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString()).contains("Remember search.")
+        .doesNotContain("entry-delete");
+    mvc.perform(post(action).session(session).param("token", token)
+        .param("revision", saved.revision()).param("confirm", "true"))
+        .andExpect(status().isConflict());
+    assertThat(catalog.find(saved.entryId())).contains(saved);
   }
 
   @Test

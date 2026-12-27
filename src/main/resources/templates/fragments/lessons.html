@@ -32,22 +32,7 @@
           </div>
         </th:block>
       </section>
-      <details class="settings-group lesson-delete" th:open="${field == 'confirm'}">
-        <summary>Delete lesson</summary>
-        <form id="lesson-delete" method="post"
-              th:action="@{/r/{id}/knowledge/lessons/{key}/delete(id=${board.id},key=${selected.entryId()})}">
-          <button th:replace="~{layout :: explicitDecision}"></button>
-          <input type="hidden" name="token" th:value="${token}">
-          <th:block th:replace="~{fragments/knowledge :: currentFilter}"></th:block>
-          <input type="hidden" name="revision" th:value="${selected.revision()}">
-          <label class="settings-toggle">
-            <input type="checkbox" name="confirm" value="true" required
-                   th:attr="aria-invalid=${field == 'confirm'},aria-describedby=${field == 'confirm' ? 'knowledge-error' : null}">
-            <span>Delete “<span th:text="${selected.summary()}"></span>” permanently</span>
-          </label>
-          <button class="secondary-action" type="submit">Confirm deletion</button>
-        </form>
-      </details>
+      <details th:replace="~{fragments/knowledge :: deletion}"></details>
     </div>
   </div>
 </section>

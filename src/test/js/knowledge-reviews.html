@@ -147,8 +147,8 @@
   const draft = form.elements.content;
   const button = q("[value=ACCEPT]");
   q("#move").elements[1].click();
-  const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
-  check(!q("#move").elements[1].dispatchEvent(enter), "Enter on a radio cannot decide the review");
+  const enter = () => new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+  check(!q("#move").elements[1].dispatchEvent(enter()), "Enter on a radio cannot decide the review");
   button.click();
   await until(() => writes.length);
   check(form.inert && current() === "review-one", "Wait for the server");
@@ -258,6 +258,9 @@
   check(document.activeElement.matches("[data-cancel]") && !new FormData(auditForm).has("target")
     && actions().length === 1 && bottom.textContent === "Delete entry" && !auditForm.checkValidity()
     && q("#audit-decision [data-title]").textContent === "Old entry", "Safe deletion after merge");
+  auditForm.elements.confirmed.click();
+  check(!auditForm.elements.confirmed.dispatchEvent(enter()) && bottom.dispatchEvent(enter()),
+    "Only the explicit Delete button accepts Enter after confirmation");
   decision.close();
   q('[data-choice="KEEP"]').click();
   check(actions().length === 1 && bottom.textContent === "Keep entry", "One Keep decision");
