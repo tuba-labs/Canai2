@@ -149,6 +149,25 @@
   </div>
 </form>
 
+<details th:fragment="deletion" class="settings-group knowledge-delete"
+         th:if="${selected != null and knowledgeDisabled != true}" th:open="${field == 'confirm'}">
+  <summary th:text="${advice ? 'Delete lesson' : 'Delete entry'}"></summary>
+  <form th:id="${advice ? 'lesson-delete' : 'entry-delete'}" method="post"
+        th:action="${advice} ? @{/r/{id}/knowledge/lessons/{key}/delete(id=${board.id},key=${selected.entryId()})}
+                   : @{/r/{id}/knowledge/entries/{key}/delete(id=${board.id},key=${selected.entryId()})}">
+    <button th:replace="~{layout :: explicitDecision}"></button>
+    <input type="hidden" name="token" th:value="${token}">
+    <th:block th:replace="~{fragments/knowledge :: currentFilter}"></th:block>
+    <input type="hidden" name="revision" th:value="${selected.revision()}">
+    <label class="settings-toggle">
+      <input type="checkbox" name="confirm" value="true" required
+             th:attr="aria-invalid=${field == 'confirm'},aria-describedby=${field == 'confirm' ? 'knowledge-error' : null}">
+      <span>Delete “<span th:text="${advice ? selected.summary() : selected.memorySummary()}"></span>” permanently</span>
+    </label>
+    <button class="secondary-action" type="submit">Confirm deletion</button>
+  </form>
+</details>
+
 <div th:fragment="rewrite(url, action)" class="settings-row fact-rewrite" hidden
      th:data-rewrite-url="${url}">
   <span class="settings-label">AI suggestion</span>

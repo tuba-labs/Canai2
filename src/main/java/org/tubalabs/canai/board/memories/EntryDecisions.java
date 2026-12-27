@@ -56,7 +56,7 @@ record EntryDecisions(RepositoryMemoryService products, LessonService lessons,
     if (!original.equals(current)) {
       throw new MemoryReviewConflict("The entry changed. Reject this proposal and review again.");
     }
-    new AuditCatalog(products, lessons, tickets).requireRemovable(original, Optional.of(item.id()));
+    new EntryRemoval(tickets, products).requireRemovable(original, Optional.of(item.id()));
     // If the final receipt fails, only this confirmed decision can be completed on retry.
     final MemorySuggestionDbo confirmed = item.toBuilder()
         .proposal(entry.toBuilder().confirmed(true).build()).build();
