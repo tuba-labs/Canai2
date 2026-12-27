@@ -89,7 +89,7 @@ class MatrixRoomTest {
   }
 
   @Test
-  void captionAndEncryptedPreviewPrecedeTheBodyReply() throws IOException {
+  void encryptedPreviewCarriesTheWholeAnnouncementOnce() throws IOException {
     refresh();
     decide(phone, true);
     final MatrixProvider provider = new MatrixProvider(transport, sessions);
@@ -105,20 +105,14 @@ class MatrixRoomTest {
     assertThat(provider.send(route.access(), key, lead, Optional.empty())).isEqualTo(first);
     assertThat(server.getUploads()).singleElement().satisfies(bytes ->
         assertThat(bytes).isNotEqualTo(new byte[]{1, 2, 3, 4}));
-    assertThat(server.getPosts().getFirst()).doesNotContain("Filter", "preview", "youtube");
+    assertThat(server.getPosts()).singleElement().satisfies(wire ->
+        assertThat(wire).doesNotContain("Filter", "preview", "youtube", "paragraph", "1.html",
+            "m.relates_to"));
     assertThat(phone.decrypt(server.getShares().getFirst(), server.getPosts().getFirst()))
         .contains("m.image", "mxc://chat.test/preview", "A256CTR", "Filter board", "Filter by date",
-            "watch?v=first_video")
-        .doesNotContain("Next paragraph", "1.html", "Screenshot:", "ABC234-2-0.png",
-            "ABC234-2-1.png");
-    final Result reply = provider.send(route.access(), UUID.randomUUID(),
-        lead.toBuilder().bodyReply(true).build(), first.messageId());
-    assertThat(reply.feedback()).contains(DeliveryFeedback.ENCRYPTED);
-    assertThat(phone.decrypt(server.getShares().getLast(), server.getPosts().getLast()))
-        .contains("First paragraph", "Next paragraph", "https://team.test/blog/1.html")
-        .doesNotContain("youtube", ".png");
-    assertThat(server.getPosts().getLast()).contains("m.in_reply_to", "$event1");
-    assertThat(server.getUploads()).hasSize(1);
+            "In testing", "watch?v=first_video", "First paragraph", "Next paragraph",
+            "https://team.test/blog/1.html")
+        .doesNotContain("Screenshot:", "ABC234-2-0.png", "ABC234-2-1.png", "m.relates_to");
   }
 
   @Test
@@ -134,12 +128,14 @@ class MatrixRoomTest {
     assertThat(sent.feedback()).contains(DeliveryFeedback.PLAIN);
     assertThat(server.getUploads().getFirst()).containsExactly(1, 2, 3, 4);
     assertThat(server.getPosts().getFirst()).contains("m.image", "mxc://chat.test/preview",
-        "Title", "One").doesNotContain("Two", "youtube", "Screenshot:", "ABC234-1-0.png");
+        "Title", "Two", "https://team.test/blog/1.html").containsOnlyOnce("One")
+        .doesNotContain("youtube", "Screenshot:", "ABC234-1-0.png");
     final BlogPost text = new BlogPost("team", post.body(), Optional.empty(),
         post.imagePrefix(), 0, "digest");
     provider.send(route.access(), UUID.randomUUID(), lead.toBuilder().post(Optional.of(text))
         .build(), Optional.empty());
-    assertThat(server.getPosts().getLast()).contains("m.text", "Title")
+    assertThat(server.getPosts().getLast()).contains("m.text", "Title", "Two",
+        "https://team.test/blog/1.html").containsOnlyOnce("One")
         .doesNotContain("m.image", "Screenshot", "youtube");
     assertThat(server.getUploads()).hasSize(1);
   }
@@ -147,7 +143,7 @@ class MatrixRoomTest {
   @Test
   @Tag("plain-room")
   void screenshotLinksReplaceAnUnavailableOrRefusedPreview() {
-    final BlogPost post = new BlogPost("team", "One", Optional.empty(),
+    final BlogPost post = new BlogPost("team", "One\n\nTwo", Optional.empty(),
         "CA-261219-ABC234-1-", 2, "digest");
     final Notification lead = new Notification(Notification.Event.PUBLICATION, "Title",
         "In testing", "One", Optional.of(URI.create("https://team.test/blog/1.html")),
@@ -159,7 +155,8 @@ class MatrixRoomTest {
       final MatrixProvider provider = new MatrixProvider(client, sessions);
       final Result sent = provider.send(route.access(), UUID.randomUUID(), lead, Optional.empty());
       assertThat(sent.feedback()).contains(DeliveryFeedback.PLAIN);
-      assertThat(server.getPosts().getLast()).contains("m.text", "Title", "One",
+      assertThat(server.getPosts().getLast()).contains("m.text", "Title", "One", "Two",
+          "https://team.test/blog/1.html",
           "Screenshot: https://team.test/blog/CA-261219-ABC234-1-0.png",
           "Screenshot: https://team.test/blog/CA-261219-ABC234-1-1.png")
           .doesNotContain("m.image");

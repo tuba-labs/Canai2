@@ -36,6 +36,7 @@ import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.app.settings.YamlSettingsStore;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.integration.notification.BlogPost;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.Notification;
 import org.tubalabs.canai.integration.notification.Notification.Event;
@@ -55,6 +56,9 @@ class MatrixDispatchTest {
   private static final String ROOM = "!news:test";
   private static final String SERVER = "https://chat.test/proxy/chat";
   private static final String LINK = "https://canai.example/team/private_ticket";
+  private static final TicketId TICKET = new TicketId("CA-261220-ABC234");
+  private static final BlogPost POST = new BlogPost("team", "First paragraph\n\nSecond paragraph",
+      Optional.empty(), TICKET + "-1-", 0, "digest");
   private final Destination news = new Destination(UUID.randomUUID(), "News", "Matrix", true,
       Destination.Subscriptions.builder().publication(true).approval(true).needsInput(true).build());
   private final RoomServer server = new RoomServer();
@@ -103,11 +107,15 @@ class MatrixDispatchTest {
   }
 
   private DeliveryDbo publication(int revision) throws IOException {
+    return publication(revision, Optional.empty());
+  }
+
+  private DeliveryDbo publication(int revision, Optional<BlogPost> report) throws IOException {
     final Notification post = new Notification(revision == 1 ? Event.PUBLICATION : Event.APPROVAL,
-        "Public article", revision == 1 ? "Published" : "Approved", "Excerpt",
-        Optional.of(URI.create("https://example.org/post")), Optional.empty());
-    queue.publish("team", "article", Optional.of(new TicketId("CA-261220-ABC234")), revision,
-        List.of(post));
+        "Public article", revision == 1 ? "Published" : "Approved",
+        report.isPresent() ? "First paragraph" : "Excerpt",
+        Optional.of(URI.create("https://example.org/post")), Optional.empty(), report, false);
+    queue.publish("team", "article", Optional.of(TICKET), revision, List.of(post));
     return pending();
   }
 
@@ -115,6 +123,54 @@ class MatrixDispatchTest {
     final List<DeliveryDbo> rows = List.copyOf(deliveries.pending());
     assertThat(rows).hasSize(1);
     return rows.getFirst();
+  }
+
+  @Test
+  void fullAnnouncementSurvivesLostReceiptAndBecomesTheUpdateParent() throws IOException {
+    inherit(false, false);
+    final DeliveryDbo first = publication(1, Optional.of(POST));
+    server.setLoseReply(true);
+    delivery.advance(first, 0);
+    restart();
+    delivery.advance(pending(), 6000);
+    restart();
+    queue.publish("team", "article", Optional.of(TICKET), 1, List.of(first.message()));
+    assertThat(deliveries.pending()).isEmpty();
+    assertThat(deliveries.read(first.id()).remoteId()).contains("$event1");
+    assertThat(server.getPosts()).hasSize(1);
+    final JsonNode event = json.readTree(server.getPosts().getFirst());
+    assertThat(event.has("m.relates_to")).isFalse();
+    assertThat(event.path("body").asText()).contains("Public article · Published", POST.body(),
+        "https://example.org/post").containsOnlyOnce("First paragraph");
+
+    delivery.advance(publication(2, Optional.of(POST)), 6001);
+    assertThat(server.getPosts()).hasSize(2);
+    assertThat(server.getPosts().getLast()).contains("Approved", "m.in_reply_to", "$event1")
+        .doesNotContain("Second paragraph");
+    restart();
+    delivery.advance(pending(), 6002);
+    assertThat(deliveries.pending()).isEmpty();
+    assertThat(server.getPosts().getLast())
+        .contains("Second paragraph", "https://example.org/post", "m.in_reply_to", "$event2")
+        .doesNotContain("Approved");
+    assertThat(deliveries.parent(first.conversation())).contains("$event1");
+  }
+
+  @Test
+  void interruptedLegacyAnnouncementStillGetsItsReportAfterUpgrade() throws IOException {
+    inherit(false, false);
+    final DeliveryDbo first = publication(1, Optional.of(POST));
+    deliveries.save(first.toBuilder().state(DeliveryDbo.State.SENDING).build());
+    restart();
+    delivery.advance(pending(), 0);
+    assertThat(server.getPosts().getFirst()).contains("First paragraph")
+        .doesNotContain("Second paragraph");
+    restart();
+    delivery.advance(pending(), 1);
+    assertThat(deliveries.pending()).isEmpty();
+    assertThat(server.getPosts()).hasSize(2);
+    assertThat(server.getPosts().getLast())
+        .contains("Second paragraph", "m.in_reply_to", "$event1");
   }
 
   @Test
@@ -217,7 +273,7 @@ class MatrixDispatchTest {
     inherit(false, false);
     delivery.advance(publication(1), 0);
     server.intercept("/event/", 403, "{\"errcode\":\"M_FORBIDDEN\"}");
-    delivery.advance(publication(2), 0);
+    delivery.advance(publication(2, Optional.of(POST)), 0);
     assertThat(pending().feedback()).contains(DeliveryFeedback.PARENT);
     assertThat(server.getPosts()).hasSize(1);
     server.intercept("/event/", 404, "{\"errcode\":\"M_NOT_FOUND\"}");
@@ -232,7 +288,8 @@ class MatrixDispatchTest {
     delivery.advance(publication(3), 0);
     assertThat(deliveries.pending()).isEmpty();
     assertThat(server.getPosts()).hasSize(3);
-    assertThat(server.getPosts().get(1)).doesNotContain("m.relates_to");
+    assertThat(server.getPosts().get(1)).contains("Second paragraph", "https://example.org/post")
+        .doesNotContain("m.relates_to");
     assertThat(server.getPosts().getLast()).contains("m.in_reply_to", "$event2");
   }
 }

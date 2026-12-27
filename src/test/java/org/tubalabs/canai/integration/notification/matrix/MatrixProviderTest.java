@@ -8,6 +8,7 @@ import java.net.URI;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.tubalabs.canai.integration.notification.BlogPost;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.Notification;
 import org.tubalabs.canai.integration.notification.Notification.Event;
@@ -23,6 +24,23 @@ class MatrixProviderTest {
   private static final Notification POST = new Notification(Event.APPROVAL, "New page", "Approved",
       "Public excerpt", Optional.of(URI.create("https://example/post")),
       Optional.of(URI.create("https://example/image.png")));
+
+  @Test
+  void firstSubscribedUpdateKeepsLinksAfterShorteningTheReportAtACodePointBoundary() {
+    final String text = "🚀".repeat(5999);
+    final BlogPost post = new BlogPost("team", text + "🚀more", Optional.empty(),
+        "CA-261219-ABC234-1-", 0, "digest");
+    final Notification first = POST.toBuilder().post(Optional.of(post))
+        .excerpt("🚀".repeat(239) + "…").screenshot(Optional.empty())
+        .testUrl(Optional.of(URI.create("https://test.example.org"))).build();
+    final MatrixProvider provider = new MatrixProvider(request -> {
+      assertThat(request.body()).isEqualTo("New page · Approved\n\n" + text
+          + "…\n\nhttps://example/post\nOpen test: https://test.example.org");
+      return new Response("PLAIN", "$first", 0);
+    }, mock(MatrixSessions.class));
+    assertThat(provider.send(ACCESS, UUID.randomUUID(), first, Optional.empty()).messageId())
+        .contains("$first");
+  }
 
   @Test
   void keepsPrivateRouteAndSuppliesOnlyPublicFieldsForAnUpdate() {

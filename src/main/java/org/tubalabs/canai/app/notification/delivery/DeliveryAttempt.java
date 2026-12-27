@@ -8,6 +8,7 @@ import org.tubalabs.canai.app.notification.delivery.DeliveryDbo.State;
 import org.tubalabs.canai.app.notification.settings.NotificationSettings.Target;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
 import org.tubalabs.canai.integration.notification.Notification;
+import org.tubalabs.canai.integration.notification.Notification.ReportPlacement;
 import org.tubalabs.canai.integration.notification.NotificationProvider;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Result;
 import org.tubalabs.canai.integration.notification.NotificationProvider.Status;
@@ -24,17 +25,37 @@ final class DeliveryAttempt {
     final Optional<String> parent = bound ? row.parent()
         : provider.replies() ? deliveries.parent(row.conversation()) : Optional.empty();
     final DeliveryDbo sending = row.toBuilder().state(State.SENDING).parent(parent)
+        .message(prepare(row, provider, parent))
         .issue(Optional.empty()).feedback(Optional.empty()).advice(Optional.empty()).build();
     deliveries.save(sending);
     final Result result = submit(sending, target, row.uncertain());
     if (result.status() == Status.MISSING_PARENT && parent.isPresent()) {
       final DeliveryDbo standalone = sending.toBuilder().parent(Optional.empty())
+          .message(announcement(row.message(), provider.reportPlacement(Optional.empty())))
           .replacement(true).build();
       deliveries.save(standalone);
       finish(standalone, submit(standalone, target, false), provider, now);
     } else {
       finish(sending, result, provider, now);
     }
+  }
+
+  private static Notification prepare(DeliveryDbo row, NotificationProvider provider,
+      Optional<String> parent) {
+    final Notification message = row.message();
+    if (message.reportPlacement().isPresent()) {
+      return message;
+    }
+    // Retries from before placement was recorded may recover a receipt for a short announcement.
+    final boolean fresh = row.state() == State.PENDING || row.state() == State.PAGES;
+    return announcement(message, fresh ? provider.reportPlacement(parent) : ReportPlacement.REPLY);
+  }
+
+  private static Notification announcement(Notification message, ReportPlacement placement) {
+    if (message.post().isEmpty() || message.bodyReply()) {
+      return message;
+    }
+    return message.toBuilder().reportPlacement(Optional.of(placement)).build();
   }
 
   private Result submit(DeliveryDbo row, Target target, boolean uncertain) {
@@ -62,7 +83,8 @@ final class DeliveryAttempt {
   private void finish(DeliveryDbo row, Result result, NotificationProvider provider, long now)
       throws IOException {
     if (result.status() == Status.DELIVERED) {
-      if (row.message().post().isPresent() && !row.message().bodyReply()) {
+      if (row.message().post().isPresent() && !row.message().bodyReply()
+          && row.message().reportPlacement().orElseThrow() == ReportPlacement.REPLY) {
         queueBody(row, result, provider, now);
         return;
       }

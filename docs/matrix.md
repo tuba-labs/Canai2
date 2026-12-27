@@ -251,14 +251,18 @@ and the recipient's client. Enable notifications and save. Leave manual access
 fields blank to retain access. To change manual rooms, provide the full route again.
 Each destination has its own subscriptions and article history.
 
-Announcements show a short description, title, status and any available
-YouTube link. Screenshots appear together in one captioned image.
-If the preview is unavailable or the room refuses media, the announcement
-includes links to the originals instead. In encrypted rooms the image is encrypted before
-upload. Open the reply for the report and article link. Significant updates reply to
-the original event. A confirmed missing or redacted original starts a new
-conversation. Access errors keep delivery pending. Operational alerts and
-tests always stand alone. In an encrypted room the homeserver sees the
+The first announcement for an article in a destination is one message with
+the title, status, public report, article link and any available YouTube link.
+Very long reports are shortened to 6,000 characters. Screenshots appear
+together in one image with the announcement as its caption. If the preview
+is unavailable or the room refuses media, the message includes links to
+the originals. In encrypted rooms Canai encrypts the image before upload.
+
+Significant updates reply to the original event. Open the reply to an update
+for its report and article link. A confirmed missing or redacted original
+starts a new conversation with a complete announcement. Access errors keep
+delivery pending. Operational alerts and tests always stand alone.
+In an encrypted room the homeserver sees the
 encrypted event and [reply relation](https://spec.matrix.org/latest/client-server-api/#forming-relationships-between-events),
 including the parent event ID. Message text and links stay encrypted.
 
