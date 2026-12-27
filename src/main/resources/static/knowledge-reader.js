@@ -2,7 +2,9 @@ import { beginModal } from "./modal-progress.js";
 import { saveAttachment } from "./restart-forms.js";
 
 const search = document.querySelector("#reader-search");
+const hideEmpty = document.querySelector("#reader-hide-empty");
 const reader = document.querySelector("#knowledge-reader");
+const categories = reader.querySelectorAll(".proposal-categories button");
 const create = document.querySelector("#reader-new-entry");
 const sections = Array.from(reader.querySelectorAll("[data-section]"), section => ({
   section,
@@ -26,7 +28,8 @@ function filter() {
   const query = search.value.trim().toLowerCase();
   let count = 0;
   for (const { section, name, hasInstructions, entries } of sections) {
-    if (category && section.dataset.section !== category) {
+    if ((hideEmpty.checked && !entries.length)
+        || (category && section.dataset.section !== category)) {
       section.hidden = true;
       continue;
     }
@@ -45,16 +48,31 @@ function filter() {
   document.querySelector("#reader-count").textContent = count === 1 ? "1 entry" : count + " entries";
 }
 
-for (const button of reader.querySelectorAll("button")) {
+function selectCategory(button) {
+  reader.querySelector("button[aria-current]").removeAttribute("aria-current");
+  button.setAttribute("aria-current", "true");
+  filter();
+}
+
+function filterCategories() {
+  for (const button of categories) {
+    const section = sections[button.value];
+    button.hidden = hideEmpty.checked && section?.entries.length === 0;
+  }
+  const current = reader.querySelector("button[aria-current]");
+  if (current.hidden) selectCategory(reader.querySelector('button[value=""]'));
+  else filter();
+}
+
+for (const button of categories) {
   button.addEventListener("click", () => {
-    reader.querySelector("[aria-current]").removeAttribute("aria-current");
-    button.setAttribute("aria-current", "true");
-    filter();
+    selectCategory(button);
     if (reader.getBoundingClientRect().top < 0) reader.scrollIntoView();
   });
 }
 search.addEventListener("input", filter);
-filter();
+hideEmpty.addEventListener("change", filterCategories);
+filterCategories();
 
 const download = document.querySelector("#export-handbook");
 const error = document.querySelector("#handbook-error");
