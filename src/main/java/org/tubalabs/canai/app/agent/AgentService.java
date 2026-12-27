@@ -129,6 +129,11 @@ final class AgentService implements AgentServiceMBean {
   }
 
   @Override
+  public boolean commandApprovals() {
+    return true;
+  }
+
+  @Override
   public boolean decideMcp(String instance, String run, String request, boolean allow) {
     final CallEvents events;
     synchronized (this) {

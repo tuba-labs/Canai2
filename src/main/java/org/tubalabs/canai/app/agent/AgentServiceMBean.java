@@ -36,6 +36,9 @@ public interface AgentServiceMBean {
 
   boolean interactiveMcp();
 
+  /** Older launchers probe this operation before they start the replacement application. */
+  boolean commandApprovals();
+
   // Retain the original decision operation across application handovers.
   boolean decideMcp(String owner, String run, String request, boolean allow);
 
