@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Shorten Knowledge summaries with AI and review suggestions individually or in bulk</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-27T11:07:51.338244500Z">27 Dec 2026 · 11:07 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Shorten Knowledge summaries with AI and review suggestions individually or in bulk</h1>
+    <div class="meta">
+      <span>CA-261227-W7LHSM</span>
+      <a href="CA-261227-W7LHSM-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Knowledge now has a Shorten summaries button. Choose one saved entry, a category or the whole board and check the eligible count before generating suggestions.</p>
+      <p>Compare the original and suggested wording with highlighted differences and character counts. Accept or reject individual suggestions, a category or the entire review. Retry failed suggestions without losing successful ones.</p>
+      <p>Apply only the changes you accept. Entry bodies and attachments stay intact, and newer edits are protected. Changed summaries start fresh usage statistics and generality ratings while retaining previous versions and their history.</p>
+      
+      <figure>
+        <a href="CA-261227-W7LHSM-1-0.png">
+          <img src="CA-261227-W7LHSM-1-0.png" alt="Dark Knowledge review showing original and shortened summaries, character reductions, category controls and mixed acceptance decisions.">
+        </a>
+        <figcaption>Dark Knowledge review showing original and shortened summaries, character reductions, category controls and mixed acceptance decisions.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-27T11:07:49.136850400Z">27 Dec 2026 · 11:07 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Users can request short-form summary suggestions for one saved entry, one selected category or all Knowledge on the board and see the eligible count before generation.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Approved Product knowledge and Lessons are eligible. Entries with Force fact enabled are excluded from generation and application in every scope.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Suggestions use a single line in the original language and reduce unnecessary wording while preserving meaning, relevance, distinguishing terminology, scope and important qualifications. Already concise summaries may remain unchanged.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Users can see generation progress and individual failures and explicitly retry failed items without losing successful suggestions. Duplicate submissions are prevented.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Users can compare original and suggested summaries side by side with character counts and the reduction.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Users can accept or reject suggestions individually, by category or across the review, with mixed decisions in a single batch.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Generating, rejecting or cancelling suggestions leaves saved Knowledge unchanged. Only explicitly accepted changes are saved when users apply their decisions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Applying accepted changes updates only summaries and preserves entry identity, category, body, attachments, origin, Force fact setting and fact classification.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Application skips entries that are no longer eligible and reports stale or deleted entries without overwriting newer edits.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The feature respects disabled Knowledge settings and preserves unsaved editor changes.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Before applying changes, users are told that changed summaries start fresh usage statistics and generality ratings while retaining historical versions and usage history.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Changed summaries follow existing Knowledge versioning rules and retain previous usage history. Unchanged summaries do not create new versions.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The individual and bulk review flows work at desktop and phone widths in both themes.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
