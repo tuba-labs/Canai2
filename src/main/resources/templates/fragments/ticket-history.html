@@ -1,6 +1,33 @@
 <!doctype html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
+<a th:fragment="reference(ref)" class="ticket-git-link" th:remove="${ref.url == null ? 'tag' : 'none'}"
+   th:href="${ref.url}" target="_blank" rel="noopener noreferrer"
+   th:aria-label="|${ref.description} on GitHub (opens in a new tab)|"
+   th:title="|${ref.description} on GitHub|"><code th:text="${ref.text}"></code></a>
+
+<dl th:fragment="merge(item)" class="ticket-revisions" th:if="${item != null}"
+    th:with="refs=${item.inputs.orElse(null)}">
+  <dt>Source</dt>
+  <dd>
+    <th:block th:if="${refs != null}">
+      <a th:replace="~{fragments/ticket-history :: reference(${gitLinks.branch(refs.sourceBranch)})}"></a> ·
+    </th:block>
+    <a th:replace="~{fragments/ticket-history :: reference(${gitLinks.shortCommit(item.source)})}"></a>
+  </dd>
+  <th:block th:if="${refs != null}">
+    <dt>Target</dt>
+    <dd>
+      <a th:replace="~{fragments/ticket-history :: reference(${gitLinks.branch(refs.targetBranch)})}"></a>
+      · <a th:replace="~{fragments/ticket-history :: reference(${gitLinks.shortCommit(refs.target)})}"></a>
+    </dd>
+  </th:block>
+  <th:block th:if="${item.verified.isPresent()}">
+    <dt>Result</dt>
+    <dd><a th:replace="~{fragments/ticket-history :: reference(${gitLinks.shortCommit(item.verified.get())})}"></a></dd>
+  </th:block>
+</dl>
+
 <th:block th:fragment="tabs" th:if="${editorTicket != null}">
   <nav class="settings-tabs ticket-tabs" aria-label="Ticket views" role="tablist">
     <a id="ticket-tab" href="#ticket-panel" role="tab" aria-controls="ticket-panel"
@@ -159,6 +186,7 @@
         <dt>Failure</dt><dd th:text="${outcome.failure}"></dd>
       </th:block>
     </dl>
+    <dl th:replace="~{fragments/ticket-history :: merge(${row.merge})}"></dl>
     <div th:if="${timing != null}" class="ticket-timing">
       <div th:replace="~{fragments/ticket-timing :: timingRows(${row.step()}, ${timing})}"></div>
     </div>
@@ -198,19 +226,19 @@
     <dt>Contract</dt><dd th:text="${data.contract.get()}"></dd>
   </th:block>
   <th:block th:if="${data.sourceRevision.isPresent()}">
-    <dt>Source revision</dt><dd th:text="${data.sourceRevision.get()}"></dd>
+    <dt>Source revision</dt><dd><a th:replace="~{fragments/ticket-history :: reference(${gitLinks.commit(data.sourceRevision.get())})}"></a></dd>
   </th:block>
   <th:block th:if="${data.targetRevision.isPresent()}">
-    <dt>Target revision</dt><dd th:text="${data.targetRevision.get()}"></dd>
+    <dt>Target revision</dt><dd><a th:replace="~{fragments/ticket-history :: reference(${gitLinks.commit(data.targetRevision.get())})}"></a></dd>
   </th:block>
   <th:block th:if="${data.resultRevision.isPresent()}">
-    <dt>Result revision</dt><dd th:text="${data.resultRevision.get()}"></dd>
+    <dt>Result revision</dt><dd><a th:replace="~{fragments/ticket-history :: reference(${gitLinks.commit(data.resultRevision.get())})}"></a></dd>
   </th:block>
   <th:block th:if="${data.expectedRevision.isPresent()}">
-    <dt>Expected revision</dt><dd th:text="${data.expectedRevision.get()}"></dd>
+    <dt>Expected revision</dt><dd><a th:replace="~{fragments/ticket-history :: reference(${gitLinks.commit(data.expectedRevision.get())})}"></a></dd>
   </th:block>
   <th:block th:if="${data.observedRevision.isPresent()}">
-    <dt>Observed revision</dt><dd th:text="${data.observedRevision.get()}"></dd>
+    <dt>Observed revision</dt><dd><a th:replace="~{fragments/ticket-history :: reference(${gitLinks.commit(data.observedRevision.get())})}"></a></dd>
   </th:block>
 </dl>
 </body>

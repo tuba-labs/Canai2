@@ -55,6 +55,7 @@ class CandidateBoardController {
     final boolean open = rc.ticket().ticketSubState()
         .filter(step -> step == TicketStatus.RUNNING.substate().AWAITING_ACCEPTANCE).isPresent();
     return new ModelAndView("board/candidate").addObject("board", board).addObject("rc", rc)
+        .addObject("gitLinks", TicketGitLinks.from(board.gitPath()))
         .addObject("ticketToken", FormToken.forSession(session))
         .addObject("editable", open && !tests.running() && rc.decision().isEmpty())
         .addObject("running", tests.running() && open)

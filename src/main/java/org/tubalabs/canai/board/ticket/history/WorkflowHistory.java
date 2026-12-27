@@ -2,6 +2,7 @@ package org.tubalabs.canai.board.ticket.history;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.NavigableMap;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -27,6 +28,11 @@ public final class WorkflowHistory {
   public Optional<WorkStage> stage(TicketTimeDbo event) {
     return Optional.ofNullable(transitions.floorEntry(event.ticketVersion()))
         .flatMap(entry -> entry.getValue().step()).map(WorkStage::of);
+  }
+
+  /** Testing iteration by the ticket version that entered TEST. */
+  public Map<Long, Integer> testIterations() {
+    return Map.copyOf(arrivals);
   }
 
   public int iteration(TicketTimeDbo event) {

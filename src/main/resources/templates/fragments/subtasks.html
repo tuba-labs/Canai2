@@ -121,7 +121,9 @@
               <img th:src="|${url}?thumbnail=true|" th:alt="${image.alt}" loading="lazy">
             </a>
           </div>
-          <p th:unless="${#strings.isEmpty(attempt.commit)}">Commit <code th:text="${attempt.commit}"></code></p>
+          <p th:unless="${#strings.isEmpty(attempt.commit)}">Commit
+            <a th:replace="~{fragments/ticket-history :: reference(${gitLinks.commit(attempt.commit)})}"></a>
+          </p>
         </div>
       </div>
     </details>

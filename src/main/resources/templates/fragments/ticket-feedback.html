@@ -583,10 +583,23 @@
 
 <section th:fragment="timeline" class="settings-group ticket-timeline" aria-labelledby="ticket-history">
   <h2 id="ticket-history">History</h2>
+  <dl class="ticket-revisions" th:if="${writeProtected == true && editorTicket.releaseCandidate.isPresent()}"
+      th:with="rc=${editorTicket.releaseCandidate.get()}">
+    <dt>Testing</dt>
+    <dd><a th:replace="~{fragments/ticket-history :: reference(${gitLinks.branch(rc.sourceBranch)})}"></a></dd>
+    <dt>Candidate</dt>
+    <dd><a th:replace="~{fragments/ticket-history :: reference(${gitLinks.branch(rc.targetBranch)})}"></a></dd>
+    <dt>Commit</dt>
+    <dd><a th:replace="~{fragments/ticket-history :: reference(${gitLinks.commit(rc.commitId)})}"></a></dd>
+  </dl>
+  <dl th:replace="~{fragments/ticket-history :: merge(${feedback.git.separate().orElse(null)})}"></dl>
   <ol>
     <li th:each="event : ${feedback.timeline}">
-      <span th:text="${event.label}"></span>
+      <span>[[${event.label}]]<th:block th:if="${event.refresh != null}">
+        <a th:replace="~{fragments/ticket-history :: reference(${gitLinks.shortCommit(event.refresh.commit)})}"></a>
+        [[${event.refresh.outcome}]]</th:block></span>
       <time th:datetime="${event.time}" th:text="${event.formattedTime()}"></time>
+      <dl th:replace="~{fragments/ticket-history :: merge(${event.merge})}"></dl>
     </li>
   </ol>
 </section>

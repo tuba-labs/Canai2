@@ -3,10 +3,14 @@
 <body>
 <div th:fragment="evidence(item)">
   <dl>
-    <dt>Original base</dt><dd><code th:text="${item.baseline}"></code></dd>
-    <dt>Prerequisite</dt><dd><code th:text="${item.verified}"></code></dd>
-    <dt>Testing</dt><dd><code th:text="${item.testing}"></code></dd>
-    <dt>Reviewed commit</dt><dd><code th:text="${item.reviewed}"></code></dd>
+    <dt>Original base</dt>
+    <dd><a th:replace="~{fragments/ticket-history :: reference(${gitLinks.commit(item.baseline)})}"></a></dd>
+    <dt>Prerequisite</dt>
+    <dd><a th:replace="~{fragments/ticket-history :: reference(${gitLinks.commit(item.verified)})}"></a></dd>
+    <dt>Testing</dt>
+    <dd><a th:replace="~{fragments/ticket-history :: reference(${gitLinks.commit(item.testing)})}"></a></dd>
+    <dt>Reviewed commit</dt>
+    <dd><a th:replace="~{fragments/ticket-history :: reference(${gitLinks.commit(item.reviewed)})}"></a></dd>
     <dt>Changed files</dt><dd><code th:text="${item.files}"></code></dd>
   </dl>
   <pre tabindex="0" aria-label="Changes since the verified prerequisite" th:text="${item.diff}"></pre>
