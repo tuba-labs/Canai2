@@ -209,6 +209,8 @@ import org.tubalabs.canai.tools.CanaiDirectory;
 class TicketRegistrationControllerTest {
   private static final long STEP_START_MS = 1797768000000L;
   private static final String GITHUB = "https://github.com/ExampleOrg/Planner";
+  private static final String TICKET_PROGRESS = "<progress max=\"100\"";
+  private static final String RELEASE_PROGRESS = "<progress aria-labelledby=\"release-phase\"";
   private static final String DEFAULT_PRIORITY = priorityOption("Medium", "↑↑", true);
 
   @TempDir
@@ -1356,7 +1358,7 @@ class TicketRegistrationControllerTest {
             + "<input type=\"checkbox\"[^>]*form=\"todo-actions\"[^>]*name=\"selected\""
             + "[^>]*value=\"" + id + ":1\"[^>]*data-selection-key=\"" + id + "\"[^>]*"
             + "aria-label=\"Select ticket " + id + "\"[^>]*>.*")))
-        .andExpect(content().string(not(containsString("<progress"))))
+        .andExpect(content().string(not(containsString(TICKET_PROGRESS))))
         .andExpect(content().string(containsString(">Ready</span>")));
   }
 
@@ -2499,7 +2501,7 @@ class TicketRegistrationControllerTest {
             "<ul class=\"ticket-category-labels\" aria-label=\"Categories\">", "<li>Build</li>")
         .containsPattern("<code>" + ticket.id() + "</code>\\s*<span>Implementing</span>")
         .containsSubsequence("<li>Build</li>", "</ul>", "<div class=\"ticket-card-progress\">",
-            "<progress max=\"100\"", "aria-label=\"" + ticket.id() + " Implementing progress\"",
+            TICKET_PROGRESS, "aria-label=\"" + ticket.id() + " Implementing progress\"",
             "</progress>", "</div>", "</li>")
         .doesNotContainPattern("<progress [^>]*(value|title|data-step-start-ms)=")
         .doesNotContain("ticket-priority-menu", "ticket-card-toolbar", "data-step-elapsed", "%");
@@ -2514,7 +2516,7 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("Waiting for resources · Position 2")))
         .andExpect(content().string(containsString("<span>Implementing</span>")))
         .andExpect(content().string(not(containsString("data-step-elapsed"))))
-        .andExpect(content().string(not(containsString("<progress"))));
+        .andExpect(content().string(not(containsString(TICKET_PROGRESS))));
     mvc.perform(get("/r/progress/progress")).andExpect(status().isOk())
         .andExpect(jsonPath("$['" + ticket.id() + "'].queuePosition").value(2))
         .andExpect(jsonPath("$['" + ticket.id() + "'].percent").doesNotExist());
@@ -2571,7 +2573,7 @@ class TicketRegistrationControllerTest {
     store.tickets().saveTicket(merging.toBuilder().status(TicketStatus.TEST)
         .ticketSubState(Optional.empty()).build());
     mvc.perform(get("/r/progress/")).andExpect(status().isOk())
-        .andExpect(content().string(not(containsString("<progress"))))
+        .andExpect(content().string(not(containsString(TICKET_PROGRESS))))
         .andExpect(content().string(not(containsString("/actions/ready"))))
         .andExpect(content().string(not(containsString("Ready for history"))));
     mvc.perform(get(detail)).andExpect(content().string(not(containsString(marker))))
@@ -2646,16 +2648,16 @@ class TicketRegistrationControllerTest {
           .ticketSubState(Optional.of(step)).ready(false).build());
       when(workers.activeTickets("delivery-progress")).thenReturn(Set.of());
       final MvcResult idle = mvc.perform(get(path).session(session)).andExpect(status().isOk())
-          .andExpect(content().string(not(containsString("<progress")))).andReturn();
+          .andExpect(content().string(not(containsString(RELEASE_PROGRESS)))).andReturn();
       when(workers.activeTickets("delivery-progress")).thenReturn(Set.of(id));
       final String html = mvc.perform(get(path).session(session).header("X-Canai-Board-Revision",
               idle.getModelAndView().getModel().get("boardRevision")))
           .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
       if (step == steps.PREPARATION_FAILED || step == steps.AWAITING_ACCEPTANCE) {
-        assertThat(html).contains("Open release candidate").doesNotContain("<progress");
+        assertThat(html).contains("Open release candidate").doesNotContain(RELEASE_PROGRESS);
       } else {
         assertThat(html).containsSubsequence("id=\"release-phase\" role=\"status\"",
-            "<progress aria-labelledby=\"release-phase\"></progress>", "Refresh status");
+            RELEASE_PROGRESS + "></progress>", "Refresh status");
       }
     }
   }
@@ -5061,9 +5063,9 @@ class TicketRegistrationControllerTest {
           .andReturn().getResponse().getContentAsString();
       assertThat(html).containsOnlyOnce("Running: 1 · Queued: 4")
           .contains("<h2 id=\"running-title\">Running (5)</h2>")
-          .containsSubsequence("Work 0", "<span>Implementing</span>", "<progress",
+          .containsSubsequence("Work 0", "<span>Implementing</span>", TICKET_PROGRESS,
               "Waiting for implementation")
-          .containsOnlyOnce("<progress").containsOnlyOnce("ticket-card-progress")
+          .containsOnlyOnce(TICKET_PROGRESS).containsOnlyOnce("ticket-card-progress")
           .doesNotContain("Estimated 45%", "data-step-elapsed");
       assertThat(Pattern.compile("Waiting for implementation").matcher(html).results().count())
           .isEqualTo(4);
@@ -5109,7 +5111,7 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("Merge recovery")))
         .andExpect(content().string(containsString("Waiting for revert")))
         .andExpect(content().string(containsString("Waiting for cleanup")))
-        .andExpect(content().string(not(containsString("<progress"))));
+        .andExpect(content().string(not(containsString(TICKET_PROGRESS))));
   }
 
   @Test
@@ -5155,7 +5157,7 @@ class TicketRegistrationControllerTest {
           .containsOnlyOnce("id=\"running-tickets\"")
           .contains("<h2 id=\"running-title\">Running (1)</h2>")
           .containsOnlyOnce("Running: 1 · Queued: 0</button>")
-          .containsOnlyOnce("<progress")
+          .containsOnlyOnce(TICKET_PROGRESS)
           .containsPattern("<progress [^>]*value=\"0\"")
           .contains("aria-label=\"" + running.id() + " Implementing progress\"",
               "title=\"Estimated 0%\"", "<span>Implementing</span>")
@@ -5215,7 +5217,7 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(not(matchesPattern(runningHidden))))
         .andExpect(content().string(containsString("Waiting for design")))
         .andExpect(content().string(containsString("Running: 0 · Queued: 1")))
-        .andExpect(content().string(not(containsString("<progress"))))
+        .andExpect(content().string(not(containsString(TICKET_PROGRESS))))
         .andExpect(content().string(matchesPattern("(?s).*class=\"board-running\"[^>]*>"
             + ".*Update checkout.*</section>\\s*<div class=\"lanes\">.*")));
 
@@ -5251,7 +5253,7 @@ class TicketRegistrationControllerTest {
         .andReturn().getResponse().getContentAsString();
     final String ticketLink = "href=\"" + ticketPath + "\"";
     assertThat(parkedBoard).containsOnlyOnce(ticketLink)
-        .doesNotContain("<progress", "data-card-retry=")
+        .doesNotContain(TICKET_PROGRESS, "data-card-retry=")
         .contains("data-blocker=\"" + request.id() + "\"")
         .containsPattern("<section[^>]*data-stage=\"NEEDS_INPUT\"[^>]*>\\s*"
             + "<div class=\"lane-heading\">\\s*<h2[^>]*>Needs input \\(1\\)</h2>\\s*"
