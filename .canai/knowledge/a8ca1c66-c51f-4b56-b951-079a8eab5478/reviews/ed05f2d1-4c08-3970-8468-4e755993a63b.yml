@@ -1,0 +1,17 @@
+id: "ed05f2d1-4c08-3970-8468-4e755993a63b"
+sequence: 127
+ticket: "CA-261227-W7LHSM"
+proposal: !<create>
+  filename: "84e66049-6204-37a4-a6f2-14bf6ed2c520.md"
+  categories:
+  - "Knowledge and skills"
+  content: "Shorten summaries includes approved Product knowledge and Lessons. Entries\
+    \ with Force fact enabled are excluded from generation and application in every\
+    \ scope."
+origin:
+  ticketId: "CA-261227-W7LHSM"
+  exchange: "a8ca1c66-c51f-4b56-b951-079a8eab5478"
+  source: "ff1b9a00654b08c451c30f99f8b51624bc3b3671"
+summary: "Eligibility for shortening Knowledge summaries"
+entryId: "e3a14f71-9716-3a0c-bd1f-e4457db23967"
+lesson: false
