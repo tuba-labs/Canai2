@@ -17,6 +17,10 @@ record TicketWorkCandidate(BoardBaseDbo board, TicketGitRepoStorage store, Ticke
     return new Key(board.id(), ticket.id());
   }
 
+  boolean implementation() {
+    return TicketWorkEligibility.implementation(ticket);
+  }
+
   enum Tier {
     RECOVERY, NEEDS_INPUT, TODO
   }

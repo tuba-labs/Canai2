@@ -4941,6 +4941,167 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void limitsOnlyImplementationOnTheSelectedBoardAcrossPolls() throws Exception {
+    settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
+        .writeParallelism(Optional.of(6)).build());
+    final BoardBaseDbo other = secondBoard();
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketGitRepoStorage parallel = tickets.forBoard(other);
+    final BoardSettingsDbo defaults = settings.boardOverrides(board);
+    settings.saveBoardSettings(board, defaults.toBuilder().singleImplementation(true).build());
+    final TicketId waiting = sequential(store, 2);
+    final TicketId design = create(store, TicketPriority.LOW).id();
+    final TicketId urgent = store.tickets().createTicket(new TicketDraft("Urgent", "",
+        TicketPriority.EMERGENCY, true, ENGINE, ENGINE).toBuilder().skipDesign(true).build()).id();
+    final TicketId one = implementationTicket(parallel);
+    final TicketId two = implementationTicket(parallel);
+    final CountDownLatch finish = new CountDownLatch(1);
+    final BoardTicketWorkflow hold = spy(workflow);
+    doAnswer(call -> {
+      finish.await(10, TimeUnit.SECONDS);
+      return null;
+    }).when(hold).run(any(), any());
+    final StartupChecks startup = mock(StartupChecks.class);
+    when(startup.ready()).thenReturn(true);
+    final BoardTicketEngine engine = new BoardTicketEngine(startup, settings, queue,
+        hold, admission);
+    try {
+      engine.poll();
+      assertThat(engine.activeTickets(board.id())).containsExactlyInAnyOrder(urgent, design);
+      assertThat(engine.activeTickets(other.id())).containsExactlyInAnyOrder(one, two);
+      engine.poll();
+      assertThat(store.leases().current(waiting)).isEmpty();
+      assertThat(store.metadata(waiting).ready()).isTrue();
+      settings.saveBoardSettings(board, defaults);
+      engine.poll();
+      assertThat(engine.activeTickets(board.id()))
+          .containsExactlyInAnyOrder(urgent, design, waiting);
+    } finally {
+      finish.countDown();
+      engine.beginDrain();
+      engine.awaitIdle();
+    }
+  }
+
+  @Test
+  @Timeout(20)
+  void releasesTheImplementationSlotForInputAndQueuesTheAnswerBehindLiveWork() throws Exception {
+    settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
+        .writeParallelism(Optional.of(3)).build());
+    settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
+        .singleImplementation(true).build());
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketDbo designed = store.tickets().saveTicket(create(store, TicketPriority.HIGH)
+        .toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().DESIGNING)).build());
+    final TicketId first = store.finishDesign(designed, "Plan").id();
+    final TicketId second = implementationTicket(store);
+    final ControlledHarness agent = new ControlledHarness(ENGINE);
+    final ControlledHarness.Run asking = agent.expectRun();
+    final ControlledHarness.Run working = agent.expectRun();
+    final ControlledHarness.Run resumed = agent.expectRun();
+    when(harness.start(any())).thenAnswer(call -> agent.start(call.getArgument(0)));
+    final BoardTicketEngine engine = drainingEngine();
+    try {
+      engine.poll();
+      assertThat(engine.activeTickets(board.id())).containsExactly(first);
+      asking.reply(QUESTION);
+      await().until(() -> engine.activeTickets(board.id()).isEmpty());
+      final TicketInputDbo question = store.input().current(first).orElseThrow();
+      engine.poll();
+      await().until(() -> pauses.controls(board.id()).containsKey(second));
+      store.input().answer(first, question.ticketVersion(), question.id(), "Europe");
+      engine.poll();
+      assertThat(engine.activeTickets(board.id())).containsExactly(second);
+      assertThat(store.leases().current(first)).isEmpty();
+      working.reply(QUESTION);
+      await().until(() -> engine.activeTickets(board.id()).isEmpty());
+      engine.poll();
+      await().until(() -> pauses.controls(board.id()).containsKey(first));
+      assertThat(agent.calls()).hasSize(3);
+      assertThat(agent.calls().getLast().prompt()).contains("Europe");
+      resumed.reply(QUESTION);
+      await().until(() -> engine.activeTickets(board.id()).isEmpty());
+    } finally {
+      engine.stop();
+      engine.awaitIdle();
+    }
+  }
+
+  @Test
+  void enablingTheLimitWaitsUntilTheCurrentWorkerFinishesHandoff() throws Exception {
+    settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
+        .writeParallelism(Optional.of(2)).build());
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId first = implementationTicket(store);
+    final CountDownLatch handoff = new CountDownLatch(1);
+    final CountDownLatch finish = new CountDownLatch(1);
+    doAnswer(call -> {
+      handoff.countDown();
+      finish.await(15, TimeUnit.SECONDS);
+      return TicketStageHooks.Outcome.SUCCEEDED;
+    }).when(hooks).run(any(), eq(TicketHook.BEGIN_MANUAL_TEST), anyLong(), any(), any());
+    when(harness.start(any())).thenReturn(completed(IMPLEMENT), completed(MERGED),
+        completed(QUESTION));
+    final BoardTicketEngine engine = drainingEngine();
+    try {
+      engine.poll();
+      assertThat(handoff.await(10, TimeUnit.SECONDS)).isTrue();
+      assertThat(store.metadata(first).status()).isSameAs(TicketStatus.TEST);
+      settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
+          .singleImplementation(true).build());
+      final TicketId second = implementationTicket(store);
+      engine.poll();
+      assertThat(engine.activeTickets(board.id())).containsExactly(first);
+      assertThat(store.leases().current(second)).isEmpty();
+      assertThat(store.metadata(second).status()).isSameAs(TicketStatus.TODO);
+      finish.countDown();
+      await().until(() -> engine.activeTickets(board.id()).isEmpty());
+      engine.poll();
+      await().until(() -> store.input().current(second).isPresent());
+    } finally {
+      finish.countDown();
+      engine.beginDrain();
+      engine.awaitIdle();
+    }
+  }
+
+  @Test
+  void detachedImplementationReservesOnlyItsBoardSlotUntilReleased() throws Exception {
+    settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
+        .writeParallelism(Optional.of(3)).build());
+    settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
+        .singleImplementation(true).build());
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketDbo first = store.tickets().saveTicket(create(store, TicketPriority.HIGH)
+        .toBuilder().status(TicketStatus.RUNNING).ready(false)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final TicketLeaseDbo lease = store.leases().claim(first.metadata(), UUID.randomUUID(),
+        Instant.now()).orElseThrow();
+    final UUID exchange = UUID.randomUUID();
+    store.leases().reserve(lease, new TicketLeaseDbo.AgentRun(exchange,
+        first.version(), 60000, Optional.empty(), Optional.empty()));
+    final TicketId waiting = implementationTicket(store);
+    final TicketId design = create(store, TicketPriority.LOW).id();
+    when(harness.start(any())).thenReturn(completed(QUESTION));
+    final BoardTicketEngine engine = drainingEngine();
+    try {
+      engine.poll();
+      await().until(() -> store.input().current(design).isPresent());
+      assertThat(store.metadata(waiting).status()).isSameAs(TicketStatus.TODO);
+      assertThat(store.leases().current(waiting)).isEmpty();
+      store.leases().recorded(lease, exchange);
+      store.leases().release(lease);
+      engine.poll();
+      await().until(() -> store.input().current(waiting).isPresent());
+      assertThat(store.prompts().history(first.id())).isEmpty();
+    } finally {
+      engine.beginDrain();
+      engine.awaitIdle();
+    }
+  }
+
+  @Test
   void sharesWriteSlotsAcrossDesignAndImplementationAsTheLimitChanges() throws Exception {
     final TicketDraft draft = new TicketDraft("Write", "", TicketPriority.HIGH, true,
         ENGINE, ENGINE).toBuilder().skipDesign(true).build();

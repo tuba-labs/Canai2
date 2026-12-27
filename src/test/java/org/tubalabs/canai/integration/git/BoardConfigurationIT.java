@@ -61,7 +61,7 @@ class BoardConfigurationIT {
     final GitRemote remote = new GitRemote(server.toString(), Optional.empty(), Optional.empty());
     final Client first = connect(home.resolve("sender"), remote);
     first.settings().saveBoardSettings(first.board(), BoardSettingsDbo.builder()
-        .testingBranch(Optional.of("test")).quickRegister(true).build());
+        .testingBranch(Optional.of("test")).quickRegister(true).singleImplementation(true).build());
     first.settings().configuration(first.board()).saveAppearance(
         new BoardAppearanceDbo(BoardTheme.FIREFLY, "", true, true));
     first.prompts().templates().save(TYPE, "Team ${categoryText}");
@@ -82,9 +82,11 @@ class BoardConfigurationIT {
     final Client second = connect(home.resolve("receiver"), remote);
     assertThat(second.render()).endsWith("Local Design");
     assertThat(second.settings().loadBranches(second.board()).testingBranch()).isEmpty();
+    assertThat(second.settings().boardOverrides(second.board()).singleImplementation()).isFalse();
     second.confirm(true);
     assertThat(second.render()).startsWith("Team communication").endsWith("Team Design");
     assertThat(second.settings().boardOverrides(second.board()).quickRegister()).isTrue();
+    assertThat(second.settings().boardOverrides(second.board()).singleImplementation()).isTrue();
     assertThat(second.settings().loadBranches(second.board()).testingBranch()).contains("test");
     assertThat(second.settings().configuration(second.board()).appearance().theme())
         .isEqualTo(BoardTheme.FIREFLY);

@@ -4,6 +4,7 @@ import jakarta.annotation.PreDestroy;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -128,13 +129,13 @@ class BoardTicketEngine implements TicketWorkerActivity {
       dreams.ifPresent(worker -> worker.idle(now));
     } else {
       dreams.ifPresent(DreamWorker::yieldToTickets);
-      schedule(candidates, slots, !recovery.blocked().isEmpty());
+      schedule(candidates, slots, recovery);
     }
   }
 
-  private void schedule(List<TicketWorkCandidate> candidates, int slots, boolean unresolved) {
+  private void schedule(List<TicketWorkCandidate> candidates, int slots, Recovery recovery) {
     final List<TicketWorkCandidate> waiting = new ArrayList<>(candidates);
-    if (unresolved) {
+    if (!recovery.blocked().isEmpty()) {
       waiting.removeIf(candidate -> candidate.ticket().maintenance().isPresent());
     }
     while (slots > 0 && !waiting.isEmpty()) {
@@ -144,6 +145,10 @@ class BoardTicketEngine implements TicketWorkerActivity {
       if (candidate.ticket().maintenance().isPresent() && workers.activeCount() > 0) {
         return;
       }
+      if (candidate.implementation() && implementationBusy(candidate, recovery)) {
+        waiting.removeIf(item -> item.board().equals(candidate.board()) && item.implementation());
+        continue;
+      }
       waiting.remove(candidate);
       if (workers.start(candidate)) {
         slots--;
@@ -151,6 +156,30 @@ class BoardTicketEngine implements TicketWorkerActivity {
           afterBoard = candidate.board().id();
         }
       }
+    }
+  }
+
+  private boolean implementationBusy(TicketWorkCandidate candidate, Recovery recovery) {
+    final String board = candidate.board().id();
+    try {
+      if (!settings.singleImplementation(candidate.board())) {
+        return false;
+      }
+      if (workers.implementing(board)) {
+        return true;
+      }
+      // After a restart an agent reservation or a local process may still own the slot.
+      final Set<TicketId> occupied = new HashSet<>(
+          candidate.store().leases().occupied(candidate.cutoff()));
+      occupied.removeAll(workers.activeTickets(board));
+      recovery.blocked().stream().filter(key -> key.boardId().equals(board))
+          .forEach(key -> occupied.add(key.ticketId()));
+      occupied.remove(candidate.ticket().id());
+      return occupied.stream().map(candidate.store()::metadata)
+          .anyMatch(TicketWorkEligibility::implementation);
+    } catch (final IOException | RuntimeException e) {
+      log.warn("Could not check implementation capacity for board {}", board, e);
+      return true;
     }
   }
 

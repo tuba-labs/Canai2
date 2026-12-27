@@ -55,6 +55,17 @@ public final class FileTicketLeases {
     return observed.values().stream().filter(lease -> lease.agent().isPresent()).toList();
   }
 
+  /** Include reservations and local processes that may outlive the original worker. */
+  public List<TicketId> occupied(Instant cutoff) {
+    return observed.values().stream().filter(lease -> occupied(lease, cutoff))
+        .map(TicketLeaseDbo::ticketId).toList();
+  }
+
+  private static boolean occupied(TicketLeaseDbo lease, Instant cutoff) {
+    return lease.agent().isPresent() || lease.heartbeat().isAfter(cutoff)
+        || lease.child().filter(ChildProcess::alive).isPresent();
+  }
+
   public void reserve(TicketLeaseDbo lease, AgentRun run) {
     board.at(lease.ticketId(), dir -> {
       final TicketLeaseDbo current = requireCurrent(lease);
@@ -109,8 +120,7 @@ public final class FileTicketLeases {
       if (lease.isEmpty()) {
         return true;
       }
-      if (lease.get().agent().isPresent() || lease.get().heartbeat().isAfter(cutoff)
-          || lease.get().child().filter(ChildProcess::alive).isPresent()) {
+      if (occupied(lease.get(), cutoff)) {
         return false;
       }
       Files.delete(file(id));

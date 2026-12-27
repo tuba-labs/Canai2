@@ -23,6 +23,21 @@ in the runtime directory. On upgrade Canai ignores all old board intervals,
 even when every board used the same values. The next board settings save
 omits these values and preserves the board's Problems mode.
 
+## Run one implementation at a time
+
+In **Board settings > General > Ticket scheduling**, select **One implementation
+at a time** and save. Use this for projects whose development tools need
+exclusive access. The setting is off by default.
+
+Running implementations finish normally. The next one waits for the last
+implementation worker on this board to finish, including its handoff. Tickets
+that skip design, resume after input or implement sequential items share the
+same slot. A ticket waiting for your answer frees the slot.
+
+Design work and other boards can still run in parallel within the app's
+**Write parallelism** limit. Clear the checkbox and save to allow concurrent
+implementations on this board again.
+
 ## Local Codex project trust
 
 Leave **Trust this repository in Codex** unchecked when connecting a board

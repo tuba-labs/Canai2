@@ -211,6 +211,7 @@ public class BoardSettingsManager {
   private static BoardSettingsDbo generalFields(BoardSettingsDbo base, BoardSettingsDbo source) {
     return base.toBuilder().testingBranch(source.testingBranch())
         .workspacePoolSize(source.workspacePoolSize())
+        .singleImplementation(source.singleImplementation())
         .aiOnlyTesting(source.aiOnlyTesting())
         .editTicketDrafts(source.editTicketDrafts())
         .quickRegister(source.quickRegister())
@@ -369,6 +370,11 @@ public class BoardSettingsManager {
 
   public BoardSettingsDbo loadScheduling() throws IOException {
     return BoardSettingsResolver.scheduling(loadAppSettings().orElse(EMPTY));
+  }
+
+  public boolean singleImplementation(BoardBaseDbo board) throws IOException {
+    return configuration(board).settings().map(BoardSettingsDbo::singleImplementation)
+        .orElse(false);
   }
 
   public Duration recoveryTimeout(BoardSettingsDbo appSettings) {
