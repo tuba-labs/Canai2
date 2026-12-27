@@ -83,11 +83,13 @@ class BulkReviewController {
     try {
       if (decision.action() == Action.REJECT) {
         reviews.reject(id);
-      } else if (decision.action() == Action.ACCEPT && decision.edit() != null
-          && decision.edit().mode() != null && decision.edit().body() != null) {
-        reviews.accept(id, decision.revision(), decision.edit());
-      } else {
+      } else if (decision.edit() == null || decision.edit().mode() == null
+          || decision.edit().body() == null || decision.action() == null) {
         return new Result(id, false, "Choose a review action for this entry.");
+      } else if (decision.action() == Action.LESSON) {
+        reviews.acceptAsLesson(id, Optional.empty(), decision.revision(), decision.edit());
+      } else {
+        reviews.accept(id, decision.revision(), decision.edit());
       }
       return new Result(id, true, "");
     } catch (final MemoryReviewConflict | IllegalArgumentException e) {
@@ -99,7 +101,7 @@ class BulkReviewController {
   }
 
   enum Action {
-    ACCEPT, REJECT
+    ACCEPT, LESSON, REJECT
   }
 
   record Decision(UUID id, Action action, String revision, Edit edit) {

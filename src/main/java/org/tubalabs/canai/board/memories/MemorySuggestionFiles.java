@@ -69,18 +69,32 @@ final class MemorySuggestionFiles {
       if (!file.getFileName().toString().endsWith(".yml")) {
         continue;
       }
-      try (final InputStream input = files.input(file)) {
-        final MemorySuggestionDbo suggestion = YAML.readValue(input, MemorySuggestionDbo.class);
-        if (suggestion == null || !file.equals(path(suggestion))) {
-          throw new IOException("Invalid Product knowledge suggestion at " + file);
-        }
-        suggestions.add(suggestion);
+      suggestions.add(read(file));
+    }
+  }
+
+  boolean current(MemorySuggestionDbo suggestion) throws IOException {
+    return suggestion.equals(read(path(suggestion)));
+  }
+
+  private MemorySuggestionDbo read(Path file) throws IOException {
+    try (final InputStream input = files.input(file)) {
+      final MemorySuggestionDbo suggestion = YAML.readValue(input, MemorySuggestionDbo.class);
+      if (suggestion == null || !file.equals(path(suggestion))) {
+        throw new IOException("Invalid Product knowledge suggestion at " + file);
       }
+      return suggestion;
     }
   }
 
   void save(MemorySuggestionDbo suggestion) throws IOException {
     files.writeText(path(suggestion), YAML.writeValueAsString(suggestion));
+  }
+
+  void record(MemorySuggestionDbo suggestion, RepositoryMemoryService catalog) throws IOException {
+    save(suggestion);
+    final MemoryCache cache = catalog.cache();
+    catalog.publish(cache.toBuilder().reviews(cache.reviews().with(suggestion)).build());
   }
 
   private Path path(MemorySuggestionDbo suggestion) {

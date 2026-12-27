@@ -43,11 +43,11 @@ function productDraft(dialog, id, change, mutate) {
   return editor;
 }
 
-export function entryReview(exchange, { id, lesson, proposal }, post, mutate) {
+export function entryReview(exchange, { id, lesson, proposal, lessonDraft }, post, mutate) {
   const { original, change, confirmed } = proposal;
   const removal = change.operation === "remove";
   const verb = removal ? "Remove" : original ? "Replace" : "Create";
-  const title = verb + (lesson ? " Lesson" : " Product knowledge");
+  const title = lessonDraft ? "Finish saving Lesson" : verb + (lesson ? " Lesson" : " Product knowledge");
   const line = button(title + " · " + (original?.summary ?? change.summary), open);
   line.id = "knowledge-review-" + id;
   line.classList.add("save-request");
@@ -74,21 +74,30 @@ export function entryReview(exchange, { id, lesson, proposal }, post, mutate) {
     } else {
       dialog.append(element("h3", "Proposed text · " + change.summary),
         element("p", change.category ?? change.categories[0], "chat-info"));
-      if (!lesson && !original) editor = productDraft(dialog, id, change, mutate);
-      else dialog.append(element("pre", change.content));
+      if (!lesson && !original && !lessonDraft) editor = productDraft(dialog, id, change, mutate);
+      else dialog.append(element("pre", lessonDraft ?? change.content));
+      if (!lesson && original && !lessonDraft) dialog.append(element("p",
+        "Accept as Lesson saves the proposed text separately and leaves Product knowledge unchanged.", "chat-info"));
     }
     const alert = element("p", "", "board-form-error");
     alert.setAttribute("role", "alert");
     const actions = element("div", "", "chat-actions");
-    if (!confirmed) actions.append(button("Reject", () => decide("REJECT"), "secondary-action"));
-    actions.append(button(removal ? (confirmed ? "Finish removal" : "Confirm removal") : verb + " entry",
-      () => decide(verb.toUpperCase()), removal ? "primary-action ticket-delete-submit" : "primary-action"));
+    if (lessonDraft) {
+      actions.append(button("Finish saving Lesson", () => decide("LESSON"), "primary-action"));
+    } else {
+      if (!confirmed) actions.append(button("Reject", () => decide("REJECT"), "secondary-action"));
+      if (!lesson && !removal) {
+        actions.append(button("Accept as Lesson", () => decide("LESSON"), "secondary-action"));
+      }
+      actions.append(button(removal ? (confirmed ? "Finish removal" : "Confirm removal") : verb + " entry",
+        () => decide(verb.toUpperCase()), removal ? "primary-action ticket-delete-submit" : "primary-action"));
+    }
     dialog.append(alert, actions);
     openReview(dialog, line, removal ? close : editor ?? "heading");
 
     async function decide(action) {
       const decision = { exchange, proposal: id, action, expected: original?.revision ?? "" };
-      if (editor && action === "CREATE") {
+      if (editor && (action === "CREATE" || action === "LESSON")) {
         if (!editor.value.trim()) {
           editor.setCustomValidity("Enter the resulting entry text.");
           editor.reportValidity();
@@ -172,7 +181,9 @@ export function knowledgeRequest({ exchange, saveRequest }, post) {
       }
     }, "secondary-action");
     actions.append(button("Reject", () => decide("REJECT"), "secondary-action review-reject"),
-      overwrite, propose, approve);
+      overwrite, propose);
+    if (!lesson) actions.append(button("Accept as Lesson", () => decide("LESSON"), "secondary-action"));
+    actions.append(approve);
     const hint = element("p",
       "Add to proposed sends this entry to Knowledge → Proposed for later review.", "chat-info");
     dialog.append(header, note, details, replacement, hint, alert, actions);

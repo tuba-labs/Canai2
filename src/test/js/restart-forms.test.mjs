@@ -119,7 +119,8 @@ function fixture(posts, file, width) {
     const knowledge = boardTemplate("../fragments/knowledge");
     const text = knowledge.slice(knowledge.indexOf('<div class="settings-row knowledge-editor"'),
       knowledge.indexOf('<section th:fragment="categories"'))
-      .replace('th:attr="data-fact-limit=${factLimit}"', 'data-fact-limit="10"');
+      .replace('th:attr="data-fact-limit=${factLimit},data-force-fact=${forced}"',
+        'data-fact-limit="10" data-force-fact="false"');
     const rewrite = knowledge.slice(knowledge.indexOf('<div th:fragment="rewrite('),
       knowledge.indexOf('<div class="settings-row knowledge-editor"'))
       .replace('th:data-rewrite-url="${url}"', 'data-rewrite-url="/knowledge/proposals"');

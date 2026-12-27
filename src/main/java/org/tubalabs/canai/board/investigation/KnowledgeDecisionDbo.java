@@ -8,7 +8,7 @@ import lombok.NonNull;
 public record KnowledgeDecisionDbo(@NonNull UUID exchange, @NonNull Action action,
                                    @NonNull Optional<UUID> target, @NonNull String expected) {
   public enum Action {
-    APPROVE, OVERWRITE, PROPOSE, REJECT
+    APPROVE, OVERWRITE, PROPOSE, REJECT, LESSON
   }
 
   public KnowledgeDecisionDbo {

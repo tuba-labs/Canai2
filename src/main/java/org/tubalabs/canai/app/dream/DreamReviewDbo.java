@@ -81,6 +81,17 @@ public record DreamReviewDbo(UUID run, UUID id, DreamFinding finding, State stat
     return state == State.PENDING && !proposal() && !finding.removal();
   }
 
+  public boolean canAcceptAsLesson() {
+    return state == State.PENDING && finding.kind() == DreamFinding.Kind.PRODUCT
+        && (finding.action() == DreamFinding.Action.CREATE
+        || finding.action() == DreamFinding.Action.UPDATE);
+  }
+
+  public boolean asLesson() {
+    return finding.kind() == DreamFinding.Kind.LESSON
+        && original.filter(item -> item.kind() == DreamFinding.Kind.PRODUCT).isPresent();
+  }
+
   public DreamReviewDbo edit(String category, String summary, String content) {
     final DreamFinding next = finding.toBuilder().category(category).summary(summary)
         .content(content).build();

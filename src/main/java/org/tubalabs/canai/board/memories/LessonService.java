@@ -104,6 +104,10 @@ public final class LessonService {
     }
   }
 
+  void createReviewed(LessonDbo entry) throws IOException {
+    save(entry.toBuilder().categories(names(entry.categories())).build(), false);
+  }
+
   void saveReviewed(UUID entryId, UUID revision, String summary, String content,
       String category) throws IOException {
     final LessonDbo current = catalog.cache().lessons().visible().get(entryId);

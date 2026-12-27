@@ -29,6 +29,7 @@
   const boxes = Array.from({length: 6}, (_, index) => {
     const row = sample.cloneNode(true);
     row.dataset.id = String(index);
+    row.dataset.canLesson = String(index < 2);
     row.querySelector(".proposal-text").textContent = "Rule " + index;
     if (index === 5) {
       row.dataset.individual = "true";
@@ -73,8 +74,10 @@
     const ui = group.querySelector('input.toggle-group[type="checkbox"]');
     const uncategorizedBox = other.querySelector('input.toggle-group[type="checkbox"]');
     boxes[0].click();
+    check(!q("#lesson-selection").disabled, "New Product can be accepted as Lesson");
     check(ui.indeterminate && !uncategorizedBox.indeterminate, "Only UI is partially selected");
     uncategorizedBox.click();
+    check(q("#lesson-selection").disabled, "Mixed selections cannot convert every row");
     check(checked() === "100110" && q("#selection-count").textContent === "3 selected"
       && uncategorizedBox.checked && q("#toggle-matching").indeterminate,
       "Add only eligible rows from this group");
@@ -122,7 +125,8 @@
     first.querySelector("template").innerHTML = `<section class="knowledge-review">
       <h2>Review</h2><form><textarea name="body"></textarea>
       <select name="category"><option value="">UI</option></select>
-      <div class="knowledge-review-actions"><button type="submit">Accept</button></div></form></section>`;
+      <div class="knowledge-review-actions"><button type="submit">Accept</button>
+      <button type="submit" value="LESSON">Accept as Lesson</button></div></form></section>`;
     boxes[2].click();
     click(".proposal-edit");
     const editor = q("#proposal-detail textarea");
@@ -146,7 +150,14 @@
     check(q(".proposal-draft").textContent.includes("Navigation"), "Staged category");
     click(".proposal-edit");
     check(q("#proposal-detail select").value === "Navigation", "Restore staged category");
-    click("#proposal-detail .proposal-close");
+    click('#proposal-detail [value="LESSON"]');
+    check(first.querySelector(".proposal-state").dataset.action === "LESSON"
+      && q("#decision-count").textContent.includes("1 to accept (1 as Lesson)"), "Stage edited Lesson");
+    click("#undo-decision");
+    check(first.querySelector(".proposal-state").dataset.action === "ACCEPT", "Undo Lesson choice");
+    boxes[0].click();
+    click("#lesson-selection");
+    check(first.querySelector(".proposal-state").dataset.action === "LESSON", "Convert selected draft");
     click("#select-remaining");
     check(checked() === "011000", "Only remaining");
     click("#accept-selection");
@@ -154,7 +165,7 @@
     check(!batches.length && q(".proposal-draft").textContent.includes("Manual draft"), "Staging");
     click("#apply-decisions");
     await finished();
-    const accepted = batches[0].find(item => item.action === "ACCEPT");
+    const accepted = batches[0].find(item => item.action === "LESSON");
     check(accepted.edit.body === "Manual draft" && accepted.edit.category === "Navigation"
       && batches[0].length === 3, "Reviewed text and category");
     check(!boxes[0].isConnected && !boxes[4].isConnected && boxes[3].isConnected, "Partial result");

@@ -105,7 +105,7 @@ final class MemoryCache {
   private Map<UUID, KnowledgeOrigin> acceptedOrigins() {
     final Map<UUID, KnowledgeOrigin> result = new HashMap<>();
     for (final MemorySuggestionDbo item : reviews.history()) {
-      if (item.decision().orElseThrow().outcome() == Outcome.ACCEPTED
+      if (!item.asLesson() && item.decision().orElseThrow().outcome() == Outcome.ACCEPTED
           && byId.containsKey(item.entryId().toString())) {
         item.origin().ifPresent(origin -> result.put(item.entryId(), origin));
       }

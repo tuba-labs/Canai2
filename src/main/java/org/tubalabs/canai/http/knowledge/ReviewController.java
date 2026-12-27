@@ -50,7 +50,7 @@ class ReviewController {
     return reviews.history(page.board(id), session);
   }
 
-  @PostMapping("/proposals/{proposal}/{action:accept|reject|remove|replace|create}")
+  @PostMapping("/proposals/{proposal}/{action:accept|lesson|reject|remove|replace|create}")
   ModelAndView review(@PathVariable("id") String id, @PathVariable("proposal") UUID proposal,
       @PathVariable("action") String action, HttpSession session, RedirectAttributes redirect,
       @RequestHeader(name = "X-Canai-Form", defaultValue = "") String guarded,
@@ -72,6 +72,9 @@ class ReviewController {
       if (action.equals("accept")) {
         suggestions.accept(proposal, ticket, revision, edit);
         redirect.addFlashAttribute("knowledgeNotice", "Entry accepted.");
+      } else if (action.equals("lesson")) {
+        suggestions.acceptAsLesson(proposal, ticket, revision, edit);
+        redirect.addFlashAttribute("knowledgeNotice", "Accepted as a Lesson.");
       } else if (action.equals("reject")) {
         suggestions.reject(proposal, ticket);
         redirect.addFlashAttribute("knowledgeNotice", "Suggestion rejected.");

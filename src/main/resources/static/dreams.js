@@ -46,7 +46,7 @@ function validateReview(event) {
       invalid(fields.instructions, "Confirm the replacement or reject this suggestion.");
     }
   }
-  if (["ACCEPT", "PUBLISH", "MOVE"].includes(choice) && fields.content) {
+  if (["ACCEPT", "LESSON", "PUBLISH", "MOVE"].includes(choice) && fields.content) {
     if (fields.summary.type !== "hidden" && !fields.summary.value.trim()) {
       invalid(fields.summary, "Enter a summary.");
     }

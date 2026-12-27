@@ -175,6 +175,14 @@ public final class InvestigationStore {
     switch (decision.action()) {
       case REJECT -> { }
       case PROPOSE -> catalog.reviews().propose(decision.exchange(), request);
+      case LESSON -> {
+        if (request.kind() != KnowledgeRequest.Kind.PRODUCT) {
+          throw new InvestigationConflict("Only Product knowledge can be accepted as a Lesson.");
+        }
+        final KnowledgeRequest lesson = new KnowledgeRequest(KnowledgeRequest.Kind.LESSON,
+            request.summary(), request.category(), request.content());
+        catalog.save(decision.exchange(), lesson, Optional.empty(), "");
+      }
       case APPROVE, OVERWRITE -> catalog.save(decision.exchange(), request, decision.target(),
           decision.expected());
     }

@@ -122,7 +122,8 @@ class InvestigationView {
     try {
       if (!memories.disabled(board)) {
         return memories.suggestionsForBoard(board).pendingChat(exchange).stream()
-            .map(item -> new Review(item.id(), item.lesson(), (EntryProposal) item.proposal()))
+            .map(item -> new Review(item.id(), item.lesson(), (EntryProposal) item.proposal(),
+                item.publication().map(saved -> saved.result().memory()).orElse(null)))
             .toList();
       }
     } catch (final IOException unavailable) {
@@ -131,7 +132,7 @@ class InvestigationView {
     return List.of();
   }
 
-  record Review(UUID id, boolean lesson, EntryProposal proposal) {
+  record Review(UUID id, boolean lesson, EntryProposal proposal, String lessonDraft) {
   }
 
   private String metrics(ExchangeDbo exchange) {

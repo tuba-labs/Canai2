@@ -86,6 +86,9 @@ public interface MemorySuggestionService {
   void accept(UUID id, Optional<TicketId> ticket, String revision, MemoryReview.Edit edit)
       throws IOException;
 
+  void acceptAsLesson(UUID id, Optional<TicketId> ticket, String revision, MemoryReview.Edit edit)
+      throws IOException;
+
   record ReviewCounts(int pending, Map<TicketId, Counts> byTicket) {
   }
 
