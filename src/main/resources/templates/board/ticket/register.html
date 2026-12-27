@@ -28,8 +28,8 @@
           th:if="${editorTicket.status.name() == 'RUNNING'}"></span>
   </div>
   <p class="ticket-card-meta ticket-merge-result" th:if="${testMerge != null}">
-    Merged into <code th:text="${testMerge.inputs.orElseThrow().targetBranch}"></code>
-    at <code th:text="${testMerge.verified.orElseThrow()}"></code>
+    Merged into <a th:replace="~{fragments/ticket-history :: reference(${gitLinks.branch(testMerge.inputs.orElseThrow().targetBranch)})}"></a>
+    at <a th:replace="~{fragments/ticket-history :: reference(${gitLinks.commit(testMerge.verified.orElseThrow())})}"></a>
   </p>
   <p class="ticket-card-meta" th:each="entry : ${releaseHistory}">
     <a th:href="@{/r/{id}/tickets/{key}/candidate(id=${board.id},key=${entry.id.value})}"

@@ -54,7 +54,6 @@ import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
 import org.tubalabs.canai.board.ticket.work.MaintenanceEventDbo;
-import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.http.TicketAttentionView;
 import org.tubalabs.canai.http.TicketRepairView;
 import org.tubalabs.canai.http.knowledge.ReviewPage;
@@ -95,6 +94,7 @@ class TicketDetailPage {
       view.addObject("originalSee", see);
       SeeFields.populate(view, store, see);
     }
+    view.addObject("gitLinks", TicketGitLinks.from(board.gitPath()));
     view.addObject("exchangeCount", snapshot.history().size());
     if (ticket.status() == TicketStatus.RUNNING && snapshot.feedback() != null) {
       view.addObject("runControl", pauses.controls(board.id()).get(key));
@@ -158,9 +158,10 @@ class TicketDetailPage {
           && snapshot.feedback().goals().stream().allMatch(TestGoal::passed)));
       view.addObject("failedTest", snapshot.feedback() != null && !snapshot.feedback().aiOnly()
           && snapshot.feedback().goals().stream().anyMatch(TestGoal::failed));
-      store.merges().find(key, TicketMergeDbo.key(key))
-          .filter(merge -> merge.verified().isPresent())
-          .ifPresent(merge -> view.addObject("testMerge", merge));
+      if (snapshot.feedback() != null) {
+        snapshot.feedback().git().current().filter(merge -> merge.verified().isPresent())
+            .ifPresent(merge -> view.addObject("testMerge", merge));
+      }
     }
     if (snapshot.feedback() == null) {
       return view.addObject("ticketActionError", "Ticket feedback could not be read. See Problems.");
@@ -199,7 +200,8 @@ class TicketDetailPage {
         final OffsetDateTime now = store.timeLog().now();
         final TicketStatistics.History statistics = new TicketStatistics.History(ticket, events,
             changes, workflow, attempts, progress.running(board, key), now);
-        return new Snapshot(ticket, children, Feedback.read(store, ticket, children, changes),
+        final TicketGitHistory git = TicketGitHistory.read(store, ticket.metadata(), workflow);
+        return new Snapshot(ticket, children, Feedback.read(store, ticket, children, changes, git),
             reports.read(store, ticket, history), history, statistics,
             HookView.from(ticket.responseVersion(), events, workflow, store.manualHooks().list(key)),
             store.preparations().list(key).stream().map(TicketPreparationDbo::timing)
@@ -219,10 +221,10 @@ class TicketDetailPage {
                   List<TicketCommentDbo> comments, boolean canComment, String design, String stage,
                   boolean aiOnly,
                   List<AiTestDbo> evidence, List<AiReviewDbo> decisions,
-                  List<TestGoal> goals, List<TicketTimeline.Entry> timeline,
+                  List<TestGoal> goals, List<TicketTimeline.Entry> timeline, TicketGitHistory git,
                   Map<TicketAttachmentTarget, List<TicketAttachmentDbo>> files) {
     static Feedback read(TicketGitRepoStorage store, TicketDbo ticket, Children children,
-        List<TicketTransitionDbo> changes) {
+        List<TicketTransitionDbo> changes, TicketGitHistory git) {
       final TicketId key = ticket.id();
       final List<Round> rounds = store.input().transcript(key);
       final Round current = store.input().current(key).flatMap(header -> rounds.stream()
@@ -257,7 +259,7 @@ class TicketDetailPage {
           store.aiTests().history(key), store.aiTests().decisions(key),
           testGoals(store, ticket, children.goals()),
           TicketTimeline.build(ticket, changes, rounds.stream().map(Round::header).toList(),
-              canceled, store.refreshes().history(key)),
+              canceled, store.refreshes().history(key), git.tests()), git,
           store.attachments().list(key).stream().filter(file -> file.target().isPresent())
               .collect(groupingBy(file -> file.target().orElseThrow())));
     }

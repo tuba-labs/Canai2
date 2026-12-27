@@ -208,6 +208,9 @@ import org.tubalabs.canai.tools.CanaiDirectory;
 @Import(InMemoryBoards.class)
 class TicketRegistrationControllerTest {
   private static final long STEP_START_MS = 1797768000000L;
+  private static final String GITHUB = "https://github.com/ExampleOrg/Planner";
+  private static final String TICKET_PROGRESS = "<progress max=\"100\"";
+  private static final String RELEASE_PROGRESS = "<progress aria-labelledby=\"release-phase\"";
   private static final String DEFAULT_PRIORITY = priorityOption("Medium", "↑↑", true);
 
   @TempDir
@@ -856,7 +859,7 @@ class TicketRegistrationControllerTest {
   @Test
   void sequentialRowsKeepOrderAndSeparateAttemptHistory(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
-    registerBoard("rows", "Rows", true);
+    registerBoard("rows", "Rows", true, GITHUB);
     final TicketGitRepoStorage store = all.forBoard(boards.find("rows").orElseThrow());
     final String path = "/r/rows/tickets/";
     final String names = " Delta \r\n  \r\nAlpha\n Delta";
@@ -917,7 +920,7 @@ class TicketRegistrationControllerTest {
     assertThat(rows).hasSize(3);
     assertThat(rows[1]).containsSubsequence("1. Delta", "Attempts 2", "Attempt 1", "Failed",
         "Missing label", "alt=\"Missing title\"", "Attempt 2", "Completed", "Label verified",
-        "alt=\"Visible title\"", "c".repeat(40))
+        "alt=\"Visible title\"", "href=\"" + GITHUB + "/commit/" + "c".repeat(40) + "\"")
         .doesNotContain("Already matches");
     assertThat(rows[2]).containsSubsequence("2. Delta", "Attempts 1", "No change required",
         "Already matches").doesNotContain("Missing label", "c".repeat(40), "subtask-images");
@@ -927,7 +930,8 @@ class TicketRegistrationControllerTest {
       assertThat(urls.find()).isTrue();
       final String url = urls.group(1);
       assertThat(rows[1]).contains("aria-haspopup=\"dialog\"", "src=\"" + url + "?thumbnail=true\"",
-          "loading=\"lazy\"").doesNotContain("target=\"_blank\"");
+          "loading=\"lazy\"")
+          .doesNotContainPattern("<a [^>]*target=\"_blank\"[^>]*>\\s*<img");
       final byte[] full = mvc.perform(get(url)).andExpect(status().isOk())
           .andExpect(content().contentType("image/png")).andReturn().getResponse()
           .getContentAsByteArray();
@@ -1354,7 +1358,7 @@ class TicketRegistrationControllerTest {
             + "<input type=\"checkbox\"[^>]*form=\"todo-actions\"[^>]*name=\"selected\""
             + "[^>]*value=\"" + id + ":1\"[^>]*data-selection-key=\"" + id + "\"[^>]*"
             + "aria-label=\"Select ticket " + id + "\"[^>]*>.*")))
-        .andExpect(content().string(not(containsString("<progress"))))
+        .andExpect(content().string(not(containsString(TICKET_PROGRESS))))
         .andExpect(content().string(containsString(">Ready</span>")));
   }
 
@@ -1916,7 +1920,7 @@ class TicketRegistrationControllerTest {
   @Test
   void automaticMergeRetryStaysInRunningAndExplainsTheChangeInHistory(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
-    registerBoard("retry", "Projects", true);
+    registerBoard("retry", "Projects", true, GITHUB + ".git");
     final TicketGitRepoStorage store = all.forBoard(boards.find("retry").orElseThrow());
     final EngineChoice engine = new EngineChoice("offline", null, null);
     final TicketDbo ticket = store.tickets().createTicket(new TicketDraft("Add search filters", "",
@@ -1953,9 +1957,10 @@ class TicketRegistrationControllerTest {
     final String history = mvc.perform(get(path + "/ai-history")).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
     assertThat(board).contains("Retrying merge (1 of 3)").doesNotContain("Inspect error");
-    assertThat(detail).contains("Retrying merge (1 of 3)").doesNotContain("Inspect error");
+    assertThat(detail).contains("Retrying merge (1 of 3)", GITHUB + "/tree/" + refs.sourceBranch())
+        .doesNotContain("Inspect error", "Merged into");
     assertThat(history).contains("Automatic merge retry 1 of 3 queued", "TARGET_CHANGED",
-        refs.target(), other, "No push attempted");
+        GITHUB + "/commit/" + refs.target(), GITHUB + "/commit/" + other, "No push attempted");
   }
 
   @Test
@@ -2132,7 +2137,7 @@ class TicketRegistrationControllerTest {
   @Test
   void offersRecoveryAndRetriesReleasePreparationOnlyOnRequest(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
-    registerBoard("deploy", "Release", true);
+    registerBoard("deploy", "Release", true, GITHUB);
     final TicketGitRepoStorage store = all.forBoard(boards.find("deploy").orElseThrow());
     final EngineChoice engine = new EngineChoice("codex", null, null);
     final String commit = "a".repeat(40);
@@ -2149,6 +2154,8 @@ class TicketRegistrationControllerTest {
     final MvcResult page = mvc.perform(get(detail)).andExpect(status().isOk())
         .andExpect(content().string(containsString("Draft recovery ticket")))
         .andExpect(content().string(containsString("Retry candidate preparation"))).andReturn();
+    assertThat(page.getResponse().getContentAsString()).containsSubsequence("id=\"ticket-history\"",
+        GITHUB + "/tree/test\"", GITHUB + "/tree/main\"", GITHUB + "/commit/" + commit);
     assertThat(store.metadata(id).ready()).isFalse();
     mvc.perform(withToken(post(detail + "/release-candidate/retry"), page)
         .param("version", Long.toString(failed.version()))).andExpect(redirectedUrl("/r/deploy/"));
@@ -2494,7 +2501,7 @@ class TicketRegistrationControllerTest {
             "<ul class=\"ticket-category-labels\" aria-label=\"Categories\">", "<li>Build</li>")
         .containsPattern("<code>" + ticket.id() + "</code>\\s*<span>Implementing</span>")
         .containsSubsequence("<li>Build</li>", "</ul>", "<div class=\"ticket-card-progress\">",
-            "<progress max=\"100\"", "aria-label=\"" + ticket.id() + " Implementing progress\"",
+            TICKET_PROGRESS, "aria-label=\"" + ticket.id() + " Implementing progress\"",
             "</progress>", "</div>", "</li>")
         .doesNotContainPattern("<progress [^>]*(value|title|data-step-start-ms)=")
         .doesNotContain("ticket-priority-menu", "ticket-card-toolbar", "data-step-elapsed", "%");
@@ -2509,7 +2516,7 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("Waiting for resources · Position 2")))
         .andExpect(content().string(containsString("<span>Implementing</span>")))
         .andExpect(content().string(not(containsString("data-step-elapsed"))))
-        .andExpect(content().string(not(containsString("<progress"))));
+        .andExpect(content().string(not(containsString(TICKET_PROGRESS))));
     mvc.perform(get("/r/progress/progress")).andExpect(status().isOk())
         .andExpect(jsonPath("$['" + ticket.id() + "'].queuePosition").value(2))
         .andExpect(jsonPath("$['" + ticket.id() + "'].percent").doesNotExist());
@@ -2566,7 +2573,7 @@ class TicketRegistrationControllerTest {
     store.tickets().saveTicket(merging.toBuilder().status(TicketStatus.TEST)
         .ticketSubState(Optional.empty()).build());
     mvc.perform(get("/r/progress/")).andExpect(status().isOk())
-        .andExpect(content().string(not(containsString("<progress"))))
+        .andExpect(content().string(not(containsString(TICKET_PROGRESS))))
         .andExpect(content().string(not(containsString("/actions/ready"))))
         .andExpect(content().string(not(containsString("Ready for history"))));
     mvc.perform(get(detail)).andExpect(content().string(not(containsString(marker))))
@@ -2641,16 +2648,16 @@ class TicketRegistrationControllerTest {
           .ticketSubState(Optional.of(step)).ready(false).build());
       when(workers.activeTickets("delivery-progress")).thenReturn(Set.of());
       final MvcResult idle = mvc.perform(get(path).session(session)).andExpect(status().isOk())
-          .andExpect(content().string(not(containsString("<progress")))).andReturn();
+          .andExpect(content().string(not(containsString(RELEASE_PROGRESS)))).andReturn();
       when(workers.activeTickets("delivery-progress")).thenReturn(Set.of(id));
       final String html = mvc.perform(get(path).session(session).header("X-Canai-Board-Revision",
               idle.getModelAndView().getModel().get("boardRevision")))
           .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
       if (step == steps.PREPARATION_FAILED || step == steps.AWAITING_ACCEPTANCE) {
-        assertThat(html).contains("Open release candidate").doesNotContain("<progress");
+        assertThat(html).contains("Open release candidate").doesNotContain(RELEASE_PROGRESS);
       } else {
         assertThat(html).containsSubsequence("id=\"release-phase\" role=\"status\"",
-            "<progress aria-labelledby=\"release-phase\"></progress>", "Refresh status");
+            RELEASE_PROGRESS + "></progress>", "Refresh status");
       }
     }
   }
@@ -3391,7 +3398,7 @@ class TicketRegistrationControllerTest {
   @Test
   void reviewsAiFailuresBeforeIndependentHumanTesting(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
-    registerBoard("regions", "Regions", true);
+    registerBoard("regions", "Regions", true, GITHUB);
     final TicketGitRepoStorage store = all.forBoard(boards.find("regions").orElseThrow());
     final EngineChoice engine = new EngineChoice("codex", null, null);
     final TicketDbo draft = store.tickets().createTicket(new TicketDraft("Remember filters",
@@ -3425,7 +3432,8 @@ class TicketRegistrationControllerTest {
     mvc.perform(get(detail + "/advice/" + revision.exchange())).andExpect(status().isOk());
     assertThat(html).containsSubsequence("AI tests failed", "Reset the cache", "Ask AI",
         "Revise and resend", "Merge despite failures", "Cancel ticket");
-    assertThat(html).contains("AI test history").doesNotContain("name=\"result\"");
+    assertThat(html).containsSubsequence("AI test history", GITHUB + "/commit/" + revision.source())
+        .doesNotContain("name=\"result\"", "Merged into");
     mvc.perform(edit(post(detail + "/ai-tests/merge"), page, paused.version())
             .param("exchange", revision.exchange().toString()).param("source", revision.source())
             .param("confirmed", "true").param("comment", "Check on another browser"))
@@ -3913,10 +3921,89 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
-  void showsFailedAndSuccessfulRefreshesInTheTimeline(@Autowired MockMvc mvc,
+  void reviewWithoutPublicationDoesNotSuggestAMerge(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
-    registerBoard("refresh", "Refresh", true);
-    final TicketGitRepoStorage store = all.forBoard(boards.find("refresh").orElseThrow());
+    registerBoard("review-only", "Review", true, GITHUB);
+    final TicketGitRepoStorage store = all.forBoard(boards.find("review-only").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo draft = store.tickets().createTicket(new TicketDraft("Check board filters", "",
+        TicketPriority.MEDIUM, false, engine, engine));
+    final TicketId id = draft.id();
+    final String base = "a".repeat(40);
+    final TicketMergeDbo review = new TicketMergeDbo(id, TicketMergeDbo.key(id), base,
+        Optional.empty(), Optional.empty()).toBuilder().reviewOnly(true)
+        .implementation(Optional.of(new ImplementationRevision(UUID.randomUUID(), base)))
+        .publicationIteration(Optional.of(1)).build();
+    final TicketDbo running = draft.toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build();
+    store.beginManualTest(store.beginIntegration(running, review));
+    final String page = mvc.perform(get("/r/review-only/tickets/" + id)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(page).contains("Ready for RC").doesNotContain("Merged into", GITHUB);
+  }
+
+  @Test
+  void linksSavedBranchesAndCommitsToTheirOwnHandoffsAfterArchival(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("planner", "Planner", true, "git@github.com:ExampleOrg/Planner.git");
+    final TicketGitRepoStorage store = all.forBoard(boards.find("planner").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    final TicketDbo draft = store.tickets().createTicket(new TicketDraft("Save board filters",
+        "Keep the selected filters when reopening the board.", TicketPriority.MEDIUM, false,
+        engine, engine, "filters"));
+    final String path = "/r/planner/tickets/" + draft.id();
+    final MergeRefs first = new MergeRefs(draft.branchName(), "ad18bf2e71b0" + "a".repeat(28),
+        "test", "04e352d8a7bf" + "b".repeat(28), Optional.empty());
+    final String result = "1ff250aa489d" + "c".repeat(28);
+    final TicketDbo testing = handoff(store, draft, first, result);
+    final String detail = mvc.perform(get(path)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    final String tree = "href=\"" + GITHUB + "/tree/";
+    final String commit = "href=\"" + GITHUB + "/commit/";
+    assertThat(detail).containsSubsequence("Merged into", tree + "test\"", commit + result,
+        "id=\"ticket-history\"", tree + first.sourceBranch(), commit + first.source(),
+        tree + "test\"", commit + first.target(), commit + result);
+    assertThat(detail).contains("target=\"_blank\" rel=\"noopener noreferrer\"",
+        "on GitHub", "<code>1ff250aa489d</code>");
+    final MergeRefs second = new MergeRefs("fix/filter#1", "d".repeat(40), "test/next",
+        result, Optional.empty());
+    final TicketDbo corrected = handoff(store, testing, second, "e".repeat(40));
+    store.tickets().saveTicket(corrected.toBuilder().status(TicketStatus.DONE).build());
+    final String archive = mvc.perform(get(path)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    final String exchanges = mvc.perform(get(path + "/ai-history")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(archive).doesNotContain("Merged into");
+    for (final String html : List.of(archive, exchanges)) {
+      assertThat(html).containsSubsequence(tree + first.sourceBranch(), commit + first.source(),
+          tree + "test\"", commit + first.target(), commit + result,
+          tree + "fix/filter%231\"", commit + second.source(), tree + "test/next\"",
+          commit + result, commit + "e".repeat(40)).doesNotContain(commit + "f".repeat(40));
+    }
+    assertThat(exchanges).contains("Context revision", "f".repeat(40));
+  }
+
+  private static TicketDbo handoff(TicketGitRepoStorage store, TicketDbo ticket, MergeRefs refs,
+      String result) {
+    final TicketId id = ticket.id();
+    final TicketDbo running = store.tickets().saveTicket(ticket.toBuilder()
+        .status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final TicketPromptRequestDbo request = store.prompts().create(id, PromptType.IMPLEMENTATION,
+        ticket.suggestedImplementationEngine(), "Save filters", Optional.of("f".repeat(40)));
+    final TicketMergeDbo receipt = new TicketMergeDbo(id, TicketMergeDbo.key(id), refs.source(),
+        Optional.of(refs), Optional.of(result)).toBuilder().implementation(Optional.of(
+            new ImplementationRevision(request.id(), refs.source()))).build();
+    return store.beginManualTest(store.beginIntegration(running, receipt));
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void showsFailedAndSuccessfulRefreshesInTheTimeline(boolean github, @Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    final String board = github ? "refresh-github" : "refresh";
+    registerBoard(board, "Refresh", true, github ? GITHUB : "https://example.com/refresh.git");
+    final TicketGitRepoStorage store = all.forBoard(boards.find(board).orElseThrow());
     final EngineChoice engine = new EngineChoice("offline", null, null);
     final TicketDbo ticket = store.tickets().createTicket(new TicketDraft("Details", "",
         TicketPriority.MEDIUM, false, engine, engine));
@@ -3929,11 +4016,18 @@ class TicketRegistrationControllerTest {
     store.refreshes().fail(auto, Outcome.CONFLICT);
     store.restartAttempt(store.refreshes().reserve(running.metadata(), false,
         requirement, "c".repeat(40)));
-    final String page = mvc.perform(get("/r/refresh/tickets/" + ticket.id()))
+    final String page = mvc.perform(get("/r/" + board + "/tickets/" + ticket.id()))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    assertThat(page).containsSubsequence("Automatic checkout refresh to bbbbbbbbbbbb started",
-        "failed with conflicting changes", "Manual checkout refresh to cccccccccccc started",
-        "succeeded, work requeued");
+    assertThat(page.replaceAll("<[^>]+>", "").replaceAll("\\s+", " "))
+        .containsSubsequence("Automatic checkout refresh to bbbbbbbbbbbb started",
+            "failed with conflicting changes", "Manual checkout refresh to cccccccccccc started",
+            "succeeded, work requeued");
+    if (github) {
+      assertThat(page).contains("href=\"" + GITHUB + "/commit/" + auto.testing() + "\"",
+          "href=\"" + GITHUB + "/commit/" + "c".repeat(40) + "\"");
+    } else {
+      assertThat(page).doesNotContain("github.com", "/commit/", "/tree/");
+    }
   }
 
   @Test
@@ -4253,7 +4347,7 @@ class TicketRegistrationControllerTest {
   void refreshesReleaseWarningsIndependentlyOfBlockers(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
       @Autowired BoardSettingsManager settings) throws Exception {
-    registerBoard("exports-review", "Exports", true);
+    registerBoard("exports-review", "Exports", true, GITHUB);
     final BoardBaseDbo board = boards.find("exports-review").orElseThrow();
     settings.saveBoardSettings(board, BoardSettingsDbo.builder().testingBranch(Optional.of("test"))
         .build());
@@ -4304,6 +4398,8 @@ class TicketRegistrationControllerTest {
     final String candidate = root + "tickets/" + id + "/candidate";
     final MvcResult initial = mvc.perform(get(candidate)).andExpect(status().isOk())
         .andExpect(content().string(containsString("2 incomplete goals"))).andReturn();
+    assertThat(initial.getResponse().getContentAsString()).containsSubsequence(
+        GITHUB + "/tree/main\"", GITHUB + "/commit/" + head, "Release history");
     mvc.perform(withToken(post(candidate), initial).param("command", "FAIL")
         .param("version", Long.toString(store.metadata(id).version())).param("sequence", "0")
         .param("member", ticket.id().value()).param("goal", goal.toString())
@@ -4525,7 +4621,7 @@ class TicketRegistrationControllerTest {
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
       @Autowired BoardSettingsManager settings, @Autowired DependencyGate dependencies)
       throws Exception {
-    registerBoard("checkout", "Development", true);
+    registerBoard("checkout", "Development", true, GITHUB);
     final BoardBaseDbo board = boards.find("checkout").orElseThrow();
     settings.saveBoardSettings(board, BoardSettingsDbo.builder()
         .testingBranch(Optional.of("test")).build());
@@ -4641,6 +4737,7 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(not(containsString("Review prerequisite"))));
     final MvcResult history = mvc.perform(get(detail))
         .andExpect(content().string(containsString("Prerequisite reviews (1)")))
+        .andExpect(content().string(containsString(GITHUB + "/commit/" + before)))
         .andExpect(content().string(containsString("Moved to Keyboard")))
         .andExpect(content().string(containsString("+class KeyboardCommands")))
         .andExpect(content().string(not(containsString("Approve changes and continue"))))
@@ -4966,9 +5063,9 @@ class TicketRegistrationControllerTest {
           .andReturn().getResponse().getContentAsString();
       assertThat(html).containsOnlyOnce("Running: 1 · Queued: 4")
           .contains("<h2 id=\"running-title\">Running (5)</h2>")
-          .containsSubsequence("Work 0", "<span>Implementing</span>", "<progress",
+          .containsSubsequence("Work 0", "<span>Implementing</span>", TICKET_PROGRESS,
               "Waiting for implementation")
-          .containsOnlyOnce("<progress").containsOnlyOnce("ticket-card-progress")
+          .containsOnlyOnce(TICKET_PROGRESS).containsOnlyOnce("ticket-card-progress")
           .doesNotContain("Estimated 45%", "data-step-elapsed");
       assertThat(Pattern.compile("Waiting for implementation").matcher(html).results().count())
           .isEqualTo(4);
@@ -5014,7 +5111,7 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(containsString("Merge recovery")))
         .andExpect(content().string(containsString("Waiting for revert")))
         .andExpect(content().string(containsString("Waiting for cleanup")))
-        .andExpect(content().string(not(containsString("<progress"))));
+        .andExpect(content().string(not(containsString(TICKET_PROGRESS))));
   }
 
   @Test
@@ -5060,7 +5157,7 @@ class TicketRegistrationControllerTest {
           .containsOnlyOnce("id=\"running-tickets\"")
           .contains("<h2 id=\"running-title\">Running (1)</h2>")
           .containsOnlyOnce("Running: 1 · Queued: 0</button>")
-          .containsOnlyOnce("<progress")
+          .containsOnlyOnce(TICKET_PROGRESS)
           .containsPattern("<progress [^>]*value=\"0\"")
           .contains("aria-label=\"" + running.id() + " Implementing progress\"",
               "title=\"Estimated 0%\"", "<span>Implementing</span>")
@@ -5120,7 +5217,7 @@ class TicketRegistrationControllerTest {
         .andExpect(content().string(not(matchesPattern(runningHidden))))
         .andExpect(content().string(containsString("Waiting for design")))
         .andExpect(content().string(containsString("Running: 0 · Queued: 1")))
-        .andExpect(content().string(not(containsString("<progress"))))
+        .andExpect(content().string(not(containsString(TICKET_PROGRESS))))
         .andExpect(content().string(matchesPattern("(?s).*class=\"board-running\"[^>]*>"
             + ".*Update checkout.*</section>\\s*<div class=\"lanes\">.*")));
 
@@ -5156,7 +5253,7 @@ class TicketRegistrationControllerTest {
         .andReturn().getResponse().getContentAsString();
     final String ticketLink = "href=\"" + ticketPath + "\"";
     assertThat(parkedBoard).containsOnlyOnce(ticketLink)
-        .doesNotContain("<progress", "data-card-retry=")
+        .doesNotContain(TICKET_PROGRESS, "data-card-retry=")
         .contains("data-blocker=\"" + request.id() + "\"")
         .containsPattern("<section[^>]*data-stage=\"NEEDS_INPUT\"[^>]*>\\s*"
             + "<div class=\"lane-heading\">\\s*<h2[^>]*>Needs input \\(1\\)</h2>\\s*"
@@ -5635,12 +5732,17 @@ class TicketRegistrationControllerTest {
   }
 
   private void registerBoard(String id, String name, boolean checkout) throws IOException {
+    registerBoard(id, name, checkout, "https://example.com/" + id + ".git");
+  }
+
+  private void registerBoard(String id, String name, boolean checkout, String gitPath)
+      throws IOException {
     final Path board = Files.createDirectories(boardsDirectory.resolve(id));
     Files.writeString(board.resolve("settings.yml"), """
         id: %s
         name: %s
-        gitPath: https://example.com/%s.git
-        """.formatted(id, name, id));
+        gitPath: %s
+        """.formatted(id, name, gitPath));
     if (checkout) {
       Files.createDirectory(board.resolve("checkout"));
       Files.createDirectory(board.resolve("board"));

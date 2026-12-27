@@ -8,7 +8,9 @@
   <header class="rc-heading">
     <div>
       <h1 th:text="${rc.ticket.title}"></h1>
-      <code th:text="|${key} · ${release.targetBranch} · ${release.commitId}|"></code>
+      <code th:text="${key}"></code>
+      · <a th:replace="~{fragments/ticket-history :: reference(${gitLinks.branch(release.targetBranch)})}"></a>
+      · <a th:replace="~{fragments/ticket-history :: reference(${gitLinks.commit(release.commitId)})}"></a>
     </div>
     <a class="secondary-action" th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${key})}">Release history</a>
   </header>

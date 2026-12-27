@@ -3689,6 +3689,18 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
 }
 .ticket-timeline li { padding-block: .2rem; font-size: .92rem; }
 .ticket-timeline time { display: block; color: var(--muted); font-size: .82rem; }
+.ticket-git-link { overflow-wrap: anywhere; }
+a.ticket-git-link code { color: inherit; }
+.ticket-revisions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: .2rem .6rem;
+  margin: .35rem 0;
+  font-size: .88rem;
+  overflow-wrap: anywhere;
+}
+.ticket-revisions dt { color: var(--muted); }
+.ticket-revisions dd { margin: 0; }
 .ticket-feedback { border-top: 1px solid var(--line); }
 .ticket-work-report { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ticket-report-images {

@@ -18,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.data.TicketCostEstimator;
+import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
 import org.tubalabs.canai.app.settings.ModelPricingService;
 import org.tubalabs.canai.app.startup.StartupChecks;
@@ -41,19 +42,21 @@ class TicketAiHistoryController {
   ModelAndView history(@PathVariable String id, @PathVariable String ticketId,
       HttpServletResponse response) throws IOException {
     final TicketId key = TicketController.parseTicketId(ticketId);
-    final TicketGitRepoStorage store = store(id, key);
+    final BoardBaseDbo board = board(id);
+    final TicketGitRepoStorage store = store(board, key);
     response.setHeader("Cache-Control", "no-store");
     return new ModelAndView("fragments/ticket-history :: history", "history",
         store.readConsistently(key, () ->
             TicketAiHistory.read(store, key, new TicketCostEstimator(pricing),
-                progress.running(id, key))));
+                progress.running(id, key))))
+        .addObject("gitLinks", TicketGitLinks.from(board.gitPath()));
   }
 
   @GetMapping(value = "/{exchange}", produces = MediaType.APPLICATION_JSON_VALUE)
   ResponseEntity<Messages> messages(@PathVariable String id, @PathVariable String ticketId,
       @PathVariable String exchange) throws IOException {
     final TicketId key = TicketController.parseTicketId(ticketId);
-    final TicketGitRepoStorage store = store(id, key);
+    final TicketGitRepoStorage store = store(board(id), key);
     final UUID uuid;
     try {
       uuid = TicketFields.uuid(exchange);
@@ -68,11 +71,15 @@ class TicketAiHistoryController {
         .header("X-Content-Type-Options", "nosniff").body(messages);
   }
 
-  private TicketGitRepoStorage store(String id, TicketId ticket) throws IOException {
+  private BoardBaseDbo board(String id) throws IOException {
     if (!startup.ready()) {
       throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
     }
-    final TicketGitRepoStorage view = tickets.display(boards.find(id).orElseThrow());
+    return boards.find(id).orElseThrow();
+  }
+
+  private TicketGitRepoStorage store(BoardBaseDbo board, TicketId ticket) throws IOException {
+    final TicketGitRepoStorage view = tickets.display(board);
     if (view.historyLoading(ticket)) {
       throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "History is loading");
     }
