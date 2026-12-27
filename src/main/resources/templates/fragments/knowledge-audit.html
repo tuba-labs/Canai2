@@ -148,7 +148,7 @@
           <span th:text="${current.summary()}"></span><pre th:text="${current.body()}"></pre>
         </div>
       </template>
-      <dialog id="audit-decision" aria-labelledby="audit-heading" th:attr="data-limit=${run.factLimit()}">
+      <dialog id="audit-decision" aria-labelledby="audit-heading" th:attr="data-limit=${factLimit}">
         <form method="post" th:action="@{/r/{id}/knowledge/audit/decide(id=${board.id})}">
           <input type="hidden" name="token" th:value="${token}">
           <input type="hidden" name="report" th:value="${run.id()}">
@@ -174,13 +174,14 @@
           <fieldset data-edit-fields>
             <div class="settings-row">
               <label class="settings-label" for="audit-summary">Summary</label>
-              <textarea id="audit-summary" rows="2" name="summary" required></textarea>
+              <textarea id="audit-summary" rows="2" name="summary" required
+                        aria-describedby="audit-format"></textarea>
             </div>
             <div class="settings-row">
               <label class="settings-label" for="audit-body">Final text</label>
               <div class="settings-control">
                 <textarea id="audit-body" rows="5" name="body" required></textarea>
-                <output for="audit-body"></output>
+                <output for="audit-body" id="audit-format"></output>
               </div>
             </div>
           </fieldset>

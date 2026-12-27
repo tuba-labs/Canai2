@@ -86,9 +86,11 @@
       <button data-choice="DELETE">Delete</button>
     </div>
     <template id="audit-targets">
-      <div data-id="source"><span>Old entry</span><pre>Original</pre></div>
+      <div data-id="source" data-product="true"><span>Old entry</span><pre>Original</pre></div>
       <div data-id="docs" data-revision="one"><span>Docs</span><pre>Documentation</pre></div>
-      <div data-id="ui" data-revision="two"><span>UI</span><pre>Appearance</pre></div>
+      <div data-id="ui" data-revision="two" data-product="true" data-force-fact="true">
+        <span>UI</span><pre>Appearance</pre>
+      </div>
     </template>
     <!-- decision -->
   </section>
@@ -228,6 +230,7 @@
     && reads === 3 && writes.length === 2, "Clear returns to All without writing");
   await import("/knowledge-audit.js");
   const decision = q("#audit-decision");
+  decision.dataset.limit = "8";
   const auditForm = decision.querySelector("form");
   const actions = () => [...auditForm.querySelectorAll('button[type="submit"]:enabled')];
   q('[data-choice="REWRITE"]').click();
@@ -238,7 +241,11 @@
     && top.compareDocumentPosition(auditForm.elements.summary) === Node.DOCUMENT_POSITION_FOLLOWING
     && auditForm.elements.body.compareDocumentPosition(bottom) === Node.DOCUMENT_POSITION_FOLLOWING,
     "Rewrite keeps the implicit submit guard and offers Save at both ends");
+  const summary = auditForm.elements.summary;
+  check(summary.readOnly && summary.value === "Old entry", "Lock a fact summary during rewrite");
   auditForm.elements.body.value = "Edited text";
+  auditForm.elements.body.dispatchEvent(new Event("input"));
+  check(!summary.readOnly, "Allow a summary for a reference");
   const rewrite = button => new URLSearchParams(new FormData(auditForm, button)).toString();
   check(rewrite(top) === rewrite(bottom) && rewrite(top).includes("action=REWRITE")
     && !new FormData(auditForm).has("confirmed"), "Both buttons submit the same rewrite");
@@ -252,7 +259,10 @@
   q('#audit-target input[value="ui"]').click();
   check(new FormData(auditForm).getAll("target").join() === "ui"
     && auditForm.elements.targetRevision.value === "two" && auditForm.elements.body.value === "Appearance"
-    && !auditForm.elements.confirmed.checked, "Audit destination loads one reviewed version");
+    && !auditForm.elements.confirmed.checked && summary.readOnly && summary.value === "UI",
+    "Merge uses the destination's Force fact setting");
+  q('#audit-target input[value="docs"]').click();
+  check(!summary.readOnly && summary.value === "Docs", "A Lesson summary stays editable");
   decision.close();
   q('[data-choice="DELETE"]').click();
   check(document.activeElement.matches("[data-cancel]") && !new FormData(auditForm).has("target")

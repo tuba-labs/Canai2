@@ -3057,7 +3057,9 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
 #category-merge .settings-row { grid-template-columns: minmax(0, 1fr); }
 #category-merge .settings-control { width: 100%; }
 :is(#category-create, #category-rename, #category-merge) .settings-actions { margin-top: 1rem; padding-bottom: 0; }
-.knowledge-editor textarea[readonly] { background: var(--paper); }
+.knowledge-editor textarea[readonly], #audit-summary[readonly] { background: var(--paper); }
+#knowledge-summary[readonly] + #summary-help .reference-help,
+#knowledge-summary:not([readonly]) + #summary-help .fact-help { display: none; }
 .knowledge-metrics {
   display: flex;
   flex-wrap: wrap;

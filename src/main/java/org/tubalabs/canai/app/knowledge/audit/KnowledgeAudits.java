@@ -101,8 +101,8 @@ public final class KnowledgeAudits {
     }
   }
 
-  public void decide(BoardBaseDbo board, UUID report, UUID entry, AuditDecision choice)
-      throws IOException {
+  public void decide(BoardBaseDbo board, UUID report, UUID entry, AuditDecision choice,
+      int factLimit) throws IOException {
     synchronized (lock(board)) {
       requireIdle(board);
       memories.requireEnabled(board);
@@ -120,7 +120,7 @@ public final class KnowledgeAudits {
         throw new IllegalArgumentException("This entry has already been reviewed.");
       }
       final AuditCatalog catalog = new AuditCatalog(memories.forBoard(board),
-          memories.lessonsForBoard(board), tickets.forBoard(board));
+          memories.lessonsForBoard(board), tickets.forBoard(board), factLimit);
       catalog.apply(originals.get(entry), choice);
       store.save(row.decided(choice));
     }

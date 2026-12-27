@@ -1,5 +1,5 @@
 import { clearSubmission } from "./form-errors.js";
-import { defaultKnowledgeSummary } from "./knowledge-text.js";
+import { defaultKnowledgeSummary, summaryEditor } from "./knowledge-text.js";
 import { choiceValue, renderAdaptiveChoice } from "./single-choice.js";
 
 const audit = document.querySelector(".knowledge-audit");
@@ -100,14 +100,19 @@ function bindDecisions() {
   const confirm = form.querySelector("[data-confirm]");
   let row;
   let automaticSummary;
+  let updateSummary;
 
   function updatePreview() {
-    if (automaticSummary) fields.summary.value = defaultKnowledgeSummary(fields.body.value);
     const length = [...fields.body.value].length;
     const item = targets.get(mergeFields.disabled ? fields.entry.value : choiceValue(destination));
-    const format = item?.product ? (item.forceFact === "true" || length <= Number(dialog.dataset.limit)
-      ? "Product fact" : "Product reference") : "Advisory Lesson";
-    form.querySelector("output").textContent = length + " characters · " + format;
+    const limit = Number(dialog.dataset.limit);
+    const fact = item?.product && (item.forceFact === "true" || length <= limit);
+    const fallback = defaultKnowledgeSummary(fields.body.value);
+    updateSummary(!!fact, fallback);
+    if (!fact && automaticSummary) fields.summary.value = fallback;
+    const format = item?.product ? (fact ? "Product fact" : "Product reference") : "Advisory Lesson";
+    form.querySelector("output").textContent = length + " characters · " + format
+      + (item?.product ? " · Fact limit " + limit : "");
   }
 
   function edit() {
@@ -117,7 +122,9 @@ function bindDecisions() {
     form.querySelector("[data-target-body]").textContent = merging && item ? item.body : "";
     fields.confirmed.checked = false;
     automaticSummary = item?.product && item.summary === defaultKnowledgeSummary(item.body);
-    fields.summary.value = item?.summary || "";
+    fields.summary.readOnly = false;
+    fields.summary.defaultValue = fields.summary.value = item?.summary || "";
+    updateSummary = summaryEditor(fields.summary, item?.body || "");
     const suggested = row.querySelector("[data-replacement]")?.textContent;
     const useSuggestion = merging
       ? item?.id === row.dataset.merge && item?.changed === "false"

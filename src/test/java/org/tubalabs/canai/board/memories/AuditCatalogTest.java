@@ -34,7 +34,7 @@ class AuditCatalogTest extends TicketRepositoryFixture {
   void prepare() throws IOException {
     products = MemoryService.products(checkout);
     lessons = new LessonService(checkout, products);
-    catalog = new AuditCatalog(products, lessons, store);
+    catalog = new AuditCatalog(products, lessons, store, MemoryDbo.DEFAULT_MAX_FACT_CHARACTERS);
     source = products.createProduct("Original", CATEGORIES, "Original text");
     original = AuditEntry.entries(products.current().snapshot()).get(source.entryId());
   }

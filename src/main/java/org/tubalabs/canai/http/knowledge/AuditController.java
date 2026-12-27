@@ -37,7 +37,8 @@ class AuditController {
     final ModelAndView view = page.view(board, session, "audit")
         .addObject("progress", audits.progress(board)).addObject("actions", Action.values());
     try {
-      return view.addObject("report", audits.latest(board).orElse(null));
+      return view.addObject("report", audits.latest(board).orElse(null))
+          .addObject("factLimit", page.factLimit(board));
     } catch (final IOException | UncheckedIOException e) {
       return KnowledgePage.unavailable(view, e);
     }
@@ -72,7 +73,8 @@ class AuditController {
     try {
       final AuditDecision choice = new AuditDecision(action, target, targetRevision, summary, body,
           confirmed);
-      audits.decide(page.board(id), report, entry, choice);
+      final BoardBaseDbo board = page.board(id);
+      audits.decide(board, report, entry, choice, page.factLimit(board));
       redirect.addFlashAttribute("knowledgeNotice", switch (action) {
         case KEEP -> "Kept the original entry.";
         case REWRITE -> "Saved the revised entry.";

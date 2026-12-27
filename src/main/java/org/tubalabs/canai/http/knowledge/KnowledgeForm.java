@@ -5,7 +5,6 @@ import java.util.Objects;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
 import org.tubalabs.canai.board.memories.MemoryDbo;
-import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentReferences;
 
 record KnowledgeForm(String summary, String categories, String body, Boolean forceFact) {
   static final String CHOOSE_CATEGORY = "Choose an existing category to create an entry.";
@@ -27,12 +26,8 @@ record KnowledgeForm(String summary, String categories, String body, Boolean for
         lesson.content(), false);
   }
 
-  String productSummary() {
-    if (!summary.isBlank() || !TicketAttachmentReferences.matcher(body).find()) {
-      return summary.strip();
-    }
-    final String readable = TicketAttachmentReferences.matcher(body).replaceAll("[attachment]");
-    return MemoryDbo.preview(readable).memorySummary();
+  public boolean fact(int limit) {
+    return forceFact || MemoryDbo.preview(body).fitsFact(limit);
   }
 
   private void validateText(boolean product) {
