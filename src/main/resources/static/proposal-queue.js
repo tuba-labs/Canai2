@@ -32,6 +32,7 @@ function bindQueue(queue) {
     element, box: element.querySelector("input"), category: element.parentElement.dataset.category,
     original: element.querySelector(".proposal-text").textContent,
     individual: element.dataset.individual === "true",
+    canLesson: element.dataset.canLesson === "true",
     id: element.dataset.id, revision: element.dataset.revision || "",
     missing: element.dataset.missing === "true", finish: element.dataset.finish === "true"
   }));
@@ -101,6 +102,11 @@ function bindQueue(queue) {
     for (const action of ["accept", "rewrite", "reject", "clear"]) {
       disableFor(find("#" + action + "-selection"), !count && "Select at least one proposal.");
     }
+    const lesson = find("#lesson-selection");
+    lesson.textContent = count > 1 ? "Accept as Lessons" : "Accept as Lesson";
+    disableFor(lesson, !count ? "Select a new Product knowledge proposal."
+      : selected().some(row => !row.canLesson)
+        && "Select only new Product knowledge proposals. Review updates individually.");
     disableFor(find("#select-matching"), !available.length && "No matching proposals allow bulk review.");
     disableFor(find("#select-remaining"), !available.some(row => !decisions.has(row) && !row.finish)
       && "No matching proposals remain for bulk review.");
@@ -154,6 +160,7 @@ function bindQueue(queue) {
       row.element.remove();
       refreshCounts();
       notice.textContent = action === "REJECT" ? "Suggestion rejected."
+        : action === "LESSON" ? "Accepted as a Lesson."
         : action === "REMOVE" ? "Entry removed." : "Entry saved.";
       notice.tabIndex = -1;
       notice.focus();
@@ -169,7 +176,7 @@ function bindQueue(queue) {
     const draft = row.element.querySelector(".proposal-draft");
     const edit = decision?.edit;
     state.dataset.action = decision?.action || "";
-    state.textContent = { ACCEPT: "✓ Accept", REJECT: "× Reject", REVIEW: "Review", REWRITE: "Rewrite" }
+    state.textContent = { ACCEPT: "✓ Accept", LESSON: "✓ As Lesson", REJECT: "× Reject", REVIEW: "Review", REWRITE: "Rewrite" }
       [decision?.action] || (row.individual ? "Review individually" : row.finish ? "Finish saving" : row.missing ? "Missing entry" : "—");
     const changes = [];
     if (edit?.category) changes.push("Category → " + edit.category);
@@ -183,10 +190,13 @@ function bindQueue(queue) {
 
   function totals() {
     const staged = [...decisions.values()];
-    const accepts = staged.filter(item => item.action === "ACCEPT").length;
+    const lessons = staged.filter(item => item.action === "LESSON").length;
+    const accepts = staged.filter(item => item.action === "ACCEPT").length + lessons;
     const rejects = staged.filter(item => item.action === "REJECT").length;
     const count = accepts + rejects;
-    find("#decision-count").textContent = accepts + " to accept · " + rejects + " to reject"
+    find("#decision-count").textContent = accepts + " to accept"
+      + (lessons ? " (" + lessons + (lessons === 1 ? " as Lesson)" : " as Lessons)") : "")
+      + " · " + rejects + " to reject"
       + (staged.length > count ? " · " + (staged.length - count) + " need review" : "");
     disableFor(find("#undo-decision"), !undo.length && "There are no decisions to undo.");
     const apply = find("#apply-decisions");
@@ -226,21 +236,27 @@ function bindQueue(queue) {
   find("#undo-decision").onclick = () => update(undo.pop());
   find("#reject-selection").onclick = () => stage(selected().map(row => [row, row.finish
     ? { action: "REVIEW", error: "Open the editor to finish saving." } : { action: "REJECT" }]));
-  find("#accept-selection").onclick = () => stage(selected().map(row => {
+  find("#accept-selection").onclick = () => acceptSelection("ACCEPT");
+  find("#lesson-selection").onclick = () => acceptSelection("LESSON");
+  function acceptSelection(action) {
+    stage(selected().map(row => [row, acceptance(row, action)]));
+  }
+
+  function acceptance(row, action) {
     const previous = decisions.get(row);
-    if (previous?.action === "ACCEPT") return [row, previous];
+    if (previous?.action === action) return previous;
     if (row.revision || row.missing || row.finish) {
-      return [row, { ...previous, action: "REVIEW",
-        error: "Open the pencil to review this entry individually." }];
+      return { ...previous, action: "REVIEW",
+        error: "Open the pencil to review this entry individually." };
     }
-    return [row, { action: "ACCEPT", rewrite: previous?.rewrite,
-      edit: previous?.edit || { mode: "NEW", body: row.original } }];
-  }));
+    return { action, rewrite: previous?.rewrite,
+      edit: previous?.edit || { mode: "NEW", body: row.original } };
+  }
   find("#rewrite-selection").onclick = event => rewriteSelection(queue, selected(),
     find("#proposal-heading").textContent, event.currentTarget, stage, decisions);
 
   find("#apply-decisions").onclick = async event => {
-    const batch = [...decisions].filter(([, value]) => ["ACCEPT", "REJECT"].includes(value.action));
+    const batch = [...decisions].filter(([, value]) => ["ACCEPT", "LESSON", "REJECT"].includes(value.action));
     const results = await applyBatch(base, token, batch, event.currentTarget);
     undo.length = 0;
     let applied = 0;
@@ -319,6 +335,7 @@ function editProposal(dialog, opener, row, decision, stage, decide) {
   const staging = dialog.querySelector("[data-staging]");
   if (staging) staging.textContent = row.individual
     ? "This decision takes effect immediately. Other staged decisions stay unchanged."
+    : decision?.action === "LESSON" ? "Staged as a Lesson. Apply decisions to save it."
     : "Decisions are staged until you apply them.";
   const { mode, body, category } = form.elements;
   const currentEdit = () => ({ mode: mode?.value || "NEW", body: body?.value || "",
@@ -350,8 +367,9 @@ function editProposal(dialog, opener, row, decision, stage, decide) {
     event.preventDefault();
     if (fields.disabled || !event.submitter || event.submitter.hidden) return;
     const reject = event.submitter.classList.contains("review-reject");
+    const lesson = event.submitter.value === "LESSON";
     if (row.individual) {
-      const action = reject ? "REJECT" : form.dataset.operation.toUpperCase();
+      const action = reject ? "REJECT" : lesson ? "LESSON" : form.dataset.operation.toUpperCase();
       const revision = form.elements.revision.value;
       dialog.close();
       decide(action, revision, opener);
@@ -366,7 +384,7 @@ function editProposal(dialog, opener, row, decision, stage, decide) {
         body.reportValidity();
         return;
       }
-      stage({ action: "ACCEPT", edit: currentEdit(), rewrite: isRewrite() });
+      stage({ action: lesson ? "LESSON" : "ACCEPT", edit: currentEdit(), rewrite: isRewrite() });
     }
     dialog.close();
   };

@@ -17,6 +17,13 @@
     <p th:if="${item.removal()}" class="knowledge-warning">
       Removal takes this entry out of future lookups. Review history is preserved.
     </p>
+    <p th:if="${item.asLesson()}" class="knowledge-warning">
+      Finish saving the reviewed Lesson.
+      <span th:text="${item.publication().get().result().memory()}"></span>
+    </p>
+    <p th:if="${item.canAcceptAsLesson() and entry.original().isPresent()}" class="settings-note">
+      Accept as Lesson saves the proposed text separately and leaves Product knowledge unchanged.
+    </p>
     <form method="post" class="settings-actions knowledge-review-actions"
           th:data-operation="${entry.operation()}"
           th:action="@{/r/{id}/knowledge/proposals/{key}/{action}(id=${board.id},key=${item.id()},action=${entry.operation()})}">
@@ -24,9 +31,10 @@
       <input type="hidden" name="ticket" th:if="${returnTicket != null}" th:value="${returnTicket}">
       <input type="hidden" name="revision" th:value="${entry.revision()}">
       <button th:replace="~{layout :: explicitDecision}"></button>
-      <button th:unless="${entry.confirmed()}" class="secondary-action review-reject" type="submit"
+      <button th:unless="${entry.confirmed() or item.asLesson()}" class="secondary-action review-reject" type="submit"
               th:formaction="@{/r/{id}/knowledge/proposals/{key}/reject(id=${board.id},key=${item.id()})}">Reject</button>
-      <button class="primary-action" type="submit" th:classappend="${item.removal()} ? 'ticket-delete-submit'"
+      <button th:replace="~{fragments/knowledge-review :: lessonAction(${item})}"></button>
+      <button th:unless="${item.asLesson()}" class="primary-action" type="submit" th:classappend="${item.removal()} ? 'ticket-delete-submit'"
               th:text="${item.removal() ? (entry.confirmed() ? 'Finish removal' : 'Confirm removal')
                   : (entry.original().isPresent() ? 'Replace entry' : 'Create entry')}"></button>
     </form>
@@ -35,6 +43,11 @@
     <section th:replace="~{fragments/knowledge-review :: editProposal}"></section>
   </th:block>
 </th:block>
+<button th:fragment="lessonAction(item)" type="submit" value="LESSON"
+        th:if="${knowledgeDisabled != true and (item.canAcceptAsLesson() or item.asLesson())}"
+        th:class="${item.asLesson() ? 'primary-action' : 'secondary-action'}"
+        th:formaction="@{/r/{id}/knowledge/proposals/{key}/lesson(id=${board.id},key=${item.id()})}"
+        th:text="${item.asLesson() ? 'Finish saving Lesson' : 'Accept as Lesson'}"></button>
 <th:block th:fragment="request(item, entry)" th:with="original=${entry.original().orElse(null)}">
   <h2 th:text="|${#strings.capitalize(entry.operation())} ${item.lesson() ? 'Lesson' : 'Product knowledge'}|"></h2>
   <div class="knowledge-sources">
@@ -81,8 +94,8 @@
     <h3>Decision</h3>
     <p th:text="${evidence.justification()}"></p>
   </div>
-  <p class="knowledge-warning" th:if="${saved != null}">
-    Replace and Merge overwrite the saved entry text. Review the result before saving.
+  <p class="knowledge-warning" th:if="${saved != null and publication == null}">
+    Replace and Merge overwrite the saved entry text when you choose Accept changes.
   </p>
   <p class="knowledge-warning" th:if="${review.categoryMismatch()}">
     The proposal lists
@@ -164,11 +177,15 @@
       The decision was recorded. Finish saving the reviewed result.
       <span th:text="${publication.result().memory()}"></span>
     </p>
+    <p class="settings-note" th:if="${saved != null and suggestion.canAcceptAsLesson() and knowledgeDisabled != true}">
+      Accept as Lesson saves the result separately and leaves Product knowledge unchanged.
+    </p>
     <div class="settings-actions knowledge-review-actions">
       <button th:if="${publication == null}" class="secondary-action review-reject" type="submit"
               formnovalidate
               th:formaction="@{/r/{id}/knowledge/proposals/{proposal}/reject(id=${board.id},proposal=${suggestion.id()})}">Reject</button>
-      <button class="primary-action" type="submit"
+      <button th:replace="~{fragments/knowledge-review :: lessonAction(${suggestion})}"></button>
+      <button th:unless="${suggestion.asLesson()}" class="primary-action" type="submit"
               th:text="${publication != null ? 'Finish saving' : (saved == null ? 'Accept new entry' : 'Accept changes')}">Save</button>
     </div>
   </form>
@@ -187,7 +204,7 @@
   <h2 th:text="${publication != null ? publication.result().memorySummary() : item.displaySummary()}"></h2>
   <p class="settings-note">
     <span th:if="${item.lesson()}">Lesson · </span>
-    <strong th:text="${decision.outcome().name() == 'ACCEPTED' ? 'Accepted' : 'Rejected'}"></strong>
+    <strong th:text="${item.asLesson() ? 'Accepted as Lesson' : (decision.outcome().name() == 'ACCEPTED' ? 'Accepted' : 'Rejected')}"></strong>
     <time th:datetime="${decision.timestamp()}"
           th:text="|${#temporals.format(decision.timestamp(), 'uuuu-MM-dd HH:mm:ss', 'UTC')} UTC|"></time>
     <th:block th:if="${ticket != null}">
@@ -196,6 +213,10 @@
   </p>
   <th:block th:if="${proposal instanceof T(org.tubalabs.canai.board.memories.EntryProposal)}">
     <th:block th:replace="~{fragments/knowledge-review :: request(${item}, ${proposal})}"></th:block>
+    <section th:if="${item.asLesson()}">
+      <h3>Accepted Lesson</h3>
+      <pre th:text="${publication.result().memory()}"></pre>
+    </section>
   </th:block>
   <div class="knowledge-sources" th:unless="${proposal instanceof T(org.tubalabs.canai.board.memories.EntryProposal)}">
     <section>

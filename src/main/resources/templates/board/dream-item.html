@@ -9,6 +9,7 @@
               th:class="${state == 'REGRESSION' ? 'knowledge-warning' : 'knowledge-fact'}"></strong>
       <span class="settings-note" th:if="${item.decided.present}" th:text="${item.decided.get()}"></span>
       <p class="settings-note" th:text="|${f.kind.label()} · ${#strings.capitalize(#strings.toLowerCase(f.action.name()))}|"></p>
+      <p class="settings-note" th:if="${item.asLesson()}">Originally proposed as Product knowledge.</p>
       <h3 th:text="${item.proposal() ? 'Proposed category · ' + f.category : f.summary}"></h3>
       <p th:if="${item.proposal()}" th:text="${f.content}"></p>
       <div th:if="${item.open() and item.proposal()}" class="dream-preview">
@@ -159,6 +160,9 @@
             </p>
           </div>
         </div>
+        <p th:if="${!blocked and item.canAcceptAsLesson() and f.target.present}" class="settings-note">
+          Accept as Lesson saves the reviewed text separately and leaves Product knowledge unchanged.
+        </p>
         <div class="board-actions knowledge-review-actions">
           <button th:if="${state == 'PENDING' and !blocked and !item.proposal()}" type="submit" name="choice" value="REJECT"
                   class="secondary-action review-reject" formnovalidate>Reject</button>
@@ -171,6 +175,9 @@
           <button type="submit" name="choice" value="INVESTIGATE" class="secondary-action" formnovalidate>
             Start investigation
           </button>
+          <button th:if="${!blocked and item.canAcceptAsLesson()}" type="submit" name="choice"
+                  value="LESSON" class="secondary-action" formnovalidate
+                  th:text="${publishing ? 'Accept privately as Lesson' : 'Accept as Lesson'}"></button>
           <button th:if="${publishing and state == 'PENDING' and !blocked}" type="submit" name="choice"
                   value="PUBLISH" class="secondary-action"
                   th:text="${f.removal() ? 'Confirm removal and publish' : 'Accept and publish'}"></button>

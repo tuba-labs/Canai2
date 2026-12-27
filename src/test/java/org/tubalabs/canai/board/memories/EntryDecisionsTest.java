@@ -110,6 +110,33 @@ class EntryDecisionsTest extends TicketRepositoryFixture {
   }
 
   @Test
+  void individualProductReplacementCanBecomeAdviceOnlyAtTheReviewedRevision() throws IOException {
+    final KnowledgeChange.Update update = new KnowledgeChange.Update(product.entryId(),
+        "Clock", "Advance time.", "Testing", List.of(), List.of());
+    reviews.propose(exchange, original.revisions(), List.of(update), List.of());
+    final MemorySuggestionDbo item = reviews.pendingChat(exchange).getFirst();
+    blocked(new EntryDecision(item.id(), Action.LESSON, "old", Optional.empty(),
+        Optional.of(exchange)), "changed");
+    blocked(new EntryDecision(item.id(), Action.LESSON, product.revision(), Optional.empty(),
+        Optional.of(UUID.randomUUID())), "changed");
+    final EntryDecision accept = new EntryDecision(item.id(), Action.LESSON, product.revision(),
+        Optional.empty(), Optional.of(exchange));
+    products.saveMemory(product.toBuilder().memory("Later").build());
+    blocked(accept, "changed");
+    products.saveMemory(product);
+    reviews.decide(accept, store);
+    products.refresh();
+    assertThat(products.getMemories()).containsExactly(product);
+    assertThat(lessons.list()).hasSize(2).contains(lesson)
+        .filteredOn(saved -> !saved.equals(lesson)).singleElement().satisfies(saved -> {
+          assertThat(saved.content()).isEqualTo(update.content());
+          assertThat(saved.categories()).containsExactly("Testing");
+        });
+    assertThat(reviews.pendingChat(exchange)).isEmpty();
+    assertThat(reviews.history().getFirst().asLesson()).isTrue();
+  }
+
+  @Test
   void chatDraftsCannotEditLessonsOrBypassIndividualReview() throws IOException {
     final KnowledgeChange.Create create = new KnowledgeChange.Create("Alerts",
         "Send alerts immediately.", List.of("Calendar"));
@@ -121,6 +148,8 @@ class EntryDecisionsTest extends TicketRepositoryFixture {
     assertThatThrownBy(() -> reviews.accept(pending.getFirst().id(), "", draft))
         .isInstanceOf(MemoryReviewConflict.class);
     final UUID advice = pending.getLast().id();
+    blocked(new EntryDecision(advice, Action.LESSON, "", Optional.empty(), Optional.of(exchange)),
+        "changed");
     assertThatThrownBy(() -> reviews.preview(advice, Optional.empty(), "", draft))
         .isInstanceOf(MemoryReviewConflict.class);
     blocked(new EntryDecision(advice, Action.CREATE, "", Optional.empty(), Optional.of(exchange),
@@ -135,6 +164,8 @@ class EntryDecisionsTest extends TicketRepositoryFixture {
         List.of(remove(lesson.entryId())));
     final List<MemorySuggestionDbo> pending = reviews.pendingChat(exchange);
     final UUID first = pending.getFirst().id();
+    blocked(new EntryDecision(first, Action.LESSON, product.revision(),
+        Optional.empty(), Optional.of(exchange)), "changed");
     assertThatThrownBy(() -> reviews.accept(first, product.revision(),
         new MemoryReview.Edit(MemoryReview.Mode.REPLACE, "", false)))
         .isInstanceOf(MemoryReviewConflict.class);

@@ -201,6 +201,18 @@ final class RepositoryMemoryService implements MemoryService {
     return published.find(files.path(memoryId)).or(() -> published.entry(memoryId));
   }
 
+  /** A Lesson leaves the Product untouched, so it misses the revision check in writeReviewed. */
+  void requireCurrentReview(MemorySuggestionDbo item) throws IOException {
+    final String key = item.proposal().filename();
+    final Optional<MemoryDbo> cached = find(key);
+    final Path file = files.path(cached.map(MemoryDbo::memoryId).orElse(key));
+    if (!suggestions.current(item)
+        || !item.asLesson() && !cached.equals(files.find(file).map(aliases()::product))) {
+      refresh();
+      throw new MemoryReviewConflict("This proposal or its target changed. Refresh the review.");
+    }
+  }
+
   @Override
   public synchronized void saveMemory(MemoryDbo input) {
     final Path file = files.path(input.memoryId());

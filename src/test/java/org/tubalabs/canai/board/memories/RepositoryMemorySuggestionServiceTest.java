@@ -144,6 +144,68 @@ class RepositoryMemorySuggestionServiceTest {
   }
 
   @Test
+  void lessonAcceptanceRechecksTheProposalAndProductBeforeRecordingADecision() throws IOException {
+    final MemoryService catalog = MemoryService.products(boardDirectory);
+    final MemorySuggestionService reviews = catalog.suggestions(boardDirectory);
+    final MemoryProposal proposal = new MemoryProposal.Create("menu.md", List.of("UI"), "Hint");
+    final UUID id = reviews.submit(proposal, Optional.empty());
+    final MemoryService other = MemoryService.products(boardDirectory);
+    final MemoryDbo product = MemoryDbo.draft("menu.md", List.of("UI"), "New menu");
+    other.saveMemory(product);
+    final MemoryReview.Edit edit = new MemoryReview.Edit(MemoryReview.Mode.NEW, "Advice", false);
+    assertThatThrownBy(() -> reviews.acceptAsLesson(id, Optional.empty(), "", edit))
+        .isInstanceOf(MemoryReviewConflict.class);
+    final MemoryReview current = reviews.queue().next().orElseThrow();
+    assertThat(current.saved()).contains(product);
+    assertThat(current.suggestion().publication()).isEmpty();
+
+    other.suggestions(boardDirectory).reject(id);
+    final MemoryReview.Edit replace = new MemoryReview.Edit(MemoryReview.Mode.REPLACE, "", false);
+    assertThatThrownBy(() -> reviews.acceptAsLesson(id, Optional.empty(), current.revision(),
+        replace)).isInstanceOf(MemoryReviewConflict.class);
+    assertThat(reviews.queue().next()).isEmpty();
+    assertThat(reviews.history().getFirst().asLesson()).isFalse();
+    assertThat(new LessonService(boardDirectory, catalog).list()).isEmpty();
+  }
+
+  @Test
+  void interruptedLessonAcceptanceCannotSwitchDestinationOrOverwriteLaterEdits()
+      throws IOException {
+    final MemoryService catalog = MemoryService.products(boardDirectory);
+    final MemorySuggestionService reviews = catalog.suggestions(boardDirectory);
+    final TicketId ticket = new TicketId("CA-261217-ABC234");
+    final MemoryProposal proposal = new MemoryProposal.Create("menu.md", List.of("UI"), "Hint");
+    final UUID id = reviews.submit(proposal, Optional.of(ticket));
+    final MemoryReview.Edit edit = new MemoryReview.Edit(MemoryReview.Mode.NEW, "Advice", false);
+    reviews.acceptAsLesson(id, Optional.of(ticket), "", edit);
+    final MemorySuggestionDbo accepted = reviews.history().getFirst();
+    final UUID lesson = accepted.publication().orElseThrow().result().entryId();
+    // Recreate the interval between writing the Lesson and recording the final decision.
+    new MemorySuggestionFiles(boardDirectory).save(
+        accepted.toBuilder().decision(Optional.empty()).build());
+    final MemoryService reopened = MemoryService.products(boardDirectory);
+    final MemorySuggestionService pending = reopened.suggestions(boardDirectory);
+    final LessonService lessons = new LessonService(boardDirectory, reopened);
+    assertThat(pending.pending(ticket).getFirst().suggestion().asLesson()).isTrue();
+    assertThatThrownBy(() -> pending.accept(id, "", edit)).isInstanceOf(MemoryReviewConflict.class);
+    assertThatThrownBy(() -> pending.reject(id)).isInstanceOf(MemoryReviewConflict.class);
+    lessons.update(lesson, "Later", "Later text", List.of("QA"));
+    pending.acceptAsLesson(id, Optional.of(ticket), "",
+        new MemoryReview.Edit(MemoryReview.Mode.NEW, "Retry", false));
+    reopened.refresh();
+    assertThat(lessons.list()).singleElement().satisfies(saved -> {
+      assertThat(saved.entryId()).isEqualTo(lesson);
+      assertThat(saved.content()).isEqualTo("Later text");
+    });
+    assertThat(pending.history().getFirst().publication()).isEqualTo(accepted.publication());
+    assertThat(pending.pending(ticket)).isEmpty();
+    assertThat(pending.submit(proposal, Optional.of(ticket))).isEqualTo(id);
+    assertThatThrownBy(() -> pending.acceptAsLesson(id, Optional.of(ticket), "", edit))
+        .isInstanceOf(MemoryReviewConflict.class);
+    assertThat(reopened.getMemories()).isEmpty();
+  }
+
+  @Test
   void keepsThePendingProposalIfTheDecisionIsStaleOrTheApprovedWriteFails() throws IOException {
     final Path checkout = Files.createDirectory(boardDirectory.resolve("checkout"));
     final MemoryService approved = MemoryService.open(checkout);

@@ -137,6 +137,43 @@ class PublicationCacheTest {
   }
 
   @Test
+  void acceptingAnUpdateAsAdviceKeepsTheProductAndAttributesOnlyTheLesson() throws IOException {
+    final MemoryDbo product = products.createProduct("Schedule", List.of("UI"), "Friday.");
+    final KnowledgeChange.Update update = new KnowledgeChange.Update(product.entryId(),
+        "Verify the schedule", "Check on Monday.", "Testing", List.of(), List.of());
+    final KnowledgeBatch batch = new KnowledgeBatch(id, exchange, reviews.snapshot().revisions(),
+        List.of(update), List.of(), List.of());
+    reviews.beginManualTest(store, ticket, batch);
+    final MemorySuggestionDbo item = reviews.pending(id).getFirst().suggestion();
+    final MemoryReview.Edit edit = new MemoryReview.Edit(MemoryReview.Mode.MERGE,
+        "Advance the clock to Monday.", true);
+    assertThatThrownBy(() -> reviews.acceptAsLesson(item.id(), item.ticket(), "stale", edit))
+        .isInstanceOf(MemoryReviewConflict.class);
+    assertThat(reviews.pending(id).getFirst().suggestion()).isEqualTo(item);
+    assertThat(lessons.list()).isEmpty();
+    reviews.acceptAsLesson(item.id(), item.ticket(), product.revision(), edit);
+    final KnowledgeVersion saved = MemoryService.products(board).current();
+    assertThat(saved).isEqualTo(products.current());
+    assertThat(saved.snapshot().products()).containsOnlyKeys(product.entryId())
+        .containsEntry(product.entryId(), product);
+    assertThat(saved.origins()).isEmpty();
+    assertThat(saved.snapshot().lessons().values()).singleElement().satisfies(lesson -> {
+      assertThat(lesson.entryId()).isNotEqualTo(product.entryId());
+      assertThat(lesson.summary()).isEqualTo(update.summary());
+      assertThat(lesson.content()).isEqualTo(edit.body());
+      assertThat(lesson.categories()).containsExactly("Testing");
+      assertThat(lesson.origin()).isEqualTo(item.origin().orElseThrow());
+    });
+    assertThat(reviews.counts().get(id)).isEqualTo(new MemorySuggestionService.Counts(1, 1));
+    assertThat(reviews.history()).singleElement().satisfies(review -> {
+      assertThat(review.proposal()).isEqualTo(item.proposal());
+      assertThat(review.asLesson()).isTrue();
+      assertThat(review.publication().orElseThrow().result().entryId())
+          .isIn(saved.snapshot().lessons().keySet());
+    });
+  }
+
+  @Test
   void failedMarkerWriteExposesNothingUntilRecovery() throws IOException {
     final Path marker = Files.createDirectories(board.resolve(CanaiDirectory.NAME)
         .resolve("knowledge").resolve(exchange.toString()).resolve("published"));

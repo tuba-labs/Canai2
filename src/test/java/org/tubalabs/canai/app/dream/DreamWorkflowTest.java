@@ -591,6 +591,31 @@ class DreamWorkflowTest {
   }
 
   @Test
+  void acceptsEditedProductFindingAsIndependentAdviceWithoutPublishing() throws IOException {
+    final MemoryDbo entry = product("Keep filters");
+    final DreamScope scope = plan();
+    final DreamFinding update = create(Kind.PRODUCT, "Workflow", FIRST).toBuilder()
+        .action(Action.UPDATE).target(Optional.of(entry.entryId())).build();
+    final DreamRunDbo run = record(scope, reply(scope, update));
+    decisions.finish(run, false);
+    edit(run, Kind.PRODUCT, "Workflow", DreamEdit.Action.LESSON, "", "");
+    open();
+    assertThat(products.find(entry.entryId())).contains(entry);
+    final DreamReviewDbo accepted = first(run);
+    assertThat(accepted.state()).isEqualTo(State.ACCEPTED);
+    assertThat(accepted.original()).contains(update);
+    assertThat(accepted.publicSummary()).isEmpty();
+    assertThat(accepted.asLesson()).isTrue();
+    assertThat(lessons.list()).singleElement().satisfies(lesson -> {
+      assertThat(lesson.entryId()).isEqualTo(accepted.id()).isNotEqualTo(entry.entryId());
+      assertThat(lesson.summary()).isEqualTo("New");
+      assertThat(lesson.content()).isEqualTo("Edited");
+      assertThat(lesson.categories()).containsExactly("Workflow");
+    });
+    assertThat(proposals.validate(scope, reply(scope, update), journal)).isEmpty();
+  }
+
+  @Test
   void organizesAlternateNamesAndMisfiledEntriesThroughTheReviewGroup() throws IOException {
     final MemoryDbo entry = product("Keep filters");
     products.createCategory("Filters");

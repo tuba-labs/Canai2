@@ -22,6 +22,7 @@
     <div class="proposal-actions" th:unless="${knowledgeDisabled}">
       <strong id="selection-count" role="status">0 selected</strong>
       <button class="secondary-action" id="accept-selection" disabled>Accept</button>
+      <button class="secondary-action" id="lesson-selection" disabled>Accept as Lesson</button>
       <button class="secondary-action" id="rewrite-selection" disabled>Rewrite with AI…</button>
       <button class="secondary-action review-reject" id="reject-selection" disabled>Reject</button>
       <button id="clear-selection">Clear</button>
@@ -47,6 +48,7 @@
       </tr>
       <tr th:each="review : ${group.value}" th:with="item=${review.suggestion()}"
           th:data-individual="${review.individual()}" th:data-id="${item.id()}" th:data-revision="${review.revision()}"
+          th:data-can-lesson="${item.canAcceptAsLesson() and review.saved().isEmpty() and !review.missingTarget()}"
           th:data-missing="${review.missingTarget()}" th:data-finish="${item.publication().isPresent()}">
         <td><input type="checkbox" th:disabled="${knowledgeDisabled or review.individual()}"
                    th:aria-label="|Select proposal ${item.sequence()}|"></td>

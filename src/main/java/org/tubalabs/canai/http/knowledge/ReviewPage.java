@@ -39,6 +39,7 @@ public class ReviewPage {
     try {
       final MemorySuggestionService suggestions = knowledge.suggestionsForBoard(board);
       view.addObject("factLimit", settings.boardOverrides(board).factLimit())
+          .addObject("knowledgeDisabled", knowledge.disabled(board))
           .addObject("productReviews", suggestions.pending(ticket))
           .addObject("productCounts", suggestions.counts().getOrDefault(ticket, Counts.NONE));
     } catch (final IOException | UncheckedIOException e) {

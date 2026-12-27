@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.tubalabs.canai.app.dream.DreamReports.Report;
 import org.tubalabs.canai.app.dream.DreamReviewDbo.State;
 import org.tubalabs.canai.board.InvalidSetting;
+import org.tubalabs.canai.board.knowledge.DreamFinding;
 import org.tubalabs.canai.board.knowledge.DreamFinding.Kind;
 import org.tubalabs.canai.board.memories.CategoryInstructionsDbo;
 import org.tubalabs.canai.board.memories.CategoryRequiredException;
@@ -45,11 +46,15 @@ record DreamEditor(DreamJournal journal, DreamDecisions decisions, MemoryService
         }
         decisions.decide(item, false);
       }
-      case ACCEPT -> {
+      case ACCEPT, LESSON -> {
         if (!item.proposal() && group.proposal().isPresent()) {
           throw new CategoryRequiredException();
         }
-        decisions.decide(draft(item, edit, group), true, edit.publication());
+        if (edit.action() == DreamEdit.Action.LESSON) {
+          acceptAsLesson(item, edit);
+        } else {
+          decisions.decide(draft(item, edit, group), true, edit.publication());
+        }
       }
       case RENAME -> {
         final String name;
@@ -75,6 +80,23 @@ record DreamEditor(DreamJournal journal, DreamDecisions decisions, MemoryService
         journal.save(merge ? moved.toBuilder().state(State.MERGED)
             .decided(Optional.of(Instant.now())).build() : moved);
       }
+    }
+  }
+
+  private void acceptAsLesson(DreamReviewDbo item, DreamEdit edit) throws IOException {
+    if (!item.canAcceptAsLesson()) {
+      throw new IllegalArgumentException("Choose a Product knowledge addition or edit.");
+    }
+    final DreamFinding lesson = text(item, edit).finding().toBuilder().kind(Kind.LESSON)
+        .action(DreamFinding.Action.CREATE).target(Optional.empty()).build();
+    synchronized (catalog) {
+      if (item.finding().target().isPresent()) {
+        catalog.refreshProducts();
+        catalog.find(item.entry()).filter(entry -> entry.revision().equals(item.expected()))
+            .orElseThrow(() -> new IllegalStateException("The reviewed entry changed."));
+      }
+      decisions.decide(item.toBuilder().finding(lesson)
+          .original(item.original().or(() -> Optional.of(item.finding()))).build(), true);
     }
   }
 

@@ -2,7 +2,9 @@ package org.tubalabs.canai.board.memories;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
+import org.tubalabs.canai.board.knowledge.KnowledgeRequest;
 import org.tubalabs.canai.board.knowledge.KnowledgeRequest.Kind;
 import org.tubalabs.canai.board.knowledge.audit.AuditEntry;
 import org.tubalabs.canai.board.memories.EntryDecision.Action;
@@ -34,6 +36,9 @@ record EntryDecisions(RepositoryMemoryService products, LessonService lessons,
         finish(item, Outcome.REJECTED);
       } else if (decision.action() == Action.REMOVE) {
         remove(item, entry);
+      } else if (decision.action() == Action.LESSON) {
+        new LessonAcceptance(products, lessons, files).accept(item, entry.revision(),
+            () -> lessonDraft(entry, decision));
       } else {
         final Kind kind = item.lesson() ? Kind.LESSON : Kind.PRODUCT;
         new InvestigationKnowledge(products, lessons, products.suggestions(tickets.checkout()))
@@ -43,6 +48,17 @@ record EntryDecisions(RepositoryMemoryService products, LessonService lessons,
       }
       return true;
     }
+  }
+
+  private MemoryDbo lessonDraft(EntryProposal entry, EntryDecision decision) {
+    final Optional<AuditEntry> original = entry.original();
+    if (original.isPresent() && !original.get().equals(
+        AuditEntry.entries(products.cache().snapshot()).get(original.get().id()))) {
+      throw new MemoryReviewConflict("The entry changed. Reject this proposal and review again.");
+    }
+    final KnowledgeRequest request = entry.request(Kind.LESSON, decision.body());
+    return MemoryDbo.draft(entry.filename(), List.of(request.category()), request.summary(),
+        request.content());
   }
 
   private void remove(MemorySuggestionDbo item, EntryProposal entry) throws IOException {
@@ -74,8 +90,6 @@ record EntryDecisions(RepositoryMemoryService products, LessonService lessons,
   }
 
   private void save(MemorySuggestionDbo item) throws IOException {
-    files.save(item);
-    final MemoryCache cache = products.cache();
-    products.publish(cache.toBuilder().reviews(cache.reviews().with(item)).build());
+    files.record(item, products);
   }
 }

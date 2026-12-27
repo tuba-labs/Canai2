@@ -2551,7 +2551,7 @@ fieldset.segments { inline-size: 100%; }
 .proposal-text, .proposal-draft, .draft-table td { white-space: pre-wrap; }
 .proposal-draft { border-left: 2px solid var(--green); padding-left: .7rem; margin-top: .4rem; }
 .proposal-error, .proposal-state[data-action=REJECT], #reject-selection { color: var(--error); }
-.proposal-state[data-action=ACCEPT], .draft-table mark { color: var(--green); }
+.proposal-state:is([data-action=ACCEPT], [data-action=LESSON]), .draft-table mark { color: var(--green); }
 .proposal-state:not([data-action=""]) { font-weight: 650; }
 #proposal-queue .proposal-edit { display: flex; padding: .1rem .25rem; }
 #proposal-queue .proposal-table .proposal-investigate { padding-inline: 0; font-size: .875rem; }

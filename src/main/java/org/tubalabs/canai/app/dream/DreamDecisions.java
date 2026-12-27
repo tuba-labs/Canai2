@@ -74,7 +74,8 @@ record DreamDecisions(DreamJournal journal, DreamCatalog catalog, DreamLog log) 
             .orElseGet(item::eligible)) {
       throw new IllegalStateException("Protected finding.");
     }
-    final boolean applied = catalog.apply(item, intent.id(), intent.expected(), intent.retained(),
+    final String expected = intent.asLesson() ? "" : intent.expected();
+    final boolean applied = catalog.apply(item, intent.id(), expected, intent.retained(),
         recovery, run.discovery().isPresent() || run.task().isPresent()
             && item.action() == DreamFinding.Action.CREATE, () -> journal.save(intent));
     if (!applied) {

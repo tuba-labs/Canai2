@@ -15,17 +15,24 @@ public record EntryDecision(@NonNull UUID id, @NonNull Action action, @NonNull S
   }
 
   public enum Action {
-    CREATE, REPLACE, REMOVE, REJECT
+    CREATE, REPLACE, REMOVE, REJECT, LESSON
   }
 
   boolean matches(MemorySuggestionDbo suggestion) {
     return suggestion.id().equals(id) && suggestion.proposal() instanceof EntryProposal entry
         && (ticket.isEmpty() || ticket.equals(suggestion.ticket()))
         && (chatExchange.isEmpty() || chatExchange.equals(entry.chatExchange()))
-        && (body.isEmpty() || action == Action.CREATE && chatExchange.isPresent()
-            && suggestion.newChatProduct())
-        && (action == Action.REJECT ? !entry.confirmed()
-            : action.name().equalsIgnoreCase(entry.operation())
-            && revision.equals(entry.revision()));
+        && (body.isEmpty() || (action == Action.CREATE || action == Action.LESSON)
+            && chatExchange.isPresent() && suggestion.newChatProduct())
+        && allows(suggestion, entry);
+  }
+
+  private boolean allows(MemorySuggestionDbo suggestion, EntryProposal entry) {
+    if (action == Action.LESSON) {
+      return (suggestion.canAcceptAsLesson() || suggestion.asLesson())
+          && revision.equals(entry.revision());
+    }
+    return suggestion.publication().isEmpty() && (action == Action.REJECT ? !entry.confirmed()
+        : action.name().equalsIgnoreCase(entry.operation()) && revision.equals(entry.revision()));
   }
 }

@@ -44,7 +44,7 @@ public record KnowledgeSnapshot(Map<UUID, MemoryDbo> products, Map<UUID, LessonD
     final Map<UUID, MemoryDbo> entries = new HashMap<>(products);
     for (final MemorySuggestionDbo review : reviews) {
       final MemoryDbo saved = products.get(review.entryId());
-      if (saved != null && review.summary().isPresent()
+      if (saved != null && !review.asLesson() && review.summary().isPresent()
           && review.decision().filter(item -> item.outcome() == Outcome.ACCEPTED).isPresent()
           && review.proposal().content().equals(saved.memory())
           && review.publication().filter(item -> resolve.apply(item.result()).equals(saved))

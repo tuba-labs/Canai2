@@ -288,15 +288,32 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
   }
 
   @Override
+  public synchronized void acceptAsLesson(UUID id, Optional<TicketId> ticket, String revision,
+      MemoryReview.Edit edit) throws IOException {
+    synchronized (approved) {
+      final MemorySuggestionDbo item = requirePending(id, ticket);
+      if (item.proposal() instanceof EntryProposal) {
+        throw new MemoryReviewConflict("Confirm the specific proposed action.");
+      }
+      approved.requireCurrentReview(item);
+      new LessonAcceptance(approved, lessons, files).accept(item, revision,
+          () -> result(item, revision, edit));
+    }
+  }
+
+  @Override
   public synchronized void accept(UUID id, Optional<TicketId> ticket, String revision,
       MemoryReview.Edit edit) throws IOException {
     synchronized (approved) {
       final MemorySuggestionDbo suggestion = requirePending(id, ticket);
+      if (suggestion.asLesson()) {
+        throw new MemoryReviewConflict("Finish saving the reviewed Lesson.");
+      }
       final Publication publication;
       if (suggestion.publication().isPresent()) {
         publication = suggestion.publication().orElseThrow();
       } else {
-        publication = new Publication(revision, result(suggestion, revision, edit));
+        publication = new Publication(revision, result(suggestion, revision, edit), false);
         save(suggestion.toBuilder().publication(Optional.of(publication)).build());
       }
       final MemoryCache updated;
@@ -326,9 +343,7 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
   }
 
   private void save(MemorySuggestionDbo suggestion) throws IOException {
-    files.save(suggestion);
-    final MemoryCache cache = approved.cache();
-    approved.publish(cache.toBuilder().reviews(cache.reviews().with(suggestion)).build());
+    files.record(suggestion, approved);
   }
 
   private MemoryReview review(MemoryCache cache, MemorySuggestionDbo suggestion) {

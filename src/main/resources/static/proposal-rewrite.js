@@ -81,7 +81,7 @@ export function rewriteSelection(queue, rows, category, opener, stage, decisions
         category: decisions.get(row)?.edit?.category };
       return [row, row.revision ? { action: "REVIEW", edit, rewrite: true,
         error: "Review the draft against the saved entry with the pencil before accepting." }
-        : { action: "ACCEPT", edit, rewrite: true }];
+        : { action: decisions.get(row)?.action === "LESSON" ? "LESSON" : "ACCEPT", edit, rewrite: true }];
     }));
     dialog.close();
   };

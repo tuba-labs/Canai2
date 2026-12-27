@@ -1,5 +1,6 @@
 package org.tubalabs.canai.board.memories;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -47,10 +48,16 @@ public record MemorySuggestionDbo(
     if (origin.isPresent() && ticket.filter(origin.orElseThrow().ticketId()::equals).isEmpty()) {
       throw new IllegalArgumentException("The review must belong to the originating ticket.");
     }
+    final boolean asLesson = publication.filter(Publication::asLesson).isPresent();
+    if (asLesson && (lesson || proposal instanceof EntryProposal entry
+        && !(entry.change() instanceof KnowledgeChange.Write))) {
+      throw new IllegalArgumentException("Only Product knowledge can be accepted as a Lesson.");
+    }
     if (proposal instanceof EntryProposal entry) {
       if (entry.original().isPresent() && (!entry.original().get().id().equals(entryId)
           || entry.original().get().product() == lesson)
-          || entry.chatExchange().isPresent() == ticket.isPresent() || publication.isPresent()) {
+          || entry.chatExchange().isPresent() == ticket.isPresent()
+          || publication.isPresent() && !asLesson) {
         throw new IllegalArgumentException("Invalid review identity.");
       }
     } else if (lesson && (!(proposal instanceof MemoryProposal.Create) || ticket.isPresent())) {
@@ -64,6 +71,14 @@ public record MemorySuggestionDbo(
   public boolean removal() {
     return proposal instanceof EntryProposal entry
         && entry.change() instanceof KnowledgeChange.Remove;
+  }
+
+  public boolean canAcceptAsLesson() {
+    return !lesson && !removal() && decision.isEmpty() && publication.isEmpty();
+  }
+
+  public boolean asLesson() {
+    return publication.filter(Publication::asLesson).isPresent();
   }
 
   boolean newChatProduct() {
@@ -82,6 +97,7 @@ public record MemorySuggestionDbo(
     ACCEPTED, REJECTED
   }
 
-  public record Publication(@NonNull String revision, @NonNull MemoryDbo result) {
+  public record Publication(@NonNull String revision, @NonNull MemoryDbo result,
+                            @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean asLesson) {
   }
 }

@@ -953,7 +953,7 @@ class InvestigationControllerTest {
     final String action = history + "/" + run + "/" + review;
     assertThat(body(mvc.perform(get(home + "knowledge/proposals")).andReturn()))
         .containsSubsequence(action, "value=\"REJECT\"", ">Reject</button>", "Start investigation",
-            "value=\"ACCEPT\"", "class=\"primary-action\">Accept</button>");
+            "Accept as Lesson", "value=\"ACCEPT\"", "class=\"primary-action\">Accept</button>");
     mvc.perform(post(action).param("choice", "INVESTIGATE")).andExpect(status().isForbidden());
     mvc.perform(post(history + "/" + run + "/" + UUID.randomUUID()).session(session)
         .param("settingsToken", token).param("choice", "INVESTIGATE"))
@@ -2266,6 +2266,38 @@ class InvestigationControllerTest {
     });
     mvc.perform(post(rewrite).session(session).param("token", token)
         .param("body", proposal.proposal().content())).andExpect(status().isConflict());
+  }
+
+  @Test
+  void acceptsInvestigationAdviceFromTheReviewedDraftOrSaveRequest(@Autowired MockMvc mvc,
+      @Autowired BoardMemoryManager memories) throws Exception {
+    final Conversation chat = saveRequest(mvc, "PRODUCT");
+    mvc.perform(decide(chat, "LESSON")).andExpect(status().isNoContent());
+    mvc.perform(decide(chat, "LESSON")).andExpect(status().isConflict());
+    final Pending turn = discussion(mvc, "How can I check a scheduled report?");
+    turn.complete("""
+        {"answer":"Use the clock.","proposedProductKnowledge":[
+          {"operation":"create","summary":"Check the clock","category":"Reports",
+           "content":"Set the time to Friday.","quote":"Check Friday delivery.",
+           "source":"Brief","justification":"Check the scheduled day."}]}
+        """, thread);
+    final UUID exchange = finished().lastAnswer().orElseThrow().id();
+    final MemorySuggestionService queue = memories.suggestionsForBoard(board);
+    final MemorySuggestionDbo proposal = queue.pendingChat(exchange).getFirst();
+    mvc.perform(post(path + "/knowledge/decision").session(session).header("X-Canai-Token", token)
+        .param("exchange", exchange.toString()).param("proposal", proposal.id().toString())
+        .param("action", "LESSON").param("expected", "").param("body", "Advance the test clock."))
+        .andExpect(status().isNoContent());
+    memories.forBoard(board).refresh();
+    assertThat(queue.pendingChat(exchange)).isEmpty();
+    assertThat(memories.forBoard(board).getMemories()).isEmpty();
+    assertThat(memories.lessonsForBoard(board).display()).extracting(LessonDbo::content)
+        .containsExactlyInAnyOrder(chat.latest().orElseThrow().saveRequest().orElseThrow().content(),
+            "Advance the test clock.");
+    mvc.perform(get("/r/" + board.id() + "/knowledge/history")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Accepted as Lesson")))
+        .andExpect(content().string(containsString("Set the time to Friday.")))
+        .andExpect(content().string(containsString("Advance the test clock.")));
   }
 
   @Test

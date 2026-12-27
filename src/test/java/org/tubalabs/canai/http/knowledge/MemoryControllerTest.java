@@ -233,6 +233,54 @@ class MemoryControllerTest {
   }
 
   @Test
+  void stagesLessonDecisionsWithReviewedTextAndCategoryAndPreservesHistory(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final BoardBaseDbo board = register(boards, "advice-review");
+    final MemoryService catalog = knowledge.forBoard(board);
+    catalog.createCategory("Testing");
+    final MemorySuggestionService reviews = knowledge.suggestionsForBoard(board);
+    final UUID id = reviews.submit(new MemoryProposal.Create("hint.md", List.of("UI"),
+        "Original hint"), Optional.empty());
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    final String path = "/r/advice-review/knowledge";
+    final String apply = path + "/proposals/apply";
+    final String batch = """
+        [{"id":"%s","action":"LESSON","revision":"",
+          "edit":{"mode":"NEW","body":"Delay the earlier request.","category":"Testing"}}]
+        """.formatted(id);
+    mvc.perform(get(path + "/proposals").session(session)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Accept as Lesson")))
+        .andExpect(content().string(containsString("data-can-lesson=\"true\"")));
+    mvc.perform(post(apply).session(session).header("X-Canai-Token", "wrong")
+        .contentType("application/json").content(batch)).andExpect(status().isForbidden());
+    settings.knowledgeEnabled(board, false);
+    mvc.perform(post(apply).session(session).header("X-Canai-Token", token)
+        .contentType("application/json").content(batch)).andExpect(status().isConflict());
+    settings.knowledgeEnabled(board, true);
+    mvc.perform(post(apply).session(session).header("X-Canai-Token", token)
+        .contentType("application/json").content(batch.replace("Testing", "Missing")))
+        .andExpect(content().json("[{\"applied\":false}]"));
+    assertThat(reviews.pending()).hasSize(1);
+    assertThat(knowledge.lessonsForBoard(board).display()).isEmpty();
+    mvc.perform(post(apply).session(session).header("X-Canai-Token", token)
+        .contentType("application/json").content(batch))
+        .andExpect(content().json("[{\"applied\":true}]"));
+    catalog.refresh();
+    assertThat(catalog.getMemories()).isEmpty();
+    assertThat(reviews.pending()).isEmpty();
+    assertThat(knowledge.lessonsForBoard(board).display()).singleElement().satisfies(lesson -> {
+      assertThat(lesson.content()).isEqualTo("Delay the earlier request.");
+      assertThat(lesson.categories()).containsExactly("Testing");
+    });
+    mvc.perform(get(path + "/history")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Accepted as Lesson")))
+        .andExpect(content().string(containsString("Original hint")))
+        .andExpect(content().string(containsString("Delay the earlier request.")));
+  }
+
+  @Test
   void shortensOnlySavedEligibleEntriesWithTheDesignEngine(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
       @Autowired BoardSettingsManager settings, @Autowired ObjectMapper json) throws Exception {
@@ -717,6 +765,7 @@ class MemoryControllerTest {
     memories.forBoard(board).saveMemory(saved);
     final List<UUID> proposals = suggestions.submitAll(List.of(
         new MemoryProposal.Create("notes.md", List.of("UI"), "One-off note."),
+        new MemoryProposal.Create("refresh.md", List.of("Testing"), "Refresh tip."),
         new MemoryProposal.Update("filters.md", List.of("UX"), List.of("UI"),
             "Proposed <filter> rule.")), origin);
     final UUID reject = proposals.getFirst();
@@ -728,12 +777,23 @@ class MemoryControllerTest {
     final String token = FormToken.forSession(session);
     final String html = mvc.perform(get(detail).session(session)).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
-    assertThat(html).contains("Knowledge reviewed 0/2", "One-off note.", "Existing text.",
+    assertThat(html).contains("Knowledge reviewed 0/3", "One-off note.", "Existing text.",
+        "formaction=\"" + actions + proposals.get(1) + "/lesson\"", "Accept as Lesson",
         "Proposed &lt;filter&gt; rule.", "Change category to UX", "knowledge-body-" + reject,
         "knowledge-body-" + accept, "value=\"REPLACE\" selected=\"selected\"",
         "action=\"" + actions + accept + "/accept\"", "name=\"ticket\"",
         "data-rewrite-url=\"" + actions + accept + "/rewrite\"", "Rewrite to fact")
         .containsPattern("<textarea[^>]*>\\s*Proposed &lt;filter&gt; rule\\.</textarea>");
+    final String lesson = actions + proposals.get(1) + "/lesson";
+    mvc.perform(post(lesson).session(session).header("X-Canai-Form", "1")
+        .param("token", token).param("ticket", "CA-261217-ABC234").param("body", "Draft"))
+        .andExpect(status().isConflict());
+    mvc.perform(post(lesson).session(session).param("token", token)
+        .param("ticket", test.id().value()).param("body", "Review stale responses."))
+        .andExpect(redirectedUrl(detail + "#memory-proposals"));
+    assertThat(memories.forBoard(board).find("refresh.md")).isEmpty();
+    assertThat(memories.lessonsForBoard(board).display()).extracting(LessonDbo::content)
+        .containsExactly("Review stale responses.");
     doReturn(true).when(harness).enabled();
     doReturn(completed("Keep filters.")).when(harness).start(any());
     mvc.perform(post(actions + accept + "/rewrite").session(session)
@@ -757,12 +817,12 @@ class MemoryControllerTest {
         .andExpect(redirectedUrl(detail + "#memory-proposals"));
     mvc.perform(get("/r/review/")).andExpect(status().isOk())
         .andExpect(content().string(containsString(">Knowledge (1)</a>")))
-        .andExpect(content().string(containsString("Knowledge reviewed 1/2")));
+        .andExpect(content().string(containsString("Knowledge reviewed 2/3")));
     mvc.perform(post(actions + reject + "/reject").session(session)
         .param("token", token).param("ticket", test.id().value()))
         .andExpect(redirectedUrl(detail + "#memory-proposals"));
     mvc.perform(get(detail))
-        .andExpect(content().string(containsString("Knowledge reviewed 2/2")));
+        .andExpect(content().string(containsString("Knowledge reviewed 3/3")));
     assertThat(memories.forBoard(board).find("notes.md")).isEmpty();
     assertThat(memories.forBoard(board).find("filters.md").orElseThrow().memory())
         .isEqualTo("Edited rule.");

@@ -48,7 +48,7 @@ record CatalogLoader(MemoryFiles products, MemorySuggestionFiles suggestions) {
     // The decision receipt can lag behind the product write. Compare resolved categories.
     final Map<Path, MemoryDbo> visible = new HashMap<>(loaded.memories());
     reviews.pending().stream().flatMap(item -> item.publication().stream())
-        .filter(item -> !item.revision().equals(item.result().revision()))
+        .filter(item -> !item.asLesson() && !item.revision().equals(item.result().revision()))
         .map(Publication::result)
         .forEach(item -> visible.remove(products.path(item.memoryId()), item));
     return visible.size() == entries.size() ? loaded
