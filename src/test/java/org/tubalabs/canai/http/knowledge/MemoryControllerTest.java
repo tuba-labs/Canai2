@@ -18,10 +18,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -226,6 +229,120 @@ class MemoryControllerTest {
     assertThat(changed.memory()).isEqualTo("Reviewed");
     assertThat(changed.category()).containsExactly("Navigation");
     assertThat(reviews.history()).hasSize(3);
+  }
+
+  @Test
+  void shortensOnlySavedEligibleEntriesWithTheDesignEngine(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired BoardSettingsManager settings, @Autowired ObjectMapper json) throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final BoardBaseDbo board = register(boards, "summaries");
+    final EngineChoice engine = new EngineChoice("codex", null, null);
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+        .suggestedDesignEngine(Optional.of(engine)).build());
+    final MemoryService products = knowledge.forBoard(board);
+    final MemoryDbo item = products.createProduct("Keep active filters when the board refreshes",
+        List.of("Board"), "Keep the chosen category and search text across refreshes.");
+    final MemoryDbo forced = products.createProduct("Forced", List.of("Board"), "Pinned");
+    products.saveReviewed(forced.toBuilder().forceFact(true).build(), forced.revision());
+    knowledge.suggestionsForBoard(board).submit(new MemoryProposal.Create("pending.md",
+        List.of("Board"), "Pending"), Optional.empty());
+    final LessonDbo lesson = knowledge.lessonsForBoard(board).create("Time test runs",
+        "Use a manual clock", List.of("Tests"), Optional.empty());
+    final String path = "/r/summaries/knowledge";
+    final String url = path + "/summaries";
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    for (final String suffix : List.of("", "/entries", "/lessons")) {
+      final String html = mvc.perform(get(path + suffix).session(session))
+          .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(
+              StandardCharsets.UTF_8);
+      assertThat(html).contains("Shorten summaries", "id=\"summary-template\"", "data-url=\"" + url,
+          "fresh usage statistics and generality ratings", "usage history are retained");
+    }
+    final String scope = mvc.perform(post(url).session(session).header("X-Canai-Token", token))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    final JsonNode entries = json.readTree(scope).required("entries");
+    assertThat(entries.size()).isEqualTo(2);
+    assertThat(entries.get(0).required("id").asText()).isEqualTo(item.entryId().toString());
+    assertThat(entries.get(1).required("id").asText()).isEqualTo(lesson.entryId().toString());
+    final String entry = entries.get(0).toString();
+    doReturn(true).when(harness).enabled();
+    doReturn(answer("{\"summary\":\"Keep board filters on refresh\"}")).when(harness).start(any());
+    mvc.perform(post(url + "/suggest").session(session).header("X-Canai-Token", "wrong")
+        .contentType("application/json").content(entry)).andExpect(status().isForbidden());
+    mvc.perform(post(url + "/suggest").session(session).header("X-Canai-Token", token)
+        .contentType("application/json").content(entry)).andExpect(status().isOk())
+        .andExpect(content().json("{\"summary\":\"Keep board filters on refresh\"}"));
+    assertThat(products.find(item.entryId())).contains(item);
+    final String batch = """
+        [{"entry":%s,"summary":"Keep board filters on refresh","accepted":true},
+         {"entry":%s,"summary":"Timing","accepted":false}]
+        """.formatted(entry, entries.get(1));
+    settings.knowledgeEnabled(board, false);
+    final String disabled = mvc.perform(get(path)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(disabled).doesNotContain("shorten-summaries");
+    for (final String route : List.of("", "/suggest", "/apply")) {
+      mvc.perform(post(url + route).session(session).header("X-Canai-Token", token)
+          .contentType("application/json").content(route.equals("/apply") ? batch : entry))
+          .andExpect(status().isConflict());
+    }
+    assertThat(products.find(item.entryId())).contains(item);
+    settings.knowledgeEnabled(board, true);
+    mvc.perform(post(url + "/apply").session(session).header("X-Canai-Token", token)
+        .contentType("application/json").content(batch)).andExpect(status().isOk())
+        .andExpect(content().json("[{\"changed\":true},{\"changed\":false}]"));
+    assertThat(products.find(item.entryId())).contains(item.toBuilder()
+        .memorySummary("Keep board filters on refresh").build());
+    assertThat(knowledge.lessonsForBoard(board).find(lesson.entryId())).contains(lesson);
+    mvc.perform(post(url + "/suggest").session(session).header("X-Canai-Token", token)
+        .contentType("application/json").content(entry)).andExpect(status().isConflict());
+    final ArgumentCaptor<HarnessRequest> request = ArgumentCaptor.forClass(HarnessRequest.class);
+    verify(harness).start(request.capture());
+    assertThat(request.getValue().choice()).isEqualTo(engine);
+    assertThat(request.getValue().operation()).isEqualTo(HarnessRequest.Operation.TEXT_ONLY);
+    assertThat(request.getValue().prompt()).contains(item.memory(), item.memorySummary(),
+        "summary-v1").doesNotContain("Pinned", lesson.content());
+  }
+
+  @Test
+  void reportsSkippedSummariesWithoutBlockingAnAcceptedLesson(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired ObjectMapper json) throws Exception {
+    final BoardBaseDbo board = register(boards, "summary-changes");
+    final MemoryService products = knowledge.forBoard(board);
+    final List<String> category = List.of("Tests");
+    final MemoryDbo forced = products.createProduct("A summary", category, "Pinned");
+    final MemoryDbo removed = products.createProduct("B summary", category, "Deleted");
+    final MemoryDbo edited = products.createProduct("C summary", category, "Current");
+    final LessonService lessons = knowledge.lessonsForBoard(board);
+    final LessonDbo lesson = lessons.create("Time test runs", "Use a clock", category,
+        Optional.empty());
+    final String url = "/r/summary-changes/knowledge/summaries";
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    final String scope = mvc.perform(post(url).session(session).header("X-Canai-Token", token))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    final List<Map<String, Object>> decisions = new ArrayList<>();
+    for (final JsonNode entry : json.readTree(scope).required("entries")) {
+      decisions.add(Map.of("entry", entry, "accepted", true, "summary", "Timing"));
+    }
+    products.saveReviewed(forced.toBuilder().forceFact(true).build(), forced.revision());
+    products.deleteMemory(removed);
+    products.rename(edited.entryId(), "Newer");
+    final String response = mvc.perform(post(url + "/apply").session(session)
+        .header("X-Canai-Token", token).contentType("application/json")
+        .content(json.writeValueAsBytes(decisions))).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(response).containsSubsequence("Force fact", "deleted", "changed. Review",
+        "\"changed\":true");
+    assertThat(products.find(forced.entryId()))
+        .contains(forced.toBuilder().forceFact(true).build());
+    assertThat(products.find(removed.entryId())).isEmpty();
+    assertThat(products.find(edited.entryId())).contains(edited.toBuilder()
+        .memorySummary("Newer").build());
+    assertThat(lessons.find(lesson.entryId()).orElseThrow().summary()).isEqualTo("Timing");
   }
 
   @Test

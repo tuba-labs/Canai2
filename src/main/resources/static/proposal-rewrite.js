@@ -89,23 +89,25 @@ export function rewriteSelection(queue, rows, category, opener, stage, decisions
   openDialog(dialog, { opener, focus: instruction });
 }
 
-function rewriteProgress(trigger, count) {
+export function rewriteProgress(trigger, count, summaries = false) {
   const content = document.createElement("div");
   const status = document.createElement("strong");
   status.setAttribute("role", "status");
   const bar = document.createElement("progress");
   bar.max = 100;
-  bar.setAttribute("aria-label", "Proposals rewritten");
+  bar.setAttribute("aria-label", summaries ? "Summaries reviewed" : "Proposals rewritten");
   const stop = document.createElement("button");
   stop.className = "secondary-action";
-  stop.textContent = "Stop after this proposal";
+  const item = summaries ? "entry" : "proposal";
+  stop.textContent = "Stop after this " + item;
   stop.hidden = count === 1;
   stop.onclick = () => {
     disableFor(stop, "A stop has already been requested.");
-    stop.textContent = "Stopping after this proposal…";
+    stop.textContent = "Stopping after this " + item + "…";
   };
   content.append(status, bar, stop);
-  return { ...beginModal("Rewriting proposals…", trigger, content), stopped: () => stop.disabled };
+  const title = summaries ? "Shortening summaries…" : "Rewriting proposals…";
+  return { ...beginModal(title, trigger, content), stopped: () => stop.disabled };
 }
 
 function comparison(tr, row, refresh) {
@@ -171,7 +173,7 @@ function comparison(tr, row, refresh) {
 }
 
 // Match the longest sequence of unchanged words. Bound the matrix for long references.
-function highlight(original, preview, before, after) {
+export function highlight(original, preview, before, after) {
   const tokens = text => text.match(/[\p{L}\p{M}\p{N}]+|[^\s]/gu) ?? [];
   const a = tokens(before);
   const b = tokens(after);

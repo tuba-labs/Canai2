@@ -91,6 +91,13 @@ public final class LessonService {
     }
   }
 
+  LessonDbo rename(LessonDbo current, String summary) throws IOException {
+    final LessonDbo changed = current.toBuilder().summary(summary).revision(UUID.randomUUID())
+        .build();
+    save(changed, false);
+    return changed;
+  }
+
   public void delete(UUID id) throws IOException {
     synchronized (catalog) {
       save(find(id).orElseThrow(), true);

@@ -142,6 +142,7 @@ public final class ResponseContract {
         case CODE_HEALTH -> PromptReply.Health.class;
         case DREAMING -> PromptReply.Dream.class;
         case FACT -> PromptReply.Fact.class;
+        case SUMMARY -> PromptReply.Summary.class;
         case KNOWLEDGE_AUDIT -> PromptReply.Audit.class;
         case PRODUCT_DISCOVERY -> PromptReply.Products.class;
         case CATEGORY -> PromptReply.Category.class;

@@ -45,6 +45,7 @@ public final class PromptVariables {
       case REPAIR -> List.of("blocker");
       case CODE_HEALTH, DREAMING, DREAM_UPDATE -> List.of("dreamEvidence", "maxFactCharacters");
       case FACT_REWRITE -> List.of("entryText", "maxFactCharacters");
+      case SUMMARY_REWRITE -> List.of("summaryEntry");
       case KNOWLEDGE_AUDIT -> List.of("auditEntries", "maxFactCharacters");
       case COMMON_INSTRUCTIONS -> Stream.concat(Stream.of(WARMED, "boardKnowledge"),
           TICKET_VARIABLES.stream()).toList();
