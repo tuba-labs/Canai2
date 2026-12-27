@@ -20,6 +20,8 @@ import org.tubalabs.canai.app.board.registration.BoardLookup;
 import org.tubalabs.canai.app.mcp.McpUsage;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.ticket.execution.TestingOperations;
+import org.tubalabs.canai.integration.ai.HarnessInteraction;
+import org.tubalabs.canai.integration.ai.codex.CodexInteraction;
 
 @Component
 @ConditionalOnProperty(name = "canai.agent.pid")
@@ -63,6 +65,19 @@ public class AgentBoard implements AgentBoardMBean {
       return "NOT_AUTHORIZED";
     } catch (final IOException unavailable) {
       return "UNAVAILABLE";
+    }
+  }
+
+  @ManagedOperation
+  @Override
+  public String interact(String request) {
+    final Optional<RestartAdmission.Permit> permit = admission.read();
+    if (permit.isEmpty()) {
+      return "";
+    }
+    try (final RestartAdmission.Permit ignored = permit.orElseThrow()) {
+      return AgentJson.encode(CodexInteraction.respond(
+          AgentJson.decode(request, HarnessInteraction.Input.class)));
     }
   }
 

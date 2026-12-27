@@ -120,6 +120,18 @@ sharing notice before publication. See [Board configuration](docs/board-configur
 for one-time migration, local review and interrupted save recovery.
 Recover divergent board history manually, preserving both histories. Never force push.
 
+## Agent service
+
+- Keep the long-lived agent a passthrough for every invocation. It owns process
+  lifetime, transport and buffering across handovers. Forward requests, events
+  and replies unchanged. Resource leases and optional test timing remain local.
+- Canai owns invocation settings, validation, approval policy and workflow decisions.
+  Keep new tools, event types and approval types in Canai. They must work through
+  the existing relay without adding a feature check or requiring an agent upgrade.
+- When an older agent lacks an optional capability, keep supported work available.
+  For example, allow read-only chat while withholding commands that need approval.
+  Never infer consent, relax the sandbox or expose private replies.
+
 ## Board MCP
 
 - Require every mandatory AI decision and deliverable in the final response schema.

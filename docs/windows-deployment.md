@@ -202,12 +202,16 @@ lock. Standalone application starts retain in-process execution.
 Open **App settings → Board defaults → Agent service**. This is available for both
 **Begin manual test** hook installations and board-managed testing deployments.
 A standalone process has no separate agent. **Agent outdated** means the running
-service lacks support for execution requests, board tool forwarding, interactive
-MCP approvals or [one-time shell commands](investigation-exports.md#one-time-shell-commands).
-If only approvals are missing, ticket work can continue. Upgrade
-the agent before retrying investigation chat. The agent holds the live Codex
-connection and relays permission requests after launch. Older versions also
-save raw replies that can contain private download links.
+service lacks execution requests, board tool forwarding or private chat support.
+Versions that save raw replies can expose private download links. Canai blocks
+new investigation chats on those versions while ticket work can continue.
+
+Agents with private chat and MCP approvals can run read-only investigations
+even if they lack [one-time shell commands](investigation-exports.md#one-time-shell-commands).
+Commands requiring extra access stay blocked. Upgrade once to enable the relay.
+Canai supplies the session settings and handles provider requests. The agent keeps
+the live connection and pending state in memory through application handovers.
+Additional approval types can use this relay on a normal Canai deployment.
 
 For an unavailable process or a failed capability check, inspect the service
 logs and the local JMX connection.

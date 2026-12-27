@@ -165,6 +165,10 @@ public record HarnessRequest(
       return false;
     }
 
+    default Optional<HarnessInteraction> interaction() {
+      return Optional.empty();
+    }
+
     default void approvals(List<ToolApproval> pending, ToolApproval.Decision decision) {
     }
 

@@ -13,6 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.ForkUnavailableException;
+import org.tubalabs.canai.integration.ai.HarnessInteraction;
 import org.tubalabs.canai.integration.ai.HarnessMedia;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Operation;
@@ -32,7 +33,8 @@ final class CodexServer {
   private volatile boolean cancelled;
   private boolean submitted;
   private CodexSteering steering;
-  private CodexApprovals approvals;
+  private final Optional<HarnessInteraction> interaction;
+  private CodexExchange exchange;
 
   CodexServer(Process process, ObjectMapper json, HarnessRequest request,
       CodexTurnUsage usage, Optional<CodexMedia> media, CodexProgress progress) {
@@ -42,6 +44,9 @@ final class CodexServer {
     rpc = new CodexStdio(process, json, request.media().map(HarnessMedia::maxBytes).orElse(0));
     this.request = request;
     this.usage = usage;
+    interaction = request.responseText().filter(ignored -> request.interactiveMcp())
+        .map(listener -> listener.interaction()
+            .orElseGet(() -> CodexInteraction.local(listener, request.interactiveCommands())));
   }
 
   boolean submitted() {
@@ -51,10 +56,7 @@ final class CodexServer {
   Optional<HarnessResult> run(BufferedWriter log) throws IOException {
     final ObjectNode init = json.createObjectNode();
     init.putObject("clientInfo").put("name", "canai").put("version", "1");
-    if (request.interactiveMcp()) {
-      // Codex requires this opt-in before accepting a granular approval policy.
-      init.putObject("capabilities").put("experimentalApi", true);
-    }
+    interaction.ifPresent(value -> init.set("capabilities", value.setup().capabilities()));
     send(1, "initialize", init);
     if (reply(1).isEmpty()) {
       return Optional.empty();
@@ -94,13 +96,13 @@ final class CodexServer {
       throws IOException {
     final CodexServerTurn current = new CodexServerTurn(thread, id, request, rpc.reader(),
         usage, media, progress);
-    final CodexApprovals pending = request.interactiveMcp()
-        ? new CodexApprovals(rpc, request.responseText().orElseThrow(), thread, id) : null;
+    final CodexExchange pending = interaction
+        .map(value -> new CodexExchange(rpc, value, thread, id)).orElse(null);
     synchronized (this) {
       if (cancelled) {
         throw new CancellationException();
       }
-      approvals = pending;
+      exchange = pending;
     }
     try (pending) {
       return events(log, id, input, current, pending);
@@ -108,7 +110,7 @@ final class CodexServer {
   }
 
   private Optional<HarnessResult> events(BufferedWriter log, String id, CodexSteering input,
-      CodexServerTurn current, CodexApprovals pending) throws IOException {
+      CodexServerTurn current, CodexExchange pending) throws IOException {
     while (true) {
       final JsonNode event = rpc.next(pending);
       if (pending != null) {
@@ -147,12 +149,8 @@ final class CodexServer {
     final ObjectNode params = json.createObjectNode().put("approvalPolicy",
         implementation() ? "on-request" : "never")
         .put("cwd", request.workspace().toAbsolutePath().toString());
-    if (request.interactiveMcp()) {
-      final boolean commands = request.interactiveCommands();
-      params.put("approvalsReviewer", "user");
-      params.putObject("approvalPolicy").putObject("granular")
-          .put("sandbox_approval", commands).put("rules", commands).put("skill_approval", false)
-          .put("request_permissions", false).put("mcp_elicitations", true);
+    if (interaction.isPresent()) {
+      params.setAll(interaction.orElseThrow().setup().settings());
     } else if (implementation()) {
       params.put("approvalsReviewer", "auto_review");
     }
@@ -209,11 +207,12 @@ final class CodexServer {
   }
 
   private boolean readOnlyPolicy(JsonNode result) {
-    if (!request.interactiveMcp()) {
+    if (interaction.isEmpty()) {
       return "never".equals(result.path("approvalPolicy").textValue());
     }
-    return "user".equals(result.path("approvalsReviewer").textValue())
-        && settings().get("approvalPolicy").equals(result.path("approvalPolicy"));
+    final ObjectNode expected = interaction.orElseThrow().setup().settings();
+    return expected.path("approvalsReviewer").equals(result.path("approvalsReviewer"))
+        && expected.path("approvalPolicy").equals(result.path("approvalPolicy"));
   }
 
   private Optional<JsonNode> reply(int id) throws IOException {
@@ -256,8 +255,8 @@ final class CodexServer {
 
   synchronized void cancel() {
     cancelled = true;
-    if (approvals != null) {
-      approvals.close();
+    if (exchange != null) {
+      exchange.close();
     }
     if (turn != null) {
       interruptTurn();

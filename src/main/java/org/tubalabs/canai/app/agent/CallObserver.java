@@ -7,6 +7,7 @@ import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessSteering;
 import org.tubalabs.canai.integration.ai.HarnessSteering.Delivery;
+import org.tubalabs.canai.integration.ai.ToolApproval;
 
 final class CallObserver {
   private final AgentClient client;
@@ -37,7 +38,8 @@ final class CallObserver {
         CallEvents.Update.class);
     request.responseText().filter(HarnessRequest.ResponseText::interactiveMcp)
         .ifPresent(listener -> listener.approvals(
-            update.approvals() == null ? List.of() : update.approvals(),
+            update.approvals() == null ? List.of() : update.approvals().stream()
+                .map(value -> AgentJson.convert(value, ToolApproval.class)).toList(),
             (key, allow) -> api.decideMcp(client.owner(), id, key.toString(), allow)));
     if (!connected && run.listening()) {
       connected = true;

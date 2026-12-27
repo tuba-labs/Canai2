@@ -1,16 +1,21 @@
 package org.tubalabs.canai.app.agent;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import lombok.RequiredArgsConstructor;
+import org.tubalabs.canai.integration.ai.HarnessInteraction;
 import org.tubalabs.canai.integration.ai.HarnessMedia;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
@@ -23,9 +28,10 @@ final class CallEvents implements HarnessRequest.ResponseText, HarnessMedia {
   private final int limit;
   private final SteeringChannel steering;
   private final boolean interactive;
-  private final boolean commands;
+  private final Optional<HarnessInteraction.Setup> setup;
+  private final UnaryOperator<String> interact;
   private final Set<UUID> decided = new HashSet<>();
-  private List<ToolApproval> approvals = List.of();
+  private final Map<UUID, JsonNode> approvals = new LinkedHashMap<>();
   private ToolApproval.Decision decision;
   private final List<String> formats = new ArrayList<>();
   private final List<byte[]> files = new ArrayList<>();
@@ -37,7 +43,7 @@ final class CallEvents implements HarnessRequest.ResponseText, HarnessMedia {
 
   record Update(String key, String text, int next, Optional<HarnessProgress> progress,
                 List<String> formats, @JsonInclude(JsonInclude.Include.NON_EMPTY)
-                List<ToolApproval> approvals) {
+                List<JsonNode> approvals) {
   }
 
   @Override
@@ -46,24 +52,33 @@ final class CallEvents implements HarnessRequest.ResponseText, HarnessMedia {
   }
 
   @Override
-  public boolean interactiveCommands() {
-    return commands;
+  public Optional<HarnessInteraction> interaction() {
+    return setup.map(options -> new HarnessInteraction(options,
+        input -> AgentJson.decode(interact.apply(AgentJson.encode(input)),
+            HarnessInteraction.Output.class), this::publish));
   }
 
   @Override
-  public synchronized void approvals(List<ToolApproval> pending, ToolApproval.Decision handler) {
-    approvals = pending.stream().filter(item -> !decided.contains(item.id())).toList();
+  public void approvals(List<ToolApproval> pending, ToolApproval.Decision handler) {
+    final Map<UUID, JsonNode> prompts = new LinkedHashMap<>();
+    pending.forEach(item -> prompts.put(item.id(), AgentJson.tree(item)));
+    publish(prompts, handler);
+  }
+
+  private synchronized void publish(Map<UUID, JsonNode> pending, ToolApproval.Decision handler) {
+    approvals.clear();
+    approvals.putAll(pending);
+    approvals.keySet().removeAll(decided);
     decision = handler;
   }
 
   boolean decide(UUID id, boolean allow) {
     final ToolApproval.Decision handler;
     synchronized (this) {
-      if (approvals.stream().noneMatch(item -> item.id().equals(id))) {
+      if (approvals.remove(id) == null) {
         return false;
       }
       decided.add(id);
-      approvals = approvals.stream().filter(item -> !item.id().equals(id)).toList();
       handler = decision;
     }
     return handler != null && handler.respond(id, allow);
@@ -86,7 +101,7 @@ final class CallEvents implements HarnessRequest.ResponseText, HarnessMedia {
   synchronized Update read(int offset) {
     final int start = Math.clamp(offset - base, 0, preview.length());
     final Update update = new Update(key, preview.substring(start), base + preview.length(),
-        Optional.ofNullable(progress), List.copyOf(formats), approvals);
+        Optional.ofNullable(progress), List.copyOf(formats), List.copyOf(approvals.values()));
     progress = null;
     return update;
   }

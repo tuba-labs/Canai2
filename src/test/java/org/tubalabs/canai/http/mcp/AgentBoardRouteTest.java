@@ -8,6 +8,7 @@ import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import io.modelcontextprotocol.spec.McpSchema.CallToolRequest;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import java.io.IOException;
@@ -39,6 +40,12 @@ import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess.Origin;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess.Scope;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.mcp.McpUsage;
+import org.tubalabs.canai.app.restart.RestartAdmission;
+import org.tubalabs.canai.app.ticket.execution.TestingOperations;
+import org.tubalabs.canai.integration.ai.HarnessInteraction.Input;
+import org.tubalabs.canai.integration.ai.HarnessInteraction.Output;
+import org.tubalabs.canai.integration.ai.codex.CodexInteraction;
 
 @Timeout(10)
 class AgentBoardRouteTest {
@@ -64,6 +71,58 @@ class AgentBoardRouteTest {
   void close() {
     route.close();
     run.close();
+  }
+
+  @Test
+  void newOwnerCanDecideAPendingCommandWithoutWideningAccess() throws Exception {
+    route.bind(new BoardCallbackLink(() -> new LocalJmx<>(stale, application())));
+    final JsonNode event = AgentJson.decode("""
+        {"method":"item/commandExecution/requestApproval","id":22,
+         "params":{"threadId":"chat","turnId":"turn","itemId":"run","cwd":"/work",
+                   "command":"run --check","reason":"Verify","_meta":{"secret":"private"}}}
+        """, JsonNode.class);
+    final Output question = interact(CodexInteraction.setup(true).initial(), event, null, false);
+    assertThat(question.reply()).isEmpty();
+    assertThat(question.prompts()).hasSize(1);
+    assertThat(AgentJson.encode(question.prompts())).contains("run --check")
+        .doesNotContain("private");
+    final UUID id = question.prompts().keySet().iterator().next();
+
+    route.bind(new BoardCallbackLink(() -> new LocalJmx<>(fresh, application())));
+    final Output decision = interact(question.state(), null, id, true);
+    assertThat(decision.prompts()).isEmpty();
+    assertThat(decision.reply())
+        .isEqualTo(Map.of("id", 22, "result", Map.of("decision", "accept")));
+    assertThat(interact(decision.state(), null, id, true).reply()).isEmpty();
+    assertThat(interact(decision.state(), event, null, false).prompts()).isEmpty();
+    final Output disabled = interact(CodexInteraction.setup(false).initial(), event, null, false);
+    assertThat(disabled.handled()).isFalse();
+    assertThat(disabled.prompts()).isEmpty();
+  }
+
+  private AgentBoard application() {
+    return new AgentBoard(new RestartAdmission(), key -> Optional.of(board), mock(BoardTools.class),
+        mock(McpUsage.class), mock(TestingOperations.class));
+  }
+
+  private Output interact(JsonNode state, JsonNode event, UUID decision, boolean allow) {
+    final Input input = new Input("chat", "turn", state, event, decision, allow);
+    return AgentJson.decode(route.interact(AgentJson.encode(input)), Output.class);
+  }
+
+  @Test
+  void onlyTheCurrentOwnerCanAnswerAnOpaqueProviderRequest() throws Exception {
+    final String input = "new provider event";
+    final String reply = "new provider reply";
+    when(first.interact(input)).thenAnswer(call -> {
+      route.bind(new BoardCallbackLink(() -> new LocalJmx<>(fresh, next)));
+      return "retired reply";
+    });
+    when(next.interact(input)).thenReturn(reply);
+    route.bind(new BoardCallbackLink(() -> new LocalJmx<>(stale, first)));
+    assertThat(route.interact(input)).isEqualTo(reply);
+    verify(first).interact(input);
+    verify(next).interact(input);
   }
 
   @Test

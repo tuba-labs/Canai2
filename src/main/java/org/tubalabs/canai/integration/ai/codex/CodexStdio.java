@@ -53,7 +53,7 @@ final class CodexStdio {
     return next(null);
   }
 
-  JsonNode next(CodexApprovals approvals) throws IOException {
+  JsonNode next(CodexExchange exchange) throws IOException {
     while (true) {
       final String line = input.readLine();
       if (line == null) {
@@ -76,7 +76,7 @@ final class CodexStdio {
       if (!message.has("id") || !message.has("method")) {
         return message;
       }
-      if (approvals != null && approvals.request(message)) {
+      if (exchange != null && exchange.request(message)) {
         continue;
       }
       write(Map.of("id", message.get("id"), "error",

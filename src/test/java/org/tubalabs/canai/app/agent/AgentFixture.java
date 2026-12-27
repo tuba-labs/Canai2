@@ -1,9 +1,12 @@
 package org.tubalabs.canai.app.agent;
 
 import static org.mockito.AdditionalAnswers.delegatesTo;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.lang.reflect.UndeclaredThrowableException;
 import java.nio.file.Files;
@@ -49,6 +52,19 @@ public final class AgentFixture {
     final AgentServiceMBean previous = mock(AgentServiceMBean.class, delegatesTo(service));
     doThrow(new UndeclaredThrowableException(new ReflectionException(
         new NoSuchMethodException("interactiveMcp")))).when(previous).interactiveMcp();
+    return connect(gate, settings, previous);
+  }
+
+  /** The deployed MCP-only service ignores additions to the invocation envelope. */
+  public AgentClient mcpOnly(RestartAdmission gate, BoardSettingsManager settings)
+      throws IOException {
+    final AgentServiceMBean previous = mock(AgentServiceMBean.class, delegatesTo(service));
+    doAnswer(call -> {
+      final ObjectNode input = AgentJson.decode(call.getArgument(1), ObjectNode.class);
+      input.remove(List.of("interaction", "interactiveCommands"));
+      return service.openCall(call.getArgument(0), AgentJson.encode(input), call.getArgument(2),
+          call.getArgument(3));
+    }).when(previous).openCall(anyString(), anyString(), anyString(), anyString());
     return connect(gate, settings, previous);
   }
 

@@ -326,7 +326,7 @@ class InvestigationControllerTest {
   }
 
   @Test
-  void explainsMissingChatSupportAndAcceptsOneDecisionAfterUpgrade(
+  void privateChatNeedsSafeStorageButMcpOnlyAgentsCanResumeAndApprove(
       @Autowired RestartAdmission admission, @Autowired BoardSettingsManager settings,
       @Autowired MockMvc mvc) throws Exception {
     final AgentFixture service = new AgentFixture(registration.resolve("agent"), harness);
@@ -340,12 +340,15 @@ class InvestigationControllerTest {
         .doesNotContain("run log");
     verify(harness, never()).start(any());
 
-    final AgentClient upgraded = service.connect(admission, settings);
+    final AgentClient upgraded = service.mcpOnly(admission, settings);
     when(harnesses.find("fixture")).thenReturn(Optional.of(service.remote(upgraded, harness)));
     room.retry(failed.revision());
     final Pending run = pending.poll(5, TimeUnit.SECONDS);
     assertThat(run).isNotNull();
     assertThat(run.request().interactiveMcp()).isTrue();
+    assertThat(run.request().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+    assertThat(run.request().interactiveCommands()).isFalse();
+    assertThat(run.request().responseText().orElseThrow().interaction()).isEmpty();
     final UUID key = UUID.randomUUID();
     final List<Boolean> decisions = new ArrayList<>();
     run.request().responseText().orElseThrow().approvals(
@@ -1870,8 +1873,9 @@ class InvestigationControllerTest {
     final Pending run = startManagedChat();
     assertThat(run.request().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
     assertThat(run.request().mcp()).isEmpty();
-    assertThat(run.request().interactiveCommands()).isTrue();
     final HarnessRequest.ResponseText listener = run.request().responseText().orElseThrow();
+    assertThat(listener.interaction().orElseThrow().setup().settings()
+        .at("/approvalPolicy/granular/sandbox_approval").booleanValue()).isTrue();
     final List<Boolean> decisions = new ArrayList<>();
     final MockHttpSession visitor = new MockHttpSession();
     final ToolApproval.Command command = new ToolApproval.Command(

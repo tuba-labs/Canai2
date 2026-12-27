@@ -167,7 +167,8 @@ class CodexServerRunTest {
   void onlyLiveConfirmationsCanReplyAndNoApprovalToolsStaySilent() throws Exception {
     final CodexStdio rpc = mock(CodexStdio.class);
     final HarnessRequest.ResponseText listener = mock(HarnessRequest.ResponseText.class);
-    final CodexApprovals pending = new CodexApprovals(rpc, listener, THREAD, "current");
+    final CodexExchange pending = new CodexExchange(rpc, CodexInteraction.local(listener, false),
+        THREAD, "current");
     final JsonNode started = json.readTree("""
         {"method":"item/started","params":{"threadId":"%s","turnId":"current",
         "item":{"type":"mcpToolCall","id":"sync","server":"notes","tool":"add"}}}

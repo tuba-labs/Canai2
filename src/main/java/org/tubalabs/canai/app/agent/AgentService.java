@@ -91,7 +91,7 @@ final class AgentService implements AgentServiceMBean {
     requireOwner(instance);
     try {
       return AgentJson.encode(runs.open(AgentJson.decode(request, CallRequest.class),
-          endpoint, credential));
+          endpoint, credential, route::interact));
     } catch (final ForkUnavailableException missing) {
       return "FORK_UNAVAILABLE";
     }
@@ -125,11 +125,6 @@ final class AgentService implements AgentServiceMBean {
 
   @Override
   public boolean interactiveMcp() {
-    return true;
-  }
-
-  @Override
-  public boolean commandApprovals() {
     return true;
   }
 

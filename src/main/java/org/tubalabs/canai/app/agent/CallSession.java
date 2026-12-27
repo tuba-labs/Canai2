@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 import org.tubalabs.canai.http.mcp.CallRelay;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.McpConnection;
@@ -18,10 +19,10 @@ final class CallSession {
   RunSnapshot result;
   boolean detached;
 
-  CallSession(CallRequest input, String endpoint, String token) {
+  CallSession(CallRequest input, String endpoint, String token, UnaryOperator<String> interact) {
     continuation = input.continuation();
     events = new CallEvents(input.mediaBytes(), steering, input.interactiveMcp(),
-        input.interactiveCommands());
+        input.interaction(), interact);
     final Optional<McpConnection> upstream = endpoint.isEmpty() ? Optional.empty()
         : Optional.of(new McpConnection(URI.create(endpoint), token, () -> {}));
     try {

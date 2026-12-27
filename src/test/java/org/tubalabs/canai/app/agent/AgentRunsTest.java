@@ -11,15 +11,20 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -35,6 +40,7 @@ import org.tubalabs.canai.app.ai.ResourceLeaseManager.Run;
 import org.tubalabs.canai.http.mcp.AgentBoardRoute;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.Harness;
+import org.tubalabs.canai.integration.ai.HarnessInteraction;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessRequest.Access;
@@ -61,6 +67,7 @@ class AgentRunsTest {
   private final EngineChoice choice = new EngineChoice("fixture", null, null);
   private final String board = "one";
   private final CountDownLatch drained = new CountDownLatch(1);
+  private final AgentBoardRoute route = mock(AgentBoardRoute.class);
   @TempDir
   Path root;
   private AgentRuns runs;
@@ -74,8 +81,7 @@ class AgentRunsTest {
     when(running.completion()).thenReturn(completion);
     when(running.progress()).thenReturn(OptionalInt.of(48));
     runs = open();
-    service = new AgentService(root, runs, new AgentResources(leases),
-        mock(AgentBoardRoute.class), drained);
+    service = new AgentService(root, runs, new AgentResources(leases), route, drained);
     service.bind("first", 1, 1);
   }
 
@@ -92,9 +98,45 @@ class AgentRunsTest {
   }
 
   @Test
+  void passesUnknownInteractionsThroughTheCurrentOwner() {
+    final ObjectNode state = JsonNodeFactory.instance.objectNode().put("version", 12);
+    final HarnessInteraction.Setup setup = new HarnessInteraction.Setup(
+        state.deepCopy(), state.deepCopy(),
+        Map.of("future/notification", new HarnessInteraction.Subscription(Set.of(), false)), state);
+    final CallRequest input = new CallRequest(request(id, Duration.ofMinutes(1)),
+        Optional.empty(), UUID.randomUUID(), 0, "restore", true, false, Optional.of(setup));
+    service.openCall("first", AgentJson.encode(input), "", "");
+    final ArgumentCaptor<HarnessRequest> started = ArgumentCaptor.forClass(HarnessRequest.class);
+    verify(harness).start(started.capture());
+    final HarnessInteraction channel = started.getValue().responseText().orElseThrow()
+        .interaction().orElseThrow();
+    assertThat(channel.setup()).isEqualTo(setup);
+    final JsonNode message = AgentJson.tree(Map.of("method", "future/request", "unknown", 42));
+    final HarnessInteraction.Input event = new HarnessInteraction.Input("thread", "turn",
+        channel.setup().initial(), message, null, false);
+    final UUID key = UUID.randomUUID();
+    final HarnessInteraction.Output result = new HarnessInteraction.Output(state,
+        Map.of(key, message), Map.of("future", "response"), true);
+    when(route.interact(AgentJson.encode(event))).thenReturn(AgentJson.encode(result));
+    assertThat(channel.exchange().apply(event)).isEqualTo(result);
+    channel.publish().accept(result.prompts(), (requestId, allow) -> requestId.equals(key));
+    final String run = id.toString();
+    service.detachCall("first", run);
+    service.bind("second", 2, 1);
+    service.resumeCall("second", run, "", "");
+    assertThat(AgentJson.decode(service.events("second", run, 0), CallEvents.Update.class)
+        .approvals()).containsExactly(message);
+    assertThatThrownBy(() -> service.decideMcp("first", run, key.toString(), true))
+        .isInstanceOf(IllegalStateException.class);
+    assertThat(service.decideMcp("second", run, key.toString(), true)).isTrue();
+    assertThat(service.decideMcp("second", run, key.toString(), true)).isFalse();
+    completion.complete(new HarnessResult("done", Optional.empty(), Optional.empty()));
+  }
+
+  @Test
   void managedPermissionsBelongToOneCallAndOwner() {
     final CallRequest input = new CallRequest(request(id, Duration.ofMinutes(1)),
-        Optional.empty(), UUID.randomUUID(), 0, "", true, false);
+        Optional.empty(), UUID.randomUUID(), 0, "", true, false, Optional.empty());
     final String run = id.toString();
     service.openCall("first", AgentJson.encode(input), "", "");
     final ArgumentCaptor<HarnessRequest> started = ArgumentCaptor.forClass(HarnessRequest.class);
@@ -107,7 +149,7 @@ class AgentRunsTest {
         (key, allow) -> key.equals(prompt.id()) && decisions.add(allow));
     final CallEvents.Update update = AgentJson.decode(service.events("first", run, 0),
         CallEvents.Update.class);
-    assertThat(update.approvals()).containsExactly(prompt);
+    assertThat(update.approvals()).containsExactly(AgentJson.tree(prompt));
     assertThatThrownBy(() -> service.decideMcp("other", run, prompt.id().toString(), true))
         .isInstanceOf(IllegalStateException.class);
     assertThat(service.decideMcp("first", run, prompt.id().toString(), false)).isTrue();

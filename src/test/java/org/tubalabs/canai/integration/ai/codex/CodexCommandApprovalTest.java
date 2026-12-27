@@ -7,7 +7,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -27,7 +26,8 @@ class CodexCommandApprovalTest {
   private final CodexStdio rpc = mock(CodexStdio.class);
   private final ResponseText listener = mock(ResponseText.class);
   private final UUID thread = UUID.randomUUID();
-  private final CodexApprovals pending = new CodexApprovals(rpc, listener, thread, "current");
+  private final CodexExchange pending = new CodexExchange(rpc,
+      CodexInteraction.local(listener, true), thread, "current");
   private final ObjectNode request = json.createObjectNode()
       .put("method", "item/commandExecution/requestApproval").put("id", "opaque-id");
   private final ObjectNode params = request.putObject("params").put("threadId", thread.toString())
@@ -36,7 +36,6 @@ class CodexCommandApprovalTest {
 
   @Test
   void arbitraryCommandUsesTheOriginalInvocationOnly() throws IOException {
-    when(listener.interactiveCommands()).thenReturn(true);
     params.putObject("_meta").put("token", "do not show");
     params.putArray("proposedExecpolicyAmendment").add("new-tool");
     assertThat(pending.request(request)).isTrue();
@@ -57,8 +56,9 @@ class CodexCommandApprovalTest {
 
   @Test
   void requiresOptInAndTheActiveThreadAndTurn() {
-    assertThat(pending.request(request)).isFalse();
-    when(listener.interactiveCommands()).thenReturn(true);
+    final CodexExchange disabled = new CodexExchange(rpc, CodexInteraction.local(listener, false),
+        thread, "current");
+    assertThat(disabled.request(request)).isFalse();
     params.put("turnId", "previous");
     assertThat(pending.request(request)).isFalse();
     params.put("turnId", "current").put("threadId", "different");
@@ -74,7 +74,6 @@ class CodexCommandApprovalTest {
   @ParameterizedTest
   @ValueSource(strings = {"command", "cwd", "reason", "itemId"})
   void changedInvocationUnderAPendingIdCannotBeApproved(String field) throws IOException {
-    when(listener.interactiveCommands()).thenReturn(true);
     assertThat(pending.request(request)).isTrue();
     final ArgumentCaptor<ToolApproval.Decision> handler = ArgumentCaptor.captor();
     final ArgumentCaptor<List<ToolApproval>> prompts = ArgumentCaptor.captor();
@@ -90,7 +89,6 @@ class CodexCommandApprovalTest {
   @ParameterizedTest
   @ValueSource(strings = {"withdrawn", "item", "stop"})
   void invalidatesOutstandingDecisions(String end) {
-    when(listener.interactiveCommands()).thenReturn(true);
     assertThat(pending.request(request)).isTrue();
     final ArgumentCaptor<ToolApproval.Decision> handler = ArgumentCaptor.captor();
     final ArgumentCaptor<List<ToolApproval>> prompts = ArgumentCaptor.captor();
@@ -127,7 +125,6 @@ class CodexCommandApprovalTest {
       "{\"kind\":\"writeStdin\"}", "{\"networkApprovalContext\":{\"host\":\"example.org\"}}",
       "{\"availableDecisions\":[\"acceptForSession\",\"cancel\"]}"})
   void neverOffersHiddenDetailsOrBroaderGrants(String fields) throws IOException {
-    when(listener.interactiveCommands()).thenReturn(true);
     params.setAll((ObjectNode) json.readTree(fields));
     assertThat(pending.request(request)).isTrue();
     assertThat(pending.request(request)).isTrue();

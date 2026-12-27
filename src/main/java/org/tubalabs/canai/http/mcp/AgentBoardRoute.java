@@ -47,14 +47,25 @@ public final class AgentBoardRoute implements ToolUsage, AutoCloseable {
     }
   }
 
+  public String interact(String input) {
+    final String result = current(api -> api.interact(input), () -> true);
+    if (result.isEmpty()) {
+      throw new IllegalStateException("No application available for provider interaction.");
+    }
+    return result;
+  }
+
+  private String current(Function<BoardCallback, String> operation, BooleanSupplier available) {
+    return await(api -> {
+      final String reply = operation.apply(api);
+      return api.link() == owner && api.link().active(api.board()) ? reply : "";
+    }, String::isEmpty, "", available, SHORT_WAIT);
+  }
+
   Optional<ListToolsResult> tools(Scope scope) {
     final String input = AgentJson.encode(new Discovery(scope.board(),
         scope.implementation().isPresent() && scope.run().filter(Run::available).isPresent()));
-    final String result = await(api -> {
-      final String reply = api.tools(input);
-      // A late answer from a retired connection must never become the live catalog.
-      return api.link() == owner && api.link().active(api.board()) ? reply : "";
-    }, String::isEmpty, "", () -> active(scope), SHORT_WAIT);
+    final String result = current(api -> api.tools(input), () -> active(scope));
     return result.startsWith("{") && active(scope)
         ? Optional.of(AgentJson.decode(result, ListToolsResult.class)) : Optional.empty();
   }

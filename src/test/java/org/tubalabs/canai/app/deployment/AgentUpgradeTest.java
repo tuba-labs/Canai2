@@ -38,8 +38,7 @@ class AgentUpgradeTest {
   @Test
   void checksInvestigationPermissionsSeparatelyFromTicketSupport() {
     when(client.canLaunch()).thenReturn(true);
-    when(client.supportsInteractiveMcp()).thenReturn(true);
-    when(client.supportsCommandApprovals()).thenReturn(false, true);
+    when(client.supportsInteractiveMcp()).thenReturn(false, true);
 
     final AgentUpgrade.Status limited = upgrade.status();
     assertThat(limited.label()).isEqualTo("Agent outdated");

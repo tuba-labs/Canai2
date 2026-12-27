@@ -15,6 +15,9 @@ public interface AgentBoardMBean {
 
   String tools(String request);
 
+  /** Pure transformation. The agent alone delivers the returned reply to the process. */
+  String interact(String request);
+
   String read(String request);
 
   /** An empty reply guarantees no operation started. Only that reply permits redispatch. */

@@ -21,6 +21,16 @@ record BoardCallback(BoardCallbackLink link, LocalJmx<AgentBoardMBean> board)
   }
 
   @Override
+  public String interact(String request) {
+    try {
+      return board.api().interact(request);
+    } catch (final UndeclaredThrowableException failure) {
+      disconnect(failure);
+      return "";
+    }
+  }
+
+  @Override
   public String read(String request) {
     try {
       return board.api().read(request);

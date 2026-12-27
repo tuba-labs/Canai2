@@ -11,6 +11,7 @@ import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.app.agent.RunSnapshot.State;
@@ -37,13 +38,14 @@ final class AgentRuns {
     return harnesses.find(id).filter(Harness::enabled).orElseThrow();
   }
 
-  synchronized RunSnapshot open(CallRequest input, String endpoint, String token) {
+  synchronized RunSnapshot open(CallRequest input, String endpoint, String token,
+      UnaryOperator<String> interact) {
     final RunSubmission submission = input.run();
     final UUID id = submission.id();
     if (draining || calls.containsKey(id) || active.containsKey(id) || store.reserved(id)) {
       throw new IllegalStateException("Unavailable invocation.");
     }
-    final CallSession call = new CallSession(input, endpoint, token);
+    final CallSession call = new CallSession(input, endpoint, token, interact);
     final RunReceiptDbo receipt = new RunReceiptDbo(id, "", "", "",
         Instant.now().plus(submission.timeout()));
     final ManagedRun run;

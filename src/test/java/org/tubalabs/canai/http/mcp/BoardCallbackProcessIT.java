@@ -63,6 +63,7 @@ class BoardCallbackProcessIT {
           {"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}
           """);
       assertTools(client.send(discover, HttpResponse.BodyHandlers.ofString()), "first");
+      assertThat(route.interact("opaque request")).isEqualTo("first opaque request");
       final HttpRequest read = request(connection, """
           {"jsonrpc":"2.0","id":1,"method":"tools/call",
            "params":{"name":"list_categories","arguments":{}}}
@@ -85,6 +86,7 @@ class BoardCallbackProcessIT {
         assertThat(pending).isNotDone();
         assertThat(listing).isNotDone();
         route.bind(replacement.process().pid());
+        assertThat(route.interact("opaque request")).isEqualTo("next opaque request");
         assertTools(listing.get(5, TimeUnit.SECONDS), "next");
         assertReply(pending.get(5, TimeUnit.SECONDS), "next");
       }
@@ -150,6 +152,11 @@ class BoardCallbackProcessIT {
           new StandardMBean(new Fixture(directory), AgentBoardMBean.class), new ObjectName(NAME));
       Files.createFile(directory.resolve("ready"));
       System.in.read();
+    }
+
+    @Override
+    public String interact(String request) {
+      return directory.getFileName() + " " + request;
     }
 
     @Override
