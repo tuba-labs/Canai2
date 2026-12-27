@@ -391,10 +391,12 @@ select **Publish on GitHub Pages** above the destinations and choose
 **Save publishing settings**. Each board needs its own opt-in.
 
 First publication, approval, rejection, resubmission and confirmed withdrawal
-are separate subscriptions. Each announcement leads with a short description,
-article title and status, plus the current iteration’s screenshots and YouTube
-link when available. Open the reply for the public report and permanent
-article link. Very long reports may be shortened to fit the destination.
+are separate subscriptions. Announcements include the article title and status,
+plus the current iteration’s screenshots and YouTube link when available.
+In Matrix, the first announcement for each article includes the public report
+and permanent article link in the same message. For later Matrix updates
+and for Slack and Discord announcements, open the reply for the report
+and article link. Very long reports may be shortened to fit the destination.
 Canai waits until Pages serves the announced revision or a newer one. Updates
 can reply to the original announcement. A confirmed missing original makes
 the next message the new conversation parent.

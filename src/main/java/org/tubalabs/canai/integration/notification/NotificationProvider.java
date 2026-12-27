@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.Builder;
+import org.tubalabs.canai.integration.notification.Notification.ReportPlacement;
 
 /**
  * Send a new message with bounded network timeouts. Keep authentication, escaping and
@@ -26,6 +27,11 @@ public interface NotificationProvider {
 
   default boolean replies() {
     return false;
+  }
+
+  /** Choose where to put the report before submitting the blog announcement. */
+  default ReportPlacement reportPlacement(Optional<String> parent) {
+    return ReportPlacement.REPLY;
   }
 
   /** Thread-only destinations can require the original conversation receipt. */

@@ -8,7 +8,15 @@ import lombok.Builder;
 @Builder(toBuilder = true)
 public record Notification(Event event, String title, String status, String excerpt,
                            Optional<URI> article, Optional<URI> screenshot,
-                           Optional<BlogPost> post, boolean bodyReply, Optional<URI> testUrl) {
+                           Optional<BlogPost> post, boolean bodyReply, Optional<URI> testUrl,
+                           Optional<ReportPlacement> reportPlacement) {
+  public Notification(Event event, String title, String status, String excerpt,
+      Optional<URI> article, Optional<URI> screenshot, Optional<BlogPost> post, boolean bodyReply,
+      Optional<URI> testUrl) {
+    this(event, title, status, excerpt, article, screenshot, post, bodyReply, testUrl,
+        Optional.empty());
+  }
+
   public Notification(Event event, String title, String status, String excerpt,
       Optional<URI> article, Optional<URI> screenshot, Optional<BlogPost> post, boolean bodyReply) {
     this(event, title, status, excerpt, article, screenshot, post, bodyReply, Optional.empty());
@@ -27,6 +35,10 @@ public record Notification(Event event, String title, String status, String exce
   public Optional<String> canaiLink() {
     return article.isEmpty() && excerpt.matches("(?i)https?://[a-z0-9._~:/#%\\[\\]-]{1,1024}")
         ? Optional.of(excerpt) : Optional.empty();
+  }
+
+  public enum ReportPlacement {
+    ANNOUNCEMENT, REPLY
   }
 
   public enum Event {

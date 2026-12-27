@@ -1,14 +1,13 @@
 package org.tubalabs.canai.integration.notification.matrix;
 
 import java.io.IOException;
-import java.net.URI;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import org.tubalabs.canai.integration.notification.BlogPost;
 import org.tubalabs.canai.integration.notification.DeliveryFeedback;
 import org.tubalabs.canai.integration.notification.Notification;
+import org.tubalabs.canai.integration.notification.Notification.ReportPlacement;
 import org.tubalabs.canai.integration.notification.NotificationProvider;
 import org.tubalabs.canai.integration.notification.matrix.MatrixClient.Preview;
 import org.tubalabs.canai.integration.notification.matrix.MatrixClient.Request;
@@ -33,6 +32,11 @@ final class MatrixProvider implements NotificationProvider {
   }
 
   @Override
+  public ReportPlacement reportPlacement(Optional<String> parent) {
+    return parent.isEmpty() ? ReportPlacement.ANNOUNCEMENT : ReportPlacement.REPLY;
+  }
+
+  @Override
   public boolean idempotent() {
     return true;
   }
@@ -46,11 +50,10 @@ final class MatrixProvider implements NotificationProvider {
 
   @Override
   public Result send(Access access, UUID key, Notification message, Optional<String> parent) {
-    final String body = body(message)
-        + message.testUrl().map(url -> "\nOpen test: " + url.toASCIIString()).orElse("");
-    final Optional<Preview> preview = message.post()
-        .filter(post -> !message.bodyReply() && post.imageCount() > 0)
-        .map(post -> preview(post, message.article().orElseThrow(), body));
+    final ReportPlacement placement = message.reportPlacement()
+        .orElseGet(() -> reportPlacement(parent));
+    final String body = MatrixMessage.body(message, placement);
+    final Optional<Preview> preview = MatrixMessage.preview(message, body);
     final Optional<MatrixRoute> route = MatrixRoute.parse(access);
     final Response response;
     if (route.isPresent()) {
@@ -66,33 +69,6 @@ final class MatrixProvider implements NotificationProvider {
           Optional.empty(), access.trustAllDevices(), preview));
     }
     return result(response, parent);
-  }
-
-  private static Preview preview(BlogPost post, URI article, String caption) {
-    final StringBuilder fallback = new StringBuilder(caption);
-    for (final String image : post.images()) {
-      fallback.append("\nScreenshot: ").append(article.resolve(image));
-    }
-    return new Preview(post, fallback.toString());
-  }
-
-  private static String body(Notification message) {
-    if (message.post().isEmpty()) {
-      return message.title() + " · " + message.status() + "\n" + message.excerpt()
-          + message.article().map(url -> "\n" + url).orElse("")
-          + message.screenshot().map(url -> "\nScreenshot: " + url).orElse("");
-    }
-    final BlogPost post = message.post().orElseThrow();
-    if (message.bodyReply()) {
-      final String text = post.body();
-      final String bounded = text.codePointCount(0, text.length()) <= 6000 ? text
-          : text.substring(0, text.offsetByCodePoints(0, 5999)) + "…";
-      return bounded + "\n\n" + message.article().orElseThrow();
-    }
-    final StringBuilder lead = new StringBuilder(message.excerpt()).append('\n')
-        .append(message.headline());
-    post.video().ifPresent(url -> lead.append("\nWatch on YouTube: ").append(url));
-    return lead.toString();
   }
 
   private static Result result(Response response, Optional<String> parent) {
