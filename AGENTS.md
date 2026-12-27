@@ -146,7 +146,8 @@ Recover divergent board history manually, preserving both histories. Never force
   connection to the Canai process and invoke `issue(boardId)` on
   `org.tubalabs.canai:type=BoardMcp`. Pass the returned two-hour credential only
   in the client environment. Never store it in a prompt, Git or a command line.
-- The four knowledge tools return approved Product knowledge and advisory Lessons.
+- The knowledge tools return approved Product knowledge, advisory Lessons and
+  their referenced files. Read files with `get_knowledge_attachment` at the entry's revision.
   `search_knowledge` defaults to 20 entries and caps larger requests at 50 per page.
   To continue, pass `nextOffset` as `offset` with the same revision and filters
   until `nextOffset` is absent.

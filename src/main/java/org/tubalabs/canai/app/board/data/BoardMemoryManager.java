@@ -18,6 +18,7 @@ import org.tubalabs.canai.app.restart.OwnershipAcquired;
 import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.board.CardTint;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
+import org.tubalabs.canai.board.knowledge.attachments.KnowledgeAttachments;
 import org.tubalabs.canai.board.memories.CategoryAliases;
 import org.tubalabs.canai.board.memories.InvestigationKnowledge;
 import org.tubalabs.canai.board.memories.LessonService;
@@ -111,6 +112,12 @@ public class BoardMemoryManager {
     return KnowledgeVersion.read(boards.boardCheckoutDirectory(board), revision);
   }
 
+  public KnowledgeAttachments attachments(BoardBaseDbo board) throws IOException {
+    final Catalog cached = opened.get(board);
+    return cached == null ? new KnowledgeAttachments(boards.boardCheckoutDirectory(board))
+        : cached.attachments();
+  }
+
   public InvestigationKnowledge investigation(BoardBaseDbo board) throws IOException {
     requireEnabled(board);
     final Catalog catalog = catalog(board);
@@ -137,7 +144,7 @@ public class BoardMemoryManager {
       new BoardDataImport(boards.sourceCheckoutDirectory(board), checkout).knowledge();
       final MemoryService products = MemoryService.products(checkout);
       catalog = new Catalog(products, new LessonService(checkout, products),
-          MemorySuggestionService.open(checkout, products));
+          MemorySuggestionService.open(checkout, products), new KnowledgeAttachments(checkout));
       services.put(checkout, catalog);
     }
     opened.put(board, catalog);
@@ -145,6 +152,6 @@ public class BoardMemoryManager {
   }
 
   private record Catalog(MemoryService products, LessonService lessons,
-                         MemorySuggestionService reviews) {
+                         MemorySuggestionService reviews, KnowledgeAttachments attachments) {
   }
 }

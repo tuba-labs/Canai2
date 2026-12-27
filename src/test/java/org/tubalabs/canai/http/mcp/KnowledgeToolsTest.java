@@ -72,7 +72,8 @@ class KnowledgeToolsTest {
       final Map<String, String> descriptions = client.listTools().tools().stream()
           .collect(Collectors.toMap(Tool::name, Tool::description));
       assertThat(descriptions.keySet()).containsExactlyInAnyOrder(
-          "get_product_knowledge", "get_lesson", "search_knowledge", "list_categories");
+          "get_product_knowledge", "get_lesson", "search_knowledge", "list_categories",
+          "get_knowledge_attachment");
       assertThat(descriptions.get("get_product_knowledge")).contains("approved Product knowledge",
           "product behaviour, requirements and their rationale");
       assertThat(descriptions.get("get_lesson")).contains("advisory Lesson",

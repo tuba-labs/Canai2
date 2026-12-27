@@ -46,6 +46,7 @@
 </th:block>
 
 <form th:fragment="editor" id="knowledge-editor" method="post" class="settings-editor knowledge-editor"
+      enctype="multipart/form-data"
       th:data-creating="${creating == true ? 'true' : null}"
       th:with="submitLabel=${advice ? 'Save lesson' : (creating ? 'Create entry' : 'Save entry')}"
       th:action="${advice} ? @{/r/{id}/knowledge/lessons/{key}/save(id=${board.id},key=${selected.entryId()})}
@@ -102,6 +103,30 @@
   </div>
   <th:block th:unless="${advice}">
     <div th:replace="~{fragments/knowledge :: text('Entry text', ${draft.body()}, ${draft.summary()}, '', ${field == 'body'}, ${draft.forceFact()})}"></div>
+  </th:block>
+  <div class="settings-row" th:if="${knowledgeDisabled != true or !#lists.isEmpty(files)}">
+    <span class="settings-label" id="knowledge-files-label">Attachments</span>
+    <div class="settings-control knowledge-files">
+      <th:block th:unless="${knowledgeDisabled == true}">
+        <input id="knowledge-files" type="file" multiple name="attachments"
+               aria-labelledby="knowledge-files-label" aria-describedby="knowledge-files-help">
+        <button type="button" class="secondary-action" data-add-files hidden
+                aria-describedby="knowledge-files-help">Attach files</button>
+        <p class="settings-note" id="knowledge-files-help">
+          Attach files up to 50 MiB each. References are inserted in the text.
+          Saved files are available through MCP. Removing a reference keeps earlier versions intact.
+        </p>
+      </th:block>
+      <ul aria-labelledby="knowledge-files-label">
+        <li th:each="file : ${files}" th:data-file="${file.id()}" th:data-size="${file.size()}">
+          <a download th:text="${file.name()}"
+             th:href="@{/r/{id}/knowledge/{kind}/{entry}/attachments/{key}(id=${board.id},kind=${advice ? 'lesson' : 'product'},entry=${file.entryId()},key=${file.id()})}"></a>
+        </li>
+      </ul>
+      <span class="settings-note" role="status"></span>
+    </div>
+  </div>
+  <th:block th:unless="${advice}">
     <div class="settings-row">
       <label class="settings-label" for="force-fact">Force fact</label>
       <div class="settings-control">

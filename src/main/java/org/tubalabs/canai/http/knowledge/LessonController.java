@@ -20,6 +20,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.board.knowledge.KnowledgeRequest.Kind;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.board.memories.LessonService;
 import org.tubalabs.canai.board.memories.MemoryService;
@@ -47,7 +48,8 @@ class LessonController {
       @RequestParam("token") String token, @RequestParam("revision") UUID revision,
       @ModelAttribute KnowledgeFilter filter,
       @RequestParam(name = "confirm", defaultValue = "false") boolean confirm,
-      @ModelAttribute KnowledgeForm form) throws IOException {
+      @ModelAttribute KnowledgeForm form, @ModelAttribute KnowledgeUploads uploads)
+      throws IOException {
     FormToken.require(session, token, "Reopen Lessons.");
     final BoardBaseDbo board = page.board(id);
     final boolean deleting = action.equals("delete");
@@ -55,7 +57,7 @@ class LessonController {
       if (deleting && !confirm) {
         throw new KnowledgeForm.Invalid("confirm", "Confirm deletion of this lesson.");
       }
-      apply(board, lesson, revision, form, deleting, filter, redirect);
+      apply(board, lesson, revision, form, deleting, filter, redirect, uploads);
     } catch (final KnowledgeForm.Invalid e) {
       final ModelAndView view = lessons.view(board, session, filter, lesson.toString());
       if (!deleting) {
@@ -89,7 +91,8 @@ class LessonController {
   }
 
   private void apply(BoardBaseDbo board, UUID lesson, UUID revision, KnowledgeForm form,
-      boolean deleting, KnowledgeFilter filter, RedirectAttributes redirect) throws IOException {
+      boolean deleting, KnowledgeFilter filter, RedirectAttributes redirect,
+      KnowledgeUploads uploads) throws IOException {
     final MemoryService catalog = knowledge.forBoard(board);
     final LessonService service = knowledge.lessonsForBoard(board);
     synchronized (catalog) {
@@ -99,7 +102,9 @@ class LessonController {
       } else {
         final List<String> categories = catalog.listCategories();
         final List<String> names = form.validate(false, categories);
-        final LessonDbo saved = service.update(lesson, form.summary().strip(), form.body(), names);
+        final LessonDbo saved = uploads.save(knowledge.attachments(board), Kind.LESSON,
+            lesson, form.body(), body ->
+                service.update(lesson, form.summary().strip(), body, names));
         redirect.addAttribute("lesson", lesson);
         filter.resolve(catalog.aliases(), categories).afterSave(redirect, saved.categories(),
             saved.summary(), saved.content());

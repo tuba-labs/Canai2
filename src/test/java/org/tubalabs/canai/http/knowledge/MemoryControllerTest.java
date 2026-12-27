@@ -8,7 +8,9 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
@@ -35,6 +37,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -58,6 +61,7 @@ import org.tubalabs.canai.board.categories.CategoryReview;
 import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
+import org.tubalabs.canai.board.knowledge.attachments.KnowledgeAttachments;
 import org.tubalabs.canai.board.knowledge.usage.KnowledgeStatistics;
 import org.tubalabs.canai.board.memories.CategoryConsolidation;
 import org.tubalabs.canai.board.memories.LessonService;
@@ -70,6 +74,7 @@ import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.TicketService;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentReferences;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
@@ -653,6 +658,95 @@ class MemoryControllerTest {
         "Proposed &lt;filter&gt; rule.", "Edited rule.", "<time", "Add categories · UX")
         .contains("<h2>Edited rule.</h2>")
         .doesNotContain("data-knowledge-editor", "Obsolete label");
+  }
+
+  @Test
+  void linksAndDownloadsOnlyFilesInTheSavedProduct(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge)
+      throws Exception {
+    final BoardBaseDbo board = register(boards, "files");
+    final String path = "/r/files/knowledge";
+    final MemoryService catalog = knowledge.forBoard(board);
+    catalog.createCategory("UI");
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    final UUID draft = UUID.randomUUID();
+    final String body = "Read " + KnowledgeAttachments.reference(draft) + " before using.";
+    final byte[] bytes = {0, 13, 10, 1, -1};
+    final MockMultipartFile upload = new MockMultipartFile("attachments", "sample.html",
+        "text/html", bytes);
+    mvc.perform(multipart(path + "/new").file(upload).session(session).param("token", "bad")
+        .param("category", "UI").param("body", body).param("attachmentIds", draft.toString()))
+        .andExpect(status().isForbidden());
+    mvc.perform(multipart(path + "/new").file(upload).session(session).param("token", token)
+        .param("category", "UI").param("body", body)
+        .param("attachmentIds", draft.toString())).andExpect(status().is3xxRedirection());
+    catalog.refresh();
+    final MemoryDbo product = catalog.getMemories().iterator().next();
+    assertThat(product.memorySummary()).isEqualTo("Read [attachment] before using.");
+    final UUID file = TicketAttachmentReferences.in(product.memory()).iterator().next();
+    final String url = path + "/product/" + product.entryId() + "/attachments/" + file;
+    for (final String view : List.of(path, path + "/entries")) {
+      assertThat(mvc.perform(get(view)).andExpect(status().isOk()).andReturn().getResponse()
+          .getContentAsString()).contains("sample.html", url);
+    }
+    final MvcResult download = mvc.perform(get(url)).andReturn();
+    mvc.perform(asyncDispatch(download)).andExpect(status().isOk())
+        .andExpect(content().contentType("application/octet-stream"))
+        .andExpect(content().bytes(bytes));
+    assertThat(download.getResponse().getHeader("Content-Disposition")).startsWith("attachment;");
+    assertThat(mvc.perform(get(path + "/handbook.html")).andReturn().getResponse()
+        .getContentAsString()).contains("[attachment]").doesNotContain(file.toString(), url);
+
+    mvc.perform(get(url.replace("/product/", "/lesson/"))).andExpect(status().isNotFound());
+    mvc.perform(post(path).session(session).param("token", token)
+        .param("entry", product.entryId().toString()).param("revision", product.revision())
+        .param("categories", "UI").param("body", "Removed."))
+        .andExpect(status().is3xxRedirection());
+    mvc.perform(get(url)).andExpect(status().isNotFound());
+    mvc.perform(multipart(path).file(upload).session(session).param("token", token)
+        .param("entry", product.entryId().toString()).param("revision", product.revision())
+        .param("categories", "UI").param("body", body).param("attachmentIds", draft.toString()))
+        .andExpect(status().isConflict());
+    assertThat(catalog.find(product.entryId()).orElseThrow().memory()).isEqualTo("Removed.");
+  }
+
+  @Test
+  void validatesLessonReferencesAndKeepsReadOnlyDownloads(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final BoardBaseDbo board = register(boards, "lesson-files");
+    final String path = "/r/lesson-files/knowledge";
+    final LessonService lessons = knowledge.lessonsForBoard(board);
+    final LessonDbo lesson = lessons.create("Tip", "Original", List.of("UI"), Optional.empty());
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    final String save = path + "/lessons/" + lesson.entryId() + "/save";
+    final String missing = KnowledgeAttachments.reference(UUID.randomUUID());
+    mvc.perform(post(save).session(session).param("token", token)
+        .param("revision", lesson.revision().toString()).param("categories", "UI")
+        .param("summary", "Tip").param("body", missing))
+        .andExpect(status().isBadRequest()).andExpect(model().attribute("field", "body"));
+    assertThat(lessons.find(lesson.entryId())).contains(lesson);
+    final MockMultipartFile first = new MockMultipartFile("attachments", "one.txt",
+        "text/plain", new byte[] {1});
+    final MockMultipartFile second = new MockMultipartFile("attachments", "two.txt",
+        "text/plain", new byte[] {2});
+    mvc.perform(multipart(save).file(first).file(second).session(session).param("token", token)
+        .param("revision", lesson.revision().toString()).param("categories", "UI")
+        .param("summary", "Tip").param("body", "Examples"))
+        .andExpect(status().is3xxRedirection());
+    knowledge.forBoard(board).refresh();
+    final LessonDbo saved = lessons.find(lesson.entryId()).orElseThrow();
+    final Set<UUID> files = TicketAttachmentReferences.in(saved.content());
+    assertThat(files).hasSize(2);
+    settings.knowledgeEnabled(board, false);
+    final String url = path + "/lesson/" + lesson.entryId() + "/attachments/";
+    assertThat(mvc.perform(get(path + "/lessons")).andReturn().getResponse().getContentAsString())
+        .contains(url, "one.txt", "two.txt").doesNotContain("data-add-files");
+    mvc.perform(multipart(save).file(first).session(session).param("token", token)
+        .param("revision", saved.revision().toString())).andExpect(status().isConflict());
+    assertThat(lessons.find(lesson.entryId())).contains(saved);
   }
 
   @Test

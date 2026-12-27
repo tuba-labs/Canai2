@@ -2,6 +2,7 @@ package org.tubalabs.canai.board.ticket.attachments;
 
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -11,6 +12,10 @@ public final class TicketAttachmentReferences {
       "\\$\\{attachment:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})}");
 
   private TicketAttachmentReferences() {
+  }
+
+  public static Matcher matcher(String text) {
+    return REFERENCE.matcher(text);
   }
 
   public static boolean malformed(String text) {

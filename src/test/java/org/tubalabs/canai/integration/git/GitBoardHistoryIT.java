@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.tubalabs.canai.integration.git.LocalGitCommand.run;
 
 import java.io.BufferedWriter;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,7 +19,10 @@ import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.tubalabs.canai.board.knowledge.KnowledgeRequest.Kind;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
+import org.tubalabs.canai.board.knowledge.attachments.KnowledgeAttachmentDbo;
+import org.tubalabs.canai.board.knowledge.attachments.KnowledgeAttachments;
 import org.tubalabs.canai.board.knowledge.usage.EntryVersionDbo;
 import org.tubalabs.canai.board.knowledge.usage.KnowledgeStatistics;
 import org.tubalabs.canai.board.knowledge.usage.ObservationDbo;
@@ -26,6 +30,7 @@ import org.tubalabs.canai.board.knowledge.usage.VersionStatistics;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryService;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptRequestDbo;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptResponseDbo;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -56,6 +61,40 @@ class GitBoardHistoryIT {
     assertThatThrownBy(() -> tree.check(false)).isInstanceOf(IOException.class);
     commit(root);
     assertThatThrownBy(() -> tree.validate("HEAD")).isInstanceOf(GitCheckoutException.class);
+  }
+
+  @Test
+  void preservesKnowledgeAttachmentBytesAcrossBoardCheckouts(@TempDir Path root)
+      throws IOException {
+    final Path source = Files.createDirectory(root.resolve("source"));
+    run(source, "init", "-b", "test").require("Initialize");
+    final GitRemote remote = new GitRemote(source.toString(), Optional.empty(), Optional.empty());
+    final Path data = root.resolve("board");
+    new GitBoardCheckout(data).create(source, remote, ProgressReporter.NONE);
+    run(data, "config", "core.autocrlf", "true").require("Enable line ending conversion");
+    final MemoryService catalog = MemoryService.products(data);
+    final MemoryDbo entry = catalog.createProduct("Examples", List.of("UI"), "Before");
+    final byte[] bytes = "first\r\nsecond\r\n".getBytes(UTF_8);
+    final TicketAttachmentUpload upload = new TicketAttachmentUpload("example.txt", "text/plain",
+        () -> new ByteArrayInputStream(bytes));
+    new KnowledgeAttachments(data).save(Kind.PRODUCT, entry.entryId(),
+        KnowledgeAttachments.reference(upload.id()), List.of(upload), body -> {
+          catalog.saveReviewed(entry.toBuilder().memory(body).build(), entry.revision());
+          return null;
+        });
+    final String revision = catalog.current().revision();
+    catalog.deleteMemory(entry);
+    final BoardHistory history = new GitBoardHistory();
+    final String tip = history.checkpoint(data, remote.url());
+    assertThat(history.synchronize(data, remote, tip)).isEmpty();
+    final Path copy = root.resolve("copy");
+    new GitBoardCheckout(copy).create(source, remote, ProgressReporter.NONE);
+    final KnowledgeAttachments restored = new KnowledgeAttachments(copy);
+    final String body = KnowledgeVersion.read(copy, revision).snapshot()
+        .products().get(entry.entryId()).memory();
+    final KnowledgeAttachmentDbo file = restored.list(Kind.PRODUCT, entry.entryId(), body)
+        .getFirst();
+    assertThat(restored.read(file, 0, 100)).containsExactly(bytes);
   }
 
   @Test

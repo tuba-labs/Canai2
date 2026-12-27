@@ -2,6 +2,7 @@ package org.tubalabs.canai.http.mcp;
 
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.io.IOException;
 import java.math.BigInteger;
 import java.util.Comparator;
 import java.util.List;
@@ -11,18 +12,37 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
+import org.tubalabs.canai.board.knowledge.KnowledgeRequest.Kind;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
+import org.tubalabs.canai.board.knowledge.attachments.KnowledgeAttachments;
 import org.tubalabs.canai.board.memories.MemoryCategoryName;
+import org.tubalabs.canai.board.ticket.TicketFields;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentReferences;
 
 record KnowledgeResults(KnowledgeVersion version) {
-  boolean fill(ObjectNode result, KnowledgeTool tool, Map<String, Object> args) {
-    if (tool.lookup()) {
-      final UUID id = UUID.fromString((String) args.getOrDefault("id", ""));
-      final Optional<Item> item = items().filter(entry -> id.equals(entry.id())
-          && (tool == KnowledgeTool.GET_LESSON) == entry.kind().equals("lesson")).findFirst();
-      item.ifPresent(entry -> entry.write(result, true));
-      return item.isPresent();
+  boolean lookup(ObjectNode result, KnowledgeTool tool, Map<String, Object> args,
+      KnowledgeAttachments files) throws IOException {
+    final boolean attachment = tool == KnowledgeTool.GET_KNOWLEDGE_ATTACHMENT;
+    final String input = (String) args.getOrDefault("id", "");
+    final UUID id = attachment ? TicketFields.uuid(input) : UUID.fromString(input);
+    final Optional<Item> found = items().filter(entry -> id.equals(entry.id())
+        && (attachment || (tool == KnowledgeTool.GET_LESSON) == entry.kind().equals("lesson")))
+        .findFirst();
+    if (found.isEmpty()) {
+      return false;
     }
+    final Item entry = found.orElseThrow();
+    final Kind kind = entry.kind().equals("lesson") ? Kind.LESSON : Kind.PRODUCT;
+    final AttachmentResult references = new AttachmentResult(files, kind, id, entry.body());
+    if (attachment) {
+      return references.read(result, args);
+    }
+    entry.write(result, true);
+    references.list(result);
+    return true;
+  }
+
+  void search(ObjectNode result, Map<String, Object> args) {
     final String kind = (String) args.getOrDefault("kind", "");
     final String category = (String) args.getOrDefault("category", "");
     final String query = ((String) args.getOrDefault("text", "")).toLowerCase(Locale.ROOT);
@@ -44,7 +64,6 @@ record KnowledgeResults(KnowledgeVersion version) {
     if (page.size() > entries.size()) {
       result.put("nextOffset", offset + entries.size());
     }
-    return true;
   }
 
   private static int pageSize(Object value) {
@@ -77,6 +96,11 @@ record KnowledgeResults(KnowledgeVersion version) {
       categories.stream().limit(full ? categories.size() : 50).forEach(names::add);
       if (full) {
         result.put("content", body);
+      } else {
+        final int attachments = TicketAttachmentReferences.in(body).size();
+        if (attachments > 0) {
+          result.put("attachmentCount", attachments);
+        }
       }
       if (origin != null) {
         result.put("ticket", origin.ticketId().value()).put("source", origin.source());

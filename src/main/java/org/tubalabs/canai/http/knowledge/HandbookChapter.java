@@ -2,6 +2,7 @@ package org.tubalabs.canai.http.knowledge;
 
 import java.util.List;
 import java.util.regex.Pattern;
+import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentReferences;
 
 /** Only reader-facing text crosses the download boundary. */
 record HandbookChapter(String name, String instructions, List<Entry> entries) {
@@ -15,7 +16,8 @@ record HandbookChapter(String name, String instructions, List<Entry> entries) {
   }
 
   private static String publicText(String text) {
-    return TICKET.matcher(text).replaceAll("[ticket]");
+    final String publicText = TicketAttachmentReferences.matcher(text).replaceAll("[attachment]");
+    return TICKET.matcher(publicText).replaceAll("[ticket]");
   }
 
   record Entry(String summary, String body) {

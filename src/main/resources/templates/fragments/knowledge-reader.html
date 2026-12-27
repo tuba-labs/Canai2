@@ -38,18 +38,26 @@
           <summary>Read instructions</summary>
           <p th:text="${section.instructions()}"></p>
         </details>
-        <article th:each="entry : ${section.entries()}">
+        <article th:each="entry : ${section.entries()}" th:with="linked=${links.get(entry.entryId())}">
           <header>
-            <h3 th:text="${entry.memorySummary()}"></h3>
+            <h3 th:if="${linked == null}" th:text="${entry.memorySummary()}"></h3>
+            <h3 th:if="${linked != null}"><th:block th:replace="~{fragments/knowledge-reader :: linkedText(${linked.summary()})}"></th:block></h3>
             <a th:href="@{/r/{id}/knowledge(id=${board.id},entry=${entry.entryId()})}"
                th:text="${knowledgeDisabled ? 'View' : 'Edit'}"></a>
           </header>
           <span th:replace="~{fragments/knowledge :: approval(${entry.entryId()})}"></span>
-          <p th:unless="${entry.memory() == entry.memorySummary()}" th:text="${entry.memory()}"></p>
+          <th:block th:unless="${entry.memory() == entry.memorySummary()}">
+            <p th:if="${linked == null}" th:text="${entry.memory()}"></p>
+            <p th:if="${linked != null}"><th:block th:replace="~{fragments/knowledge-reader :: linkedText(${linked.body()})}"></th:block></p>
+          </th:block>
         </article>
       </section>
     </div>
   </div>
 </section>
+<th:block th:fragment="linkedText(parts)" th:each="part : ${parts}"><th:block
+    th:if="${part.file() == null}" th:text="${part.text()}"></th:block><a
+    th:if="${part.file() != null}" th:text="${part.text()}" download
+    th:href="@{/r/{id}/knowledge/product/{entry}/attachments/{file}(id=${board.id},entry=${entry.entryId()},file=${part.file()})}"></a></th:block>
 </body>
 </html>

@@ -14,6 +14,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
+import org.tubalabs.canai.board.knowledge.KnowledgeRequest.Kind;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.board.memories.LessonService;
 
@@ -43,10 +44,14 @@ class LessonPage {
         return KnowledgePage.error(view, HttpStatus.NOT_FOUND,
             "This lesson is unavailable in the current selection.");
       }
-      selected.ifPresent(item -> view.addObject("selected", item)
-          .addObject("draft", new KnowledgeForm(item))
-          .addObject("linkedTickets", page.links(board,
-              Stream.ofNullable(item.origin()).map(KnowledgeOrigin::ticketId))));
+      if (selected.isPresent()) {
+        final LessonDbo item = selected.orElseThrow();
+        view.addObject("selected", item).addObject("draft", new KnowledgeForm(item))
+            .addObject("files", knowledge.attachments(board).list(Kind.LESSON,
+                item.entryId(), item.content()))
+            .addObject("linkedTickets", page.links(board,
+                Stream.ofNullable(item.origin()).map(KnowledgeOrigin::ticketId)));
+      }
       return view;
     } catch (final IOException | UncheckedIOException e) {
       return KnowledgePage.unavailable(view, e);
