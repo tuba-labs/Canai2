@@ -101,13 +101,14 @@ final class TicketTimeline {
 
   record Refresh(String commit, String outcome) {
     static Refresh finished(TicketRefreshDbo attempt) {
-      return new Refresh(attempt.testing(), switch (attempt.outcome()) {
-        case RESTARTED -> "succeeded, work requeued";
-        case CONFLICT -> "failed with conflicting changes";
-        case FAILED -> "failed, check the preserved workspace and Git refs";
-        case INTERRUPTED -> "interrupted";
-        case STARTED -> throw new IllegalStateException("Unfinished checkout refresh.");
-      });
+      return new Refresh(attempt.testing(),
+          switch (attempt.outcome()) {
+            case RESTARTED -> "succeeded, work requeued";
+            case CONFLICT -> "failed with conflicting changes";
+            case FAILED -> "failed, check the preserved workspace and Git refs";
+            case INTERRUPTED -> "interrupted";
+            case STARTED -> throw new IllegalStateException("Unfinished checkout refresh.");
+          });
     }
   }
 
