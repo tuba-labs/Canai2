@@ -1,8 +1,9 @@
 import { disableFor } from "./button-state.js";
 export function defaultKnowledgeSummary(body) {
   const first = body.split("\n").find(line => line.trim()) ?? "";
-  const points = Array.from(first);
-  return points.length < 200 ? first : points.slice(0, 160).join("") + "…";
+  const readable = first.replace(/\$\{attachment:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\}/g, "[attachment]");
+  const points = Array.from(readable);
+  return points.length < 200 ? readable : points.slice(0, 160).join("") + "…";
 }
 
 export function bindKnowledgeText(editor, mutate) {
@@ -92,9 +93,12 @@ function enableFactRewrite(panel, editor, mode, factLimit, mutate) {
     suggestion.hidden = true;
     status.textContent = "Rewriting…";
     try {
+      const data = new FormData(editor.form);
+      data.delete("attachments");
+      data.delete("attachmentIds");
       const response = await mutate(panel.dataset.rewriteUrl, {
         method: "POST", progress: "Rewriting as a fact…", trigger: button,
-        body: new URLSearchParams(new FormData(editor.form))
+        body: new URLSearchParams(data)
       }, true);
       const result = await response.json();
       if (revision !== requested) return;

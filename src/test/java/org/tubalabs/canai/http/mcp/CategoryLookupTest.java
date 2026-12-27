@@ -37,7 +37,7 @@ class CategoryLookupTest extends TicketRepositoryFixture {
     final KnowledgeVersion version = KnowledgeVersion.read(checkout, revision);
     final KnowledgeResults results = new KnowledgeResults(version);
     final ObjectNode page = JsonNodeFactory.instance.objectNode();
-    results.fill(page, KnowledgeTool.SEARCH_KNOWLEDGE, Map.of("category", category));
+    results.search(page, Map.of("category", category));
     return page.toString();
   }
 }

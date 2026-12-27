@@ -23,6 +23,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.board.knowledge.KnowledgeRequest.Kind;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryReviewConflict;
 import org.tubalabs.canai.board.memories.MemoryService;
@@ -45,6 +46,7 @@ class EntryController {
       final List<ReadingCategory> sections = ReadingCategory.read(knowledge.forBoard(board));
       final List<CategoryCounts> counts = CategoryCounts.forReader(sections, page.factLimit(board));
       return view.addObject("sections", sections)
+          .addObject("links", ReadingLinks.resolve(sections, knowledge.attachments(board)))
           .addObject("counts", counts).addObject("total", counts.getFirst().total());
     } catch (final IOException | UncheckedIOException e) {
       return KnowledgePage.unavailable(view, e);
@@ -80,25 +82,28 @@ class EntryController {
   ModelAndView create(@PathVariable("id") String id, HttpSession session,
       RedirectAttributes redirect, @RequestParam("token") String token,
       @RequestParam(name = "createAnother", defaultValue = "false") boolean createAnother,
-      @ModelAttribute KnowledgeForm form, @ModelAttribute KnowledgeFilter filter)
+      @ModelAttribute KnowledgeForm form, @ModelAttribute KnowledgeFilter filter,
+      @ModelAttribute KnowledgeUploads uploads)
       throws IOException {
     FormToken.require(session, token, "Reopen the new entry form.");
     return save(page.board(id), session, redirect, form, Optional.empty(), "", filter,
-        createAnother);
+        createAnother, uploads);
   }
 
   @PostMapping
   ModelAndView edit(@PathVariable("id") String id, HttpSession session, RedirectAttributes redirect,
       @RequestParam("token") String token, @RequestParam("entry") UUID entry,
       @RequestParam("revision") String revision, @ModelAttribute KnowledgeForm form,
-      @ModelAttribute KnowledgeFilter filter) throws IOException {
+      @ModelAttribute KnowledgeFilter filter, @ModelAttribute KnowledgeUploads uploads)
+      throws IOException {
     FormToken.require(session, token, "Reopen the entry.");
-    return save(page.board(id), session, redirect, form, Optional.of(entry), revision, filter, false);
+    return save(page.board(id), session, redirect, form, Optional.of(entry), revision, filter,
+        false, uploads);
   }
 
   private ModelAndView save(BoardBaseDbo board, HttpSession session, RedirectAttributes redirect,
       KnowledgeForm form, Optional<UUID> entry, String revision, KnowledgeFilter filter,
-      boolean createAnother) {
+      boolean createAnother, KnowledgeUploads uploads) {
     final UUID id = entry.orElseGet(UUID::randomUUID);
     final boolean creating = entry.isEmpty();
     try {
@@ -118,9 +123,15 @@ class EntryController {
             .addObject("draft", form).addObject("stale", true);
       }
       final String key = current.map(MemoryDbo::memoryId).orElse(id + ".md");
-      final MemoryDbo result = MemoryDbo.draft(key, names, form.summary().strip(), form.body())
-          .toBuilder().entryId(id).forceFact(form.forceFact()).build();
-      catalog.saveReviewed(result, revision);
+      final MemoryDbo result;
+      synchronized (catalog) {
+        result = uploads.save(knowledge.attachments(board), Kind.PRODUCT, id, form.body(), body -> {
+          final MemoryDbo product = MemoryDbo.draft(key, names, form.productSummary(), body)
+              .toBuilder().entryId(id).forceFact(form.forceFact()).build();
+          catalog.saveReviewed(product, revision);
+          return product;
+        });
+      }
       redirect.addFlashAttribute("knowledgeNotice", "Entry saved.");
       if (createAnother) {
         resolved.redirect(redirect);

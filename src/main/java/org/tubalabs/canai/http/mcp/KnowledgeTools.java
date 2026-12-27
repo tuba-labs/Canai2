@@ -52,7 +52,10 @@ final class KnowledgeTools implements BoardToolSet {
       if (tool == KnowledgeTool.LIST_CATEGORIES) {
         final ArrayNode categories = result.putArray("categories");
         version.categories().forEach(categories::add);
-      } else if (!new KnowledgeResults(version).fill(result, tool, args)) {
+      } else if (tool == KnowledgeTool.SEARCH_KNOWLEDGE) {
+        new KnowledgeResults(version).search(result, args);
+      } else if (!new KnowledgeResults(version).lookup(result, tool, args,
+          knowledge.attachments(board))) {
         return error("NOT_FOUND");
       }
       return CallToolResult.builder().isError(false).structuredContent(result)

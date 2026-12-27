@@ -1,5 +1,6 @@
 import { disableFor } from "./button-state.js";
 import { bindKnowledgeText } from "./knowledge-text.js";
+import { bindKnowledgeFiles } from "./knowledge-files.js";
 import { bindEntryFilter } from "./entry-filter.js";
 import { attachmentId } from "./ticket-attachments.js";
 import { mutate } from "./restart.js";
@@ -10,6 +11,8 @@ import { showFieldError } from "./field-errors.js";
 import { moveDestination } from "./category-destination.js";
 
 function bindEditors() {
+  const picker = document.getElementById("knowledge-files");
+  if (picker) bindKnowledgeFiles(picker);
   for (const editor of document.querySelectorAll("[data-knowledge-body]")) {
     bindKnowledgeText(editor, mutate);
   }

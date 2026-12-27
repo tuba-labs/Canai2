@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bindKnowledgeText } from "../../main/resources/static/knowledge-text.js";
+import { bindKnowledgeText, defaultKnowledgeSummary } from "../../main/resources/static/knowledge-text.js";
+
+test("summary previews hide file IDs before measuring the first line", () => {
+  const link = "$" + "{attachment:515c122a-d7e0-4e13-8b27-854a73a00d09}";
+  for (const prefix of ["See ", "x".repeat(170)]) {
+    assert.equal(defaultKnowledgeSummary(prefix + link + "\nDetails"), prefix + "[attachment]");
+  }
+});
 
 const NativeFormData = globalThis.FormData;
 test.before(() => {
