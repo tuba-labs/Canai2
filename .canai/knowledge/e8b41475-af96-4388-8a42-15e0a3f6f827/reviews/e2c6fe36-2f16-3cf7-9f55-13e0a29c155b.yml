@@ -1,0 +1,16 @@
+id: "e2c6fe36-2f16-3cf7-9f55-13e0a29c155b"
+sequence: 128
+ticket: "CA-261227-A7NWVZ"
+proposal: !<create>
+  filename: "22439287-cc73-3a37-ab43-7518da32fe4b.md"
+  categories:
+  - "Investigations and interviews"
+  content: "Anyone with board access, including remote users, can allow or decline\
+    \ a single shell command in investigation chat. The first valid decision wins."
+origin:
+  ticketId: "CA-261227-A7NWVZ"
+  exchange: "e8b41475-af96-4388-8a42-15e0a3f6f827"
+  source: "a1bc559f63a3a4d5af06682d129639d7faae84fc"
+summary: "Remote board users can decide one-time investigation commands."
+entryId: "3689ceaf-a237-316b-b746-bcc361e168c5"
+lesson: false
