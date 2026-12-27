@@ -100,6 +100,7 @@ import org.tubalabs.canai.tools.CanaiDirectory;
 @AutoConfigureMockMvc
 class MemoryControllerTest {
   private static final String KNOWLEDGE = "/r/team/knowledge";
+  private static final String READ_ONLY_SUMMARY = "id=\"knowledge-summary\"[^>]*readonly";
   @TempDir
   static Path runtime;
   @MockitoBean
@@ -239,11 +240,12 @@ class MemoryControllerTest {
     final BoardBaseDbo board = register(boards, "summaries");
     final EngineChoice engine = new EngineChoice("codex", null, null);
     settings.saveBoardSettings(board, BoardSettingsDbo.builder()
-        .suggestedDesignEngine(Optional.of(engine)).build());
+        .maxFactCharacters(Optional.of(10)).suggestedDesignEngine(Optional.of(engine)).build());
     final MemoryService products = knowledge.forBoard(board);
     final MemoryDbo item = products.createProduct("Keep active filters when the board refreshes",
         List.of("Board"), "Keep the chosen category and search text across refreshes.");
-    final MemoryDbo forced = products.createProduct("Forced", List.of("Board"), "Pinned");
+    products.createProduct("Fact", List.of("Board"), "Short rule");
+    final MemoryDbo forced = products.createProduct("Forced", List.of("Board"), "Pinned rule");
     products.saveReviewed(forced.toBuilder().forceFact(true).build(), forced.revision());
     knowledge.suggestionsForBoard(board).submit(new MemoryProposal.Create("pending.md",
         List.of("Board"), "Pending"), Optional.empty());
@@ -309,8 +311,10 @@ class MemoryControllerTest {
   @Test
   void reportsSkippedSummariesWithoutBlockingAnAcceptedLesson(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
-      @Autowired ObjectMapper json) throws Exception {
+      @Autowired ObjectMapper json, @Autowired BoardSettingsManager settings) throws Exception {
     final BoardBaseDbo board = register(boards, "summary-changes");
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+        .maxFactCharacters(Optional.of(5)).build());
     final MemoryService products = knowledge.forBoard(board);
     final List<String> category = List.of("Tests");
     final MemoryDbo forced = products.createProduct("A summary", category, "Pinned");
@@ -367,7 +371,8 @@ class MemoryControllerTest {
     final String token = FormToken.forSession(session);
     final String html = mvc.perform(get(path).session(session).param("entry", entry))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    assertThat(html).contains("data-rewrite-url=\"" + url + "\"", "data-fact-limit=\"80\"")
+    assertThat(html).doesNotContainPattern(READ_ONLY_SUMMARY)
+        .contains("data-rewrite-url=\"" + url + "\"", "data-fact-limit=\"80\"")
         .containsSubsequence("id=\"knowledge-editor\"", ">Save entry</button>", "name=\"summary\"",
             "name=\"body\"", "Rewrite to fact", "Use in entry", ">Save entry</button>", "</form>");
     doReturn(true).when(harness).enabled();
@@ -825,7 +830,9 @@ class MemoryControllerTest {
         .param("entry", product.entryId().toString()).param("revision", product.revision())
         .param("categories", "UI").param("body", body).param("attachmentIds", draft.toString()))
         .andExpect(status().isConflict());
-    assertThat(catalog.find(product.entryId()).orElseThrow().memory()).isEqualTo("Removed.");
+    final MemoryDbo edited = catalog.find(product.entryId()).orElseThrow();
+    assertThat(edited.memory()).isEqualTo("Removed.");
+    assertThat(edited.memorySummary()).isEqualTo("Removed.");
   }
 
   @Test
@@ -887,15 +894,41 @@ class MemoryControllerTest {
         .param("category", "ui").param("text", "Unrelated").param("createAnother", "true")
         .param("summary", "First").param("body", "First rule."))
         .andExpect(redirectedUrl(next)).andReturn();
-    mvc.perform(get(next).session(session).flashAttrs(saved.getFlashMap()))
+    final String blank = mvc.perform(get(next).session(session).flashAttrs(saved.getFlashMap()))
         .andExpect(status().isOk())
         .andExpect(model().attribute("draft", new KnowledgeForm("", "UI", "", false)))
         .andExpect(content().string(containsString("Entry saved.")))
-        .andExpect(content().string(containsString(">Create and new</button>")));
+        .andExpect(content().string(containsString(">Create and new</button>")))
+        .andReturn().getResponse().getContentAsString();
+    assertThat(blank).containsPattern("id=\"knowledge-body\"[^>]*autofocus");
     mvc.perform(post(path).session(session).param("token", token).param("category", "UI")
         .param("body", "Second rule.")).andExpect(status().is3xxRedirection());
     assertThat(catalog.getMemories()).extracting(MemoryDbo::memory)
         .containsExactlyInAnyOrder("First rule.", "Second rule.");
+  }
+
+  @Test
+  void keepsTheSavedLabelWhenTheEditedTextFitsTheBoardLimit(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final BoardBaseDbo board = register(boards, "fact-label");
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+        .maxFactCharacters(Optional.of(4)).build());
+    final MemoryService catalog = knowledge.forBoard(board);
+    final MemoryDbo reference = catalog.createProduct("Saved label", List.of("UI"), "ABCDE");
+    final String path = "/r/fact-label/knowledge";
+    final String entry = reference.entryId().toString();
+    final MockHttpSession session = new MockHttpSession();
+    mvc.perform(post(path).session(session).param("token", FormToken.forSession(session))
+        .param("entry", entry).param("revision", reference.revision()).param("categories", "UI")
+        .param("body", "📝\r\nAB").param("summary", "Reference draft"))
+        .andExpect(status().is3xxRedirection());
+    catalog.refresh();
+    assertThat(catalog.find(reference.entryId()))
+        .contains(reference.toBuilder().memory("📝\nAB").build());
+    final String html = mvc.perform(get(path).param("entry", entry)).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(html).containsPattern(READ_ONLY_SUMMARY).contains("Saved label", "4 characters");
   }
 
   @Test
@@ -910,17 +943,20 @@ class MemoryControllerTest {
     final String token = FormToken.forSession(session);
     final String body = "Long text. ".repeat(24);
     mvc.perform(post(path + "/new").session(session).param("token", token)
-        .param("category", "UI").param("body", body).param("forceFact", "true"))
+        .param("category", "UI").param("body", body).param("forceFact", "true")
+        .param("summary", "Ignored"))
         .andExpect(status().is3xxRedirection());
     catalog.refresh();
     final MemoryDbo forced = catalog.getMemories().iterator().next();
     final String id = forced.entryId().toString();
     assertThat(forced.forceFact()).isTrue();
     assertThat(forced.memory()).isEqualTo(body);
+    assertThat(forced.memorySummary()).isEqualTo(MemoryDbo.preview(body).memorySummary());
     final String checked = "name=\"forceFact\"[^>]*checked=\"checked\"";
     final String html = mvc.perform(get(path).param("entry", id))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    assertThat(html).containsPattern(checked).contains("data-knowledge-preview hidden");
+    assertThat(html).containsPattern(checked).containsPattern(READ_ONLY_SUMMARY)
+        .contains("data-knowledge-preview hidden");
     mvc.perform(get(path)).andExpect(content().string(containsString("UI, Facts 1, References 0")));
 
     mvc.perform(post(path).session(session).param("token", token)
@@ -935,7 +971,7 @@ class MemoryControllerTest {
         .param("entry", id).param("revision", forced.revision()).param("forceFact", "true")
         .param("categories", "UI").param("body", body)).andExpect(status().isConflict())
         .andReturn().getResponse().getContentAsString();
-    assertThat(stale).containsPattern(checked);
+    assertThat(stale).containsPattern(checked).containsPattern(READ_ONLY_SUMMARY);
     assertThat(catalog.find(forced.entryId())).contains(automatic);
   }
 
@@ -973,7 +1009,8 @@ class MemoryControllerTest {
         .andExpect(content().string(containsString(path + "/new?category=UI&amp;text=Keep")));
     final String draft = mvc.perform(get(path + "/new").param("category", "ui"))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    assertThat(draft).contains("New entry in UI", "name=\"category\" value=\"UI\"")
+    assertThat(draft).containsPattern(READ_ONLY_SUMMARY)
+        .contains("New entry in UI", "name=\"category\" value=\"UI\"")
         .containsSubsequence(">Create entry</button>", "name=\"body\"", ">Create entry</button>")
         .doesNotContain("name=\"categories\"", ">Save entry</button>", "entry-delete");
     mvc.perform(post(path + "/new").session(session).param("token", token)
@@ -983,9 +1020,9 @@ class MemoryControllerTest {
         .andExpect(content().string(containsString("New entry in UI")))
         .andExpect(content().string(containsString("Keep filters")));
     assertThat(catalog.getMemories()).isEmpty();
-    final String fact = "📝".repeat(199);
+    final String fact = "Keep filters\n" + "📝".repeat(186);
     final MvcResult created = mvc.perform(post(path + "/new").session(session)
-        .param("token", token).param("summary", "Keep filters")
+        .param("token", token).param("summary", "Ignored")
         .param("category", " ui ").param("categories", "Board").param("body", fact)
         .param("text", "Keep")).andReturn();
     final MemoryDbo entry = catalog.getMemories().iterator().next();
@@ -993,12 +1030,14 @@ class MemoryControllerTest {
     assertThat(created.getResponse().getRedirectedUrl()).isEqualTo(url + "&category=UI&text=Keep");
     assertThat(entry.category()).containsExactly("UI");
     assertThat(entry.isFact()).isTrue();
+    assertThat(entry.memorySummary()).isEqualTo("Keep filters");
     final Path file = boards.boardCheckoutDirectory(board).resolve(CanaiDirectory.NAME)
         .resolve("memories").resolve(entry.memoryId());
     assertThat(Files.readString(file)).contains("Keep filters").doesNotContain("\"title\"");
     final String edit = mvc.perform(get(url).flashAttrs(created.getFlashMap()))
         .andReturn().getResponse().getContentAsString();
-    assertThat(edit).contains("199 characters", "Entry saved.").doesNotContain("Create and new");
+    assertThat(edit).containsPattern(READ_ONLY_SUMMARY)
+        .contains("199 characters", "Entry saved.").doesNotContain("Create and new");
     mvc.perform(post(path).session(session).param("token", token)
         .param("entry", entry.entryId().toString()).param("revision", entry.revision())
         .param("summary", "Filter persistence")
@@ -1093,8 +1132,11 @@ class MemoryControllerTest {
   @Test
   void editsLegacySummaryAndKeepsLinksAndReviewLabels(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
-      @Autowired BoardTicketManager tickets) throws Exception {
+      @Autowired BoardTicketManager tickets, @Autowired BoardSettingsManager settings)
+      throws Exception {
     final BoardBaseDbo board = register(boards, "legacy-summary");
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder()
+        .maxFactCharacters(Optional.of(10)).build());
     final MemoryService catalog = knowledge.forBoard(board);
     final UUID id = UUID.randomUUID();
     final Path file = Files.createDirectories(boards.boardCheckoutDirectory(board)
@@ -1116,7 +1158,8 @@ class MemoryControllerTest {
     final String html = mvc.perform(get(path + "/entries")).andExpect(status().isOk())
         .andExpect(model().attribute("entries", List.of(original, second)))
         .andReturn().getResponse().getContentAsString();
-    assertThat(html).contains(">alpha</a>", "Original body.", "Summary or entry text")
+    assertThat(html).doesNotContainPattern(READ_ONLY_SUMMARY)
+        .contains(">alpha</a>", "Original body.", "Summary or entry text")
         .doesNotContain("Zulu", "name=\"title\"");
     final List<MemoryDbo> products = List.of(original, second);
     assertThat(products).filteredOn(new KnowledgeFilter("", "Zulu")::matches).isEmpty();
@@ -1248,8 +1291,9 @@ class MemoryControllerTest {
         .andExpect(content().string(containsString("No lessons match")));
     final String html = mvc.perform(get(lessons).param("category", " timing "))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    assertThat(html).contains("Delayed response", "Use a fake clock.", origin.source(),
-        origin.exchange().toString(), "/r/advice/tickets/" + ticket.id(), "cannot override")
+    assertThat(html).doesNotContainPattern(READ_ONLY_SUMMARY)
+        .contains("Delayed response", "Use a fake clock.", origin.source(),
+            origin.exchange().toString(), "/r/advice/tickets/" + ticket.id(), "cannot override")
         .doesNotContain("Another lesson", "data-rewrite-fact")
         .containsSubsequence("id=\"knowledge-editor\"", ">Save lesson</button>", "name=\"summary\"",
             "id=\"lesson-body\"", ">Save lesson</button>", "</form>", "id=\"lesson-delete\"")

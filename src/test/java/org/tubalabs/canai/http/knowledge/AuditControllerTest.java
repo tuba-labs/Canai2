@@ -126,7 +126,10 @@ class AuditControllerTest {
     assertThat(report.pending()).isEqualTo(4);
     assertThat(products.find(edit.entryId())).contains(edit);
     assertThat(lessons.list()).hasSize(2);
+    settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
+        .maxFactCharacters(Optional.of(10)).build());
     mvc.perform(get(URL)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-limit=\"10\"")))
         .andExpect(content().string(containsString("Filters reset on refresh.")))
         .andExpect(content().string(containsString("Filters persist.")))
         .andExpect(content().string(containsString("restoreFilters()")));
@@ -134,10 +137,10 @@ class AuditControllerTest {
     mvc.perform(decide(id, keep.entryId(), "KEEP")).andExpect(redirectedUrl(URL));
     mvc.perform(decide(id, keep.entryId(), "DELETE").param("confirmed", "true"))
         .andExpect(status().isConflict());
-    mvc.perform(decide(id, edit.entryId(), "REWRITE").param("summary", "Filters")
+    mvc.perform(decide(id, edit.entryId(), "REWRITE").param("summary", "Changed label")
         .param("body", "Filters persist after reload.")).andExpect(redirectedUrl(URL));
-    assertThat(products.find(edit.entryId()).orElseThrow().memory())
-        .isEqualTo("Filters persist after reload.");
+    assertThat(products.find(edit.entryId())).contains(edit.toBuilder()
+        .memory("Filters persist after reload.").memorySummary("Changed label").build());
     mvc.perform(decide(id, remove.entryId(), "DELETE")).andExpect(status().isConflict());
     mvc.perform(decide(id, remove.entryId(), "DELETE").param("confirmed", "true"))
         .andExpect(redirectedUrl(URL));
@@ -149,7 +152,7 @@ class AuditControllerTest {
         .param("target", keep.entryId().toString()).param("targetRevision", keep.revision())
         .param("summary", "Focus").param("body", "Combined.")).andExpect(redirectedUrl(URL));
     assertThat(lessons.list()).isEmpty();
-    assertThat(products.find(keep.entryId()).orElseThrow().memory()).isEqualTo("Combined.");
+    assertThat(products.find(keep.entryId())).contains(keep.toBuilder().memory("Combined.").build());
     assertThat(audits.latest(board).orElseThrow().pending()).isZero();
     mvc.perform(get(URL)).andExpect(status().isOk())
         .andExpect(content().string(containsString("Merged into")));

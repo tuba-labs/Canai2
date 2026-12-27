@@ -27,6 +27,7 @@ import org.tubalabs.canai.board.knowledge.KnowledgeRequest.Kind;
 import org.tubalabs.canai.board.memories.MemoryDbo;
 import org.tubalabs.canai.board.memories.MemoryReviewConflict;
 import org.tubalabs.canai.board.memories.MemoryService;
+import org.tubalabs.canai.board.memories.ProductSummary;
 import org.tubalabs.canai.http.FormToken;
 
 @Controller
@@ -123,10 +124,13 @@ class EntryController {
             .addObject("draft", form).addObject("stale", true);
       }
       final String key = current.map(MemoryDbo::memoryId).orElse(id + ".md");
+      final int factLimit = page.factLimit(board);
       final MemoryDbo result;
       synchronized (catalog) {
         result = uploads.save(knowledge.attachments(board), Kind.PRODUCT, id, form.body(), body -> {
-          final MemoryDbo product = MemoryDbo.draft(key, names, form.productSummary(), body)
+          final String summary = ProductSummary.forEdit(current, body, form.summary(),
+              form.forceFact(), factLimit);
+          final MemoryDbo product = MemoryDbo.draft(key, names, summary, body)
               .toBuilder().entryId(id).forceFact(form.forceFact()).build();
           catalog.saveReviewed(product, revision);
           return product;

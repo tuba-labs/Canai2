@@ -75,11 +75,16 @@
     <label class="settings-label" for="knowledge-summary">Summary</label>
     <div class="settings-control">
       <textarea id="knowledge-summary" name="summary" rows="2" th:required="${advice}"
-                th:autofocus="${creating == true and knowledgeNotice != null}"
+                th:readonly="${!advice and draft.fact(factLimit)}"
                 th:attr="aria-invalid=${field == 'summary'},aria-describedby=${field == 'summary' ? 'summary-help knowledge-error' : 'summary-help'}">
 [[${draft.summary()}]]</textarea>
-      <p class="settings-note" id="summary-help" th:text="${advice ? 'Helps agents decide when to use this advice.'
-          : 'Leave blank to use the first nonempty line of the entry.'}"></p>
+      <p class="settings-note" id="summary-help">
+        <span th:if="${advice}">Helps agents decide when to use this advice.</span>
+        <th:block th:unless="${advice}">
+          <span class="fact-help">Facts use the full entry text. You can edit the summary for references.</span>
+          <span class="reference-help">Leave blank to use the first nonempty line of the entry.</span>
+        </th:block>
+      </p>
     </div>
   </div>
   <div class="settings-row" th:if="${advice or !creating}">
@@ -188,6 +193,7 @@
   <label class="settings-label" th:for="|knowledge-body${suffix}|" th:text="${label}"></label>
   <div class="settings-control">
     <textarea th:id="|knowledge-body${suffix}|" name="body" rows="8" required data-knowledge-body
+              th:autofocus="${creating == true and knowledgeNotice != null}"
               th:attr="aria-invalid=${invalid},aria-describedby=${'knowledge-metrics' + suffix + (invalid ? ' knowledge-error' : '')}">
 [[${body}]]</textarea>
     <div class="knowledge-metrics" th:id="|knowledge-metrics${suffix}|" aria-live="polite"

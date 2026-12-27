@@ -94,7 +94,7 @@ class KnowledgeStatisticsTest {
   void applyingSummariesOnlyResetsCurrentUsageForChangedEntries() throws IOException {
     final MemoryService catalog = MemoryService.products(board);
     final LessonService lessons = new LessonService(board, catalog);
-    final SummaryReview review = new SummaryReview(catalog, lessons);
+    final SummaryReview review = new SummaryReview(catalog, lessons, 10);
     final Set<UUID> both = Set.of(product.entryId(), lesson.entryId());
     statistics.rate(pin.snapshot(), UUID.randomUUID(),
         Map.of(product.entryId(), 4, lesson.entryId(), 3));

@@ -6,6 +6,22 @@ export function defaultKnowledgeSummary(body) {
   return points.length < 200 ? readable : points.slice(0, 160).join("") + "…";
 }
 
+// Keep a reference edit available if the user temporarily switches to a fact.
+export function summaryEditor(field, savedBody) {
+  const original = defaultKnowledgeSummary(savedBody);
+  let draft;
+  return (isFact, fallback) => {
+    const saved = field.defaultValue;
+    if (isFact) {
+      if (!field.readOnly) draft = field.value === saved ? undefined : field.value;
+      field.value = !saved || saved === original ? fallback : saved;
+    } else if (field.readOnly) {
+      field.value = draft ?? saved;
+    }
+    field.readOnly = isFact;
+  };
+}
+
 export function bindKnowledgeText(editor, mutate) {
   const scope = editor.closest(".knowledge-review") ?? editor.form;
   const metrics = scope.querySelector("[data-fact-limit]");
@@ -17,6 +33,7 @@ export function bindKnowledgeText(editor, mutate) {
   const preview = scope.querySelector("[data-knowledge-preview]");
   const summaryInput = scope.querySelector("textarea[name=summary]");
   const summary = preview?.querySelector("[data-knowledge-summary]");
+  const updateSummary = summaryInput && summaryEditor(summaryInput, editor.defaultValue);
 
   function showPreview() {
     if (!metrics) return;
@@ -29,6 +46,7 @@ export function bindKnowledgeText(editor, mutate) {
     reference.hidden = isFact;
     preview.hidden = isFact;
     const fallback = defaultKnowledgeSummary(body);
+    updateSummary?.(isFact, fallback);
     summary.textContent = summaryInput ? summaryInput.value.trim() || fallback
         : scope.dataset.summary || fallback;
   }
@@ -53,7 +71,10 @@ export function bindKnowledgeText(editor, mutate) {
     group.addEventListener("change", () => switchMode(false));
     editor.form.addEventListener("reset", () => queueMicrotask(() => switchMode(true)));
   } else {
-    editor.form.addEventListener("reset", () => queueMicrotask(showPreview));
+    editor.form.addEventListener("reset", () => queueMicrotask(() => {
+      if (summaryInput) summaryInput.readOnly = false;
+      showPreview();
+    }));
   }
 
   forceFact?.addEventListener("change", showPreview);

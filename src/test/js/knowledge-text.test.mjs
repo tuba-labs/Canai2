@@ -34,13 +34,15 @@ function review(mutate, initialMode = "REPLACE") {
   }
   const mode = initialMode ? field("[data-knowledge-choice]") : null;
   if (mode) mode.value = initialMode;
-  fields.set("textarea[name=summary]", null);
+  const summary = mode ? null : field("textarea[name=summary]");
+  if (summary) summary.defaultValue = summary.value = "Saved label";
+  fields.set("textarea[name=summary]", summary);
   const editor = field("body");
   editor.form = field("form");
   editor.form.elements = { mode, forceFact: mode ? undefined : field("forceFact") };
   editor.closest = () => field("scope");
   editor.focus = () => {};
-  editor.value = initialMode === "APPEND" ? "First\n\nSecond" : "Second";
+  editor.defaultValue = editor.value = initialMode === "APPEND" ? "First\n\nSecond" : "Second";
   field("[data-knowledge-appended]").textContent = "First\n\nSecond";
   field("[data-knowledge-proposed]").textContent = "Second";
   field("[data-fact-limit]").dataset.factLimit = "4";
@@ -51,16 +53,47 @@ function review(mutate, initialMode = "REPLACE") {
   return { editor, mode, button, field };
 }
 
-test("forcing a fact hides the reference preview without changing the text", () => {
+test("facts lock the saved summary and restoring a reference recovers its draft", async () => {
   const { editor, field } = review(null, null);
   const toggle = editor.form.elements.forceFact;
+  const summary = field("textarea[name=summary]");
+  assert.equal(summary.readOnly, false);
+  summary.value = "Draft";
+  summary.dispatchEvent(new Event("input"));
   for (const checked of [true, false]) {
     toggle.checked = checked;
     toggle.dispatchEvent(new Event("change"));
     assert.equal(field("[data-knowledge-fact]").hidden, !checked);
     assert.equal(field("[data-knowledge-preview]").hidden, checked);
+    assert.equal(summary.readOnly, checked);
+    assert.equal(summary.value, checked ? "Saved label" : "Draft");
     assert.equal(editor.value, "Second");
   }
+  editor.value = "📝abc";
+  editor.dispatchEvent(new Event("input"));
+  assert.equal(summary.readOnly, true);
+  assert.equal(summary.value, "Saved label");
+  editor.value += "!";
+  editor.dispatchEvent(new Event("input"));
+  assert.equal(summary.readOnly, false);
+  assert.equal(field("[data-knowledge-summary]").textContent, "Draft");
+  toggle.checked = true;
+  toggle.dispatchEvent(new Event("change"));
+  editor.form.dispatchEvent(new Event("reset"));
+  toggle.checked = false;
+  await Promise.resolve();
+  assert.equal(summary.readOnly, false);
+  assert.equal(summary.value, "Saved label");
+});
+
+test("using a rewritten fact updates the automatic label and keeps it read-only", async () => {
+  const { editor, button, field } = review(async () => Response.json({fact: "New"}), null);
+  const summary = field("textarea[name=summary]");
+  summary.defaultValue = summary.value = editor.value;
+  await button.click();
+  field("[data-use-fact]").dispatchEvent(new Event("click"));
+  assert.equal(summary.readOnly, true);
+  assert.equal(summary.value, "New");
 });
 
 test("manual merge starts with both texts and remembers edits across mode changes", () => {

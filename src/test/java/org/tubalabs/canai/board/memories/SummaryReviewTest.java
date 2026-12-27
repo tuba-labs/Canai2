@@ -32,7 +32,19 @@ class SummaryReviewTest {
   void open() throws IOException {
     products = MemoryService.products(board);
     lessons = new LessonService(board, products);
-    review = new SummaryReview(products, lessons);
+    review = new SummaryReview(products, lessons, 10);
+  }
+
+  @Test
+  void rechecksTheBoardLimitBeforeReadingOrApplyingASuggestion() {
+    final MemoryDbo item = products.createProduct("Old summary", List.of("UI"), "📝".repeat(11));
+    final Entry entry = Entry.product(item);
+    assertThat(review.entries()).containsExactly(entry);
+    final SummaryReview raised = new SummaryReview(products, lessons, 11);
+    assertThat(raised.entries()).isEmpty();
+    assertThatThrownBy(() -> raised.text(entry)).hasMessageContaining("is a fact");
+    assertThatThrownBy(() -> raised.apply(entry, "New")).hasMessageContaining("is a fact");
+    assertThat(products.find(item.entryId())).contains(item);
   }
 
   @Test

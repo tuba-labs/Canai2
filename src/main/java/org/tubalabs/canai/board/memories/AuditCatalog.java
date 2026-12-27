@@ -15,11 +15,14 @@ public final class AuditCatalog {
   private final RepositoryMemoryService products;
   private final LessonService lessons;
   private final TicketGitRepoStorage tickets;
+  private final int factLimit;
 
-  public AuditCatalog(MemoryService catalog, LessonService lessons, TicketGitRepoStorage tickets) {
+  public AuditCatalog(MemoryService catalog, LessonService lessons, TicketGitRepoStorage tickets,
+      int factLimit) {
     products = RepositoryMemoryService.forCheckout(catalog, tickets.checkout());
     this.lessons = lessons;
     this.tickets = tickets;
+    this.factLimit = factLimit;
   }
 
   public void apply(AuditEntry original, AuditDecision change) throws IOException {
@@ -65,7 +68,9 @@ public final class AuditCatalog {
             || !destination.summary().equals(change.summary()))) {
       if (destination.product()) {
         final MemoryDbo current = products.find(destination.id()).orElseThrow();
-        products.saveReviewed(current.toBuilder().memorySummary(change.summary())
+        final String summary = ProductSummary.forEdit(Optional.of(current), change.body(),
+            change.summary(), current.forceFact(), factLimit);
+        products.saveReviewed(current.toBuilder().memorySummary(summary)
             .memory(change.body()).build(), current.revision());
       } else {
         final LessonDbo current = lessons.find(destination.id()).orElseThrow();

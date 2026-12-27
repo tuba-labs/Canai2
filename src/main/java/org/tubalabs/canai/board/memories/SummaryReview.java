@@ -10,7 +10,7 @@ import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.tools.MetadataText;
 
 /** A review pins each saved entry independently. Never hold the catalog lock during generation. */
-public record SummaryReview(MemoryService products, LessonService lessons) {
+public record SummaryReview(MemoryService products, LessonService lessons, int factLimit) {
 
   public record Entry(Kind kind, UUID id, String category, String revision, String summary) {
     static Entry product(MemoryDbo item) {
@@ -43,7 +43,7 @@ public record SummaryReview(MemoryService products, LessonService lessons) {
 
   public List<Entry> entries() {
     synchronized (products) {
-      return Stream.concat(products.getMemories().stream().filter(item -> !item.forceFact())
+      return Stream.concat(products.getMemories().stream().filter(item -> !item.fitsFact(factLimit))
               .map(Entry::product), lessons.display().stream().map(Entry::lesson))
           .sorted(Comparator.comparing(Entry::category).thenComparing(Entry::summary)
               .thenComparing(Entry::id)).toList();
@@ -78,8 +78,10 @@ public record SummaryReview(MemoryService products, LessonService lessons) {
 
   private MemoryDbo product(Entry entry) {
     final MemoryDbo item = products.find(entry.id()).orElseThrow(SummaryReview::deleted);
-    if (item.forceFact()) {
-      throw new MemoryReviewConflict("Force fact is enabled. This entry is no longer eligible.");
+    if (item.fitsFact(factLimit)) {
+      throw new MemoryReviewConflict(item.forceFact()
+          ? "Force fact is enabled. This entry is no longer eligible."
+          : "This entry is a fact. Only reference and Lesson summaries can be edited.");
     }
     check(entry, Entry.product(item));
     return item;

@@ -110,7 +110,8 @@ class SummaryController {
   }
 
   private SummaryReview review(BoardBaseDbo board) throws IOException {
-    return new SummaryReview(knowledge.forBoard(board), knowledge.lessonsForBoard(board));
+    return new SummaryReview(knowledge.forBoard(board), knowledge.lessonsForBoard(board),
+        page.factLimit(board));
   }
 
   private static ResponseEntity<?> error(HttpStatus status, String message) {
