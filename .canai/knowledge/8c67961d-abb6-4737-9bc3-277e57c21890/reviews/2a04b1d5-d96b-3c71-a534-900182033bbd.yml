@@ -1,0 +1,15 @@
+id: "2a04b1d5-d96b-3c71-a534-900182033bbd"
+sequence: 129
+ticket: "CA-261227-7C32W7"
+proposal: !<create>
+  filename: "3179cd4f-483e-36ce-abc3-d9ff13160690.md"
+  categories:
+  - "Knowledge and skills"
+  content: "In Knowledge, a fact’s summary is read-only."
+origin:
+  ticketId: "CA-261227-7C32W7"
+  exchange: "8c67961d-abb6-4737-9bc3-277e57c21890"
+  source: "9df2d47bd2757f5ef4d97975f4fb6622be956e42"
+summary: "Keep fact summaries read-only in Knowledge."
+entryId: "22b03140-3de0-3413-b689-c698aa23f782"
+lesson: false
