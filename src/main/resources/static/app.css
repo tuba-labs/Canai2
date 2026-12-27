@@ -2461,6 +2461,7 @@ fieldset.segments { inline-size: 100%; }
   grid-template-columns: subgrid;
   align-items: baseline;
 }
+#knowledge-reader .proposal-categories button[hidden] { display: none; }
 #knowledge-reader .reader-headings {
   position: sticky;
   top: 0;
