@@ -25,6 +25,7 @@ public record BoardSettingsDbo(
     Optional<EngineChoice> suggestedWithdrawTicketEngine,
     Optional<String> testingBranch,
     Optional<Integer> workspacePoolSize,
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean singleImplementation,
     Optional<RunningPlacement> runningPlacement,
     @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean knowledgeDisabled,
     Boolean showWhip,

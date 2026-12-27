@@ -49,6 +49,12 @@ final class TicketWorkEligibility {
     return ticket.skipDesign() ? STEPS.IMPLEMENTING : STEPS.DESIGNING;
   }
 
+  static boolean implementation(TicketMetadata ticket) {
+    return ticket.type().implementation() && (ticket.status() == TicketStatus.TODO
+        ? initialStep(ticket) == STEPS.IMPLEMENTING
+        : ticket.ticketSubState().filter(STEPS.IMPLEMENTING::equals).isPresent());
+  }
+
   static boolean canContinue(TicketMetadata ticket, TicketSubState step, Set<String> available) {
     if (step == STEPS.CODE_HEALTH
         || step == STEPS.DESIGNING || step == STEPS.YOLO_PLAN || step == STEPS.MAINTENANCE_PLAN) {

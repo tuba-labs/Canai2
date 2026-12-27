@@ -42,8 +42,8 @@ final class ConfigurationCodec {
       "suggestedClassificationEngine", "suggestedDesignEngine", "suggestedImplementationEngine",
       "suggestedInvestigationEngine", "suggestedInvestigationInterviewEngine",
       "suggestedMergeEngine", "suggestedWithdrawTicketEngine", "testingBranch",
-      "workspacePoolSize", "runningPlacement", "knowledgeDisabled", "showWhip",
-      "markReadyByDefault", "skipDesignByDefault", "aiTestsByDefault", "aiOnlyTesting",
+      "workspacePoolSize", "singleImplementation", "runningPlacement", "knowledgeDisabled",
+      "showWhip", "markReadyByDefault", "skipDesignByDefault", "aiTestsByDefault", "aiOnlyTesting",
       "editTicketDrafts", "quickRegister", "cacheSeconds");
 
   private static final Set<String> LEGACY_INTERVALS = Set.of("tickets", "knowledge", "lessons",

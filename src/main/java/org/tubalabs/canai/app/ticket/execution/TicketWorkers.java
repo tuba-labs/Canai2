@@ -72,6 +72,11 @@ class TicketWorkers {
     return running.containsKey(key);
   }
 
+  synchronized boolean implementing(String board) {
+    return running.values().stream().anyMatch(active -> active.implementation()
+        && active.execution().board().id().equals(board));
+  }
+
   void renewLeases() {
     for (final Active active : List.copyOf(running.values())) {
       try {
@@ -138,7 +143,8 @@ class TicketWorkers {
       });
       exclusive = maintenance;
       submitted = true;
-      running.put(candidate.key(), new Active(execution, task));
+      // The ticket can advance before its implementation worker finishes the handoff.
+      running.put(candidate.key(), new Active(execution, task, candidate.implementation()));
       return true;
     } catch (final RuntimeException e) {
       log.warn("Could not claim ticket {}", candidate.ticket().id(), e);
@@ -222,6 +228,6 @@ class TicketWorkers {
     executor.shutdownNow();
   }
 
-  private record Active(TicketExecution execution, Future<?> future) {
+  private record Active(TicketExecution execution, Future<?> future, boolean implementation) {
   }
 }

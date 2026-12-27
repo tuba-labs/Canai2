@@ -751,6 +751,8 @@ class BoardSettingsControllerTest {
     assertSlider(html, "workspacePoolSize", 0, maximum);
     assertThat(html).containsSubsequence("Testing branch", "Workspace pool size",
         "<output for=\"workspacePoolSize\">1</output>", "disk space", "Write parallelism");
+    assertThat(html).contains("One implementation at a time", "name=\"singleImplementation\"")
+        .doesNotContain("name=\"singleImplementation\" value=\"true\" checked");
     assertThat(settings.boardOverrides(first).idleWorkspaceLimit()).isOne();
     settings.saveBoardSettings(first, BoardSettingsDbo.builder()
         .workspacePoolSize(Optional.of(Integer.MAX_VALUE)).build());
@@ -758,6 +760,7 @@ class BoardSettingsControllerTest {
         "<output for=\"workspacePoolSize\">" + maximum + "</output>")));
     assertThat(settings.boardOverrides(first).idleWorkspaceLimit()).isEqualTo(Integer.MAX_VALUE);
     mvc.perform(submit(page, path).param("section", "GENERAL")
+            .param("singleImplementation", "true")
             .param("workspacePoolSize", Integer.toString(maximum)))
         .andExpect(redirectedUrl(path));
     for (final String invalid : List.of("-1", "1.5", "abc", "2147483648",
@@ -770,10 +773,15 @@ class BoardSettingsControllerTest {
     mvc.perform(submit(page, path).param("section", "DEFAULTS").param("workspacePoolSize", "5"))
         .andExpect(redirectedUrl(path + "#board-defaults"));
     assertThat(settings.loadTicketDefaults(first).idleWorkspaceLimit()).isEqualTo(maximum);
+    assertThat(settings.loadTicketDefaults(first).singleImplementation()).isTrue();
+    assertThat(settings.loadTicketDefaults(second).singleImplementation()).isFalse();
+    mvc.perform(get(path)).andExpect(content().string(containsString(
+        "name=\"singleImplementation\" value=\"true\" checked")));
     assertThat(settings.loadTicketDefaults(second).idleWorkspaceLimit()).isOne();
     mvc.perform(submit(page, path).param("section", "GENERAL").param("workspacePoolSize", "0"))
         .andExpect(redirectedUrl(path));
     assertThat(settings.boardOverrides(first).workspacePoolSize()).contains(0);
+    assertThat(settings.boardOverrides(first).singleImplementation()).isFalse();
     mvc.perform(get(path)).andExpect(content().string(containsString(
         "<output for=\"workspacePoolSize\">0</output>")));
     assertThat(settings.loadScheduling()).isEqualTo(workers);
@@ -995,6 +1003,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(not(containsString("mcp-form"))))
         .andExpect(content().string(not(containsString("Install MCP configuration"))))
         .andExpect(content().string(not(containsString("runningPlacement"))))
+        .andExpect(content().string(not(containsString("singleImplementation"))))
         .andExpect(content().string(not(containsString("restartBehaviour"))))
         .andExpect(content().string(not(containsString("Ticket defaults"))))
         .andExpect(content().string(not(containsString("publishBlog"))))

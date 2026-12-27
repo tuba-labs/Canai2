@@ -150,6 +150,26 @@
         </div>
       </div>
     </section>
+    <section class="settings-group" aria-labelledby="ticket-scheduling-title" th:if="${part == 'general'}">
+      <h2 id="ticket-scheduling-title">Ticket scheduling</h2>
+      <div class="settings-row">
+        <label class="settings-label" for="singleImplementation">One implementation at a time</label>
+        <div class="settings-control">
+          <div class="settings-toggle">
+            <input type="checkbox" id="singleImplementation" th:field="*{singleImplementation}"
+                   aria-describedby="single-implementation-help">
+          </div>
+          <p data-search-description class="settings-note" id="single-implementation-help">
+            Wait for running implementations on this board to finish before starting the next one.
+            Design work and other boards can still run in parallel.
+          </p>
+          <p class="settings-note field-error" th:if="${#fields.hasErrors('singleImplementation')}"
+             id="singleImplementation-error" data-error-for="singleImplementation">
+            Choose whether to run one implementation at a time.
+          </p>
+        </div>
+      </div>
+    </section>
     <section class="settings-group" aria-labelledby="drafts-title" th:if="${part == 'general'}">
       <h2 id="drafts-title">Ticket drafting</h2>
       <div class="settings-row">
