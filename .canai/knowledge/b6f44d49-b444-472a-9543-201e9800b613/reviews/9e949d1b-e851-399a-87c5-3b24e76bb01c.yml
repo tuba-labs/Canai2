@@ -8,6 +8,22 @@ proposal: !<create>
   content: "After explicit confirmation, board setup initializes an empty repository\
     \ with main as source and test as testing, both at one empty initial commit with\
     \ no files."
+publication:
+  revision: ""
+  result:
+    memoryId: "2cda30e1-6771-3209-a3b3-fdafe1ee2772.md"
+    isFact: true
+    category:
+    - "Git and workspaces"
+    memorySummary: "Initialize empty repositories with main and test"
+    memory: "After explicit confirmation, board setup initializes an empty repository\
+      \ with main as source and test as testing, both at one empty initial commit\
+      \ with no files."
+    entryId: "96567982-42c1-3e00-974a-20cf958f1da5"
+    forceFact: false
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-27T02:55:20.451726300Z"
 origin:
   ticketId: "CA-261226-CTW7DE"
   exchange: "b6f44d49-b444-472a-9543-201e9800b613"

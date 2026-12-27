@@ -7,6 +7,9 @@ proposal: !<create>
   - "Knowledge and skills"
   content: "New Product knowledge entries use the category currently being viewed.\
     \ Users cannot create an entry from All."
+decision:
+  outcome: "REJECTED"
+  timestamp: "2026-12-27T02:55:20.472452Z"
 origin:
   ticketId: "CA-261226-Y3LRLJ"
   exchange: "67e8704f-8543-4b8d-a960-aa4227cb5e42"
