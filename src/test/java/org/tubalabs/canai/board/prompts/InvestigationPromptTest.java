@@ -61,6 +61,31 @@ class InvestigationPromptTest extends BoardPromptFixture {
   }
 
   @Test
+  void asksBeforeGivingUpOnVerificationOnFreshAndResumedTurns() throws IOException {
+    final Investigation input = new Investigation("test", "a".repeat(40), Optional.empty(),
+        List.of(), "Can you verify this in the app?");
+    for (final ChatTools access : ChatTools.values()) {
+      for (final boolean resume : List.of(false, true)) {
+        final RenderedPrompt chat = prompts.discussion(input, access, resume, resume,
+            Optional.empty());
+        assertThat(chat.text().replaceAll("\\s+", " "))
+            .contains("read-only by default", "Run permitted inspections directly",
+                "Before declaring verification impossible, request one-time approval",
+                "require_escalated", "purpose and likely effects", "neither YOLO nor an MCP",
+                "private data", "retry a declined command", "Continue after either decision",
+                "Report actual results and remaining limitations")
+            .doesNotContain("Never write files.");
+        assertThat(chat.validateReply("{\"answer\":\"Declined. App state unverified.\"}"))
+            .isInstanceOf(PromptReply.Answer.class);
+      }
+    }
+    for (final PromptType type : List.of(PromptType.INVESTIGATION_INTERVIEW,
+        PromptType.INVESTIGATION_TO_TICKETS)) {
+      assertThat(prompts.render(type, input).text()).doesNotContain("require_escalated");
+    }
+  }
+
+  @Test
   void distinguishesOrderedWorkFromIndependentTicketsWhenDraftsAreAvailable()
       throws IOException {
     final Investigation input = new Investigation("test", "a".repeat(40), Optional.empty(),

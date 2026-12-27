@@ -45,22 +45,28 @@ record AgentAccess(PromptType type, Harness harness) {
   private List<Permission> read() {
     final boolean streaming = type == PromptType.INVESTIGATION || type == PromptType.ADVICE
         || type == PromptType.INVESTIGATION_INTERVIEW;
+    final boolean chat = type == PromptType.INVESTIGATION && "codex".equals(harness.id());
     return List.of(
-        new Permission("Files", "Read-only", SANDBOX,
+        new Permission("Files", chat ? "Read-only by default" : "Read-only", SANDBOX,
             "The agent can inspect files to inform its answer. Read-only blocks writes but"
                 + " can allow reads outside the repository, including personal files."),
-        new Permission("Commands", "Read-only inspection", SANDBOX,
-            "Shell commands can search files and inspect history within the sandbox."
+        new Permission("Commands", "Read-only inspection", SANDBOX, chat
+            ? "Permitted inspections run without asking. In ordinary chat, Codex can request"
+                + " one command outside the sandbox without enabling YOLO. It can change files,"
+                + " launch processes or send data with the Canai server account’s permissions."
+            : "Shell commands can search files and inspect history within the sandbox."
                 + " Read-only does not disable commands."),
         new Permission("Network", "Restricted by the harness", SANDBOX,
-            (streaming ? "Codex blocks network access for streamed shell commands. " : "")
+            (streaming ? "Codex blocks network access for sandboxed shell commands. " : "")
                 + "For command-line runs, network limits follow the harness configuration."
                 + " These limits do not isolate the model provider or connected tools."),
-        type == PromptType.INVESTIGATION && "codex".equals(harness.id())
-            ? new Permission("Approvals", "One MCP action at a time", CANAI,
-                "Anyone with board access can allow or decline a tool request in chat."
-                    + " Actions can spend credits or use connected accounts."
-                    + " Shell, file and network restrictions stay in place.")
+        chat
+            ? new Permission("Approvals", "One command or MCP action at a time", CANAI,
+                "Anyone with board access, including remote users, can choose Allow once or"
+                    + " Decline in chat. The first decision wins. Approval covers one run of"
+                    + " the displayed command, arguments and working directory. Repeating it"
+                    + " needs fresh approval. MCP actions can spend credits or use connected"
+                    + " accounts. Stopping or finishing clears pending requests.")
             : new Permission("Approvals", "No interactive approval", SANDBOX,
                 "To keep the run unattended, Codex rejects requests that need a person."
                     + " Other harnesses apply their own approval policy."));

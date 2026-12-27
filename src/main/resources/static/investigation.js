@@ -439,6 +439,21 @@ function renderProgress({ message, percent, attempt }) {
   if (status.textContent !== label) status.textContent = label;
 }
 
+function showCommand(area, { command, action }) {
+  area.append(element("strong", "Run this command once on the Canai server?"));
+  const details = element("dl");
+  const directory = command.directory.startsWith("~") ? "Working directory (~ is server home)"
+    : "Working directory";
+  for (const [label, value] of [["Purpose", action], ["Command and arguments", command.line],
+    [directory, command.directory]]) {
+    const field = element("dd");
+    field.append(element(label === "Purpose" ? "span" : "code", value));
+    details.append(element("dt", label), field);
+  }
+  area.append(details, element("p", "This command can change or delete files, launch processes "
+    + "or send data with the server account’s permissions. Its effects can outlast the investigation."));
+}
+
 function showPermission(prompt) {
   const area = byId("tool-permission");
   if (!area || area.dataset.request === prompt?.id) return;
@@ -449,18 +464,25 @@ function showPermission(prompt) {
     return;
   }
   area.dataset.request = prompt.id;
-  area.append(element("strong", "Allow " + prompt.tool + "?"), element("p", prompt.action));
-  if (prompt.cost) area.append(element("p", "Cost · " + prompt.cost));
+  area.scrollTop = 0;
+  if (prompt.command) {
+    showCommand(area, prompt);
+  } else {
+    area.append(element("strong", "Allow " + prompt.tool + "?"), element("p", prompt.action));
+    if (prompt.cost) area.append(element("p", "Cost · " + prompt.cost));
+  }
   const actions = element("div", "", "chat-actions");
   const decide = decision => post("permission", { request: prompt.id, decision });
   actions.append(button("Allow once", () => decide("ALLOW_ONCE"), "primary-action"),
     button("Decline", () => decide("DECLINE"), "secondary-action"));
-  area.append(element("small", "This may spend credits or use a connected account. "
-    + "Anyone on this board can decide. The first response counts."), actions);
+  const notice = prompt.command ? "Repeating this command requires fresh approval. "
+    : "This may spend credits or use a connected account. ";
+  area.append(element("small", notice + "Anyone on this board can decide. The first response counts."),
+    actions);
 }
 
 function show(next) {
-  showPermission(next.approvals?.[0]);
+  showPermission(next.commandApproval ?? next.approvals?.[0]);
   showExpertise(next.categories);
   byId("chat-actions").hidden = false;
   notifyChanges(next);

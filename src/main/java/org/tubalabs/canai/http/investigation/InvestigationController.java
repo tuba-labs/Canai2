@@ -374,7 +374,7 @@ class InvestigationController {
   ResponseEntity<Void> permission(@ModelAttribute("board") BoardBaseDbo board,
       @PathVariable UUID key, @RequestParam UUID request, @RequestParam ToolDecision decision)
       throws IOException {
-    access.room(board, key).decideMcp(request, decision == ToolDecision.ALLOW_ONCE);
+    access.room(board, key).decideTool(request, decision == ToolDecision.ALLOW_ONCE);
     return ResponseEntity.noContent().build();
   }
 

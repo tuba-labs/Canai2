@@ -77,6 +77,10 @@ public final class AgentClient {
     return supported(api::interactiveMcp);
   }
 
+  public boolean supportsCommandApprovals() {
+    return supported(api::commandApprovals);
+  }
+
   AgentServiceMBean service() {
     return api;
   }
@@ -97,9 +101,13 @@ public final class AgentClient {
   AgentObservation open(HarnessRequest request, Duration timeout) {
     // Older agents also write raw chat replies, including signed download URLs, to disk.
     if (request.interactiveMcp()
-        && (request.continuation() == null || !request.continuation().attach())
-        && !supportsInteractiveMcp()) {
-      throw new AgentUpgradeRequired("investigation chat approvals");
+        && (request.continuation() == null || !request.continuation().attach())) {
+      if (!supportsInteractiveMcp()) {
+        throw new AgentUpgradeRequired("investigation chat approvals");
+      }
+      if (request.interactiveCommands() && !supportsCommandApprovals()) {
+        throw new AgentUpgradeRequired("investigation chat command approvals");
+      }
     }
     final CallRequest call = CallRequest.of(request, timeout);
     final UUID id = call.run().id();

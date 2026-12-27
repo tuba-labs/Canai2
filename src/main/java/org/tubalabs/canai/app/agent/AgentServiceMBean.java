@@ -36,6 +36,9 @@ public interface AgentServiceMBean {
 
   boolean interactiveMcp();
 
+  boolean commandApprovals();
+
+  // Retain the original decision operation across application handovers.
   boolean decideMcp(String owner, String run, String request, boolean allow);
 
   byte[] media(String owner, String run, int index);

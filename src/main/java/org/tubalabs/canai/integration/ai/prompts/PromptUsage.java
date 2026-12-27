@@ -86,6 +86,7 @@ public final class PromptUsage {
     }
     if (type == PromptType.INVESTIGATION) {
       uses.put(PromptType.LIVE_DISCUSSION, "During live discussion");
+      uses.put(PromptType.COMMAND_APPROVALS, "In ordinary investigation chat");
       uses.put(PromptType.RESUME_DISCUSSION, "After an interview");
       uses.put(PromptType.DOWNLOADS, "When downloads are available");
       uses.put(PromptType.NO_DOWNLOADS, "Without downloads");

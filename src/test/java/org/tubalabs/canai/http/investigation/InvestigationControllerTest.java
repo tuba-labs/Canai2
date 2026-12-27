@@ -163,10 +163,10 @@ import org.tubalabs.canai.integration.ai.HarnessResult;
 import org.tubalabs.canai.integration.ai.HarnessRun;
 import org.tubalabs.canai.integration.ai.HarnessSteering.Delivery;
 import org.tubalabs.canai.integration.ai.HarnessThread;
-import org.tubalabs.canai.integration.ai.McpApproval;
 import org.tubalabs.canai.integration.ai.McpConnection;
 import org.tubalabs.canai.integration.ai.TokenCost;
 import org.tubalabs.canai.integration.ai.TokenUsage;
+import org.tubalabs.canai.integration.ai.ToolApproval;
 import org.tubalabs.canai.integration.ai.codex.MediaEvents;
 import org.tubalabs.canai.integration.ai.preparation.Preparation;
 import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
@@ -349,7 +349,7 @@ class InvestigationControllerTest {
     final UUID key = UUID.randomUUID();
     final List<Boolean> decisions = new ArrayList<>();
     run.request().responseText().orElseThrow().approvals(
-        List.of(new McpApproval(key, "Calendar", "Add meeting", "")),
+        List.of(new ToolApproval(key, "Calendar", "Add meeting", "")),
         (id, allow) -> key.equals(id) && decisions.add(allow));
     await().until(() -> !room.await(-1, -1).approvals().isEmpty());
     mvc.perform(permission(session, key, "ALLOW_ONCE")).andExpect(status().isNoContent());
@@ -382,6 +382,7 @@ class InvestigationControllerTest {
         .param("sequential", "true"))
         .andExpect(status().isAccepted());
     final Pending chat = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(chat.request().interactiveCommands()).isFalse();
     assertThat(chat.request().prompt()).contains(SubtaskList.QUESTION, "Check every named unit",
         "exactly one SEQUENTIAL proposal");
     assertThat(chat.request().prompt()).doesNotContain("stage_ticket_drafts");
@@ -1858,6 +1859,86 @@ class InvestigationControllerTest {
   }
 
   @Test
+  void managedCommandDecisionsAreScopedToOneLiveRequest(@Autowired MockMvc mvc,
+      @Autowired RestartAdmission admission, @Autowired BoardSettingsManager settings)
+      throws Exception {
+    final AgentFixture service = new AgentFixture(registration.resolve("agent"), harness);
+    final AgentClient client = service.connect(admission, settings);
+    when(harnesses.find("fixture")).thenReturn(Optional.of(service.remote(client, harness)));
+    when(harness.supportsBoardMcp()).thenReturn(false);
+    assertThat(settings.yolo(board).enabled()).isFalse();
+    final Pending run = startManagedChat();
+    assertThat(run.request().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+    assertThat(run.request().mcp()).isEmpty();
+    assertThat(run.request().interactiveCommands()).isTrue();
+    final HarnessRequest.ResponseText listener = run.request().responseText().orElseThrow();
+    final List<Boolean> decisions = new ArrayList<>();
+    final MockHttpSession visitor = new MockHttpSession();
+    final ToolApproval.Command command = new ToolApproval.Command(
+        "RobloxStudioBeta.exe 'Example Place.rbxl'", "C:/Places");
+    for (final boolean allow : List.of(true, false)) {
+      final UUID key = UUID.randomUUID();
+      listener.approvals(List.of(new ToolApproval(key, "Shell command", "Open the place", "",
+          command)), (id, decision) -> key.equals(id) && decisions.add(decision));
+      await().until(() -> !room.await(-1, -1).approvals().isEmpty());
+      mvc.perform(get(path + "/snapshot").with(remote()).session(visitor))
+          .andExpect(header().string("Cache-Control", "no-store"))
+          .andExpect(jsonPath("$.approvals").isEmpty())
+          .andExpect(jsonPath("$.commandApproval.id").value(key.toString()))
+          .andExpect(jsonPath("$.commandApproval.action").value("Open the place"))
+          .andExpect(jsonPath("$.commandApproval.command.line").value(command.line()))
+          .andExpect(jsonPath("$.commandApproval.command.directory").value(command.directory()));
+      mvc.perform(permission(visitor, key, "ALWAYS").with(remote()))
+          .andExpect(status().isBadRequest());
+      mvc.perform(permission(visitor, key, allow ? "ALLOW_ONCE" : "DECLINE").with(remote()))
+          .andExpect(status().isNoContent());
+      mvc.perform(permission(session, key, "ALLOW_ONCE")).andExpect(status().isConflict());
+    }
+    assertThat(decisions).containsExactly(true, false);
+    final UUID expired = UUID.randomUUID();
+    listener.approvals(List.of(new ToolApproval(expired, "Shell command", "Recheck", "", command)),
+        (id, decision) -> decisions.add(decision));
+    await().until(() -> !room.await(-1, -1).approvals().isEmpty());
+    run.complete("{\"answer\":\"Opened once. Repeat declined. Issue unverified.\"}", thread);
+    final Conversation chat = finished();
+    assertThat(chat.latest().orElseThrow().answer()).contains("Repeat declined. Issue unverified.");
+    assertThat(DiscussionText.messages(chat).toString()).doesNotContain(command.line());
+    mvc.perform(permission(visitor, expired, "ALLOW_ONCE")).andExpect(status().isConflict());
+    assertThat(room.await(-1, -1).approvals()).isEmpty();
+    assertThat(decisions).containsExactly(true, false);
+    verify(harness).start(any());
+  }
+
+  @Test
+  void racingCommandDecisionsAndStopRetireAllRequests(@Autowired MockMvc mvc) throws Exception {
+    final Pending run = discussion(mvc, "Verify the app");
+    final HarnessRequest.ResponseText listener = run.request().responseText().orElseThrow();
+    final List<Boolean> decisions = new ArrayList<>();
+    final MockHttpSession visitor = new MockHttpSession();
+    final List<ToolApproval> prompts = List.of("one", "two", "three").stream()
+        .map(name -> new ToolApproval(UUID.randomUUID(), "Shell command", "Check the app", "",
+            new ToolApproval.Command("app --check " + name, "/work"))).toList();
+    listener.approvals(prompts, (id, allow) -> decisions.add(allow));
+    final UUID key = prompts.getFirst().id();
+    try (final ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+      final Future<Integer> approve = pool.submit(() -> mvc.perform(permission(visitor, key,
+          "ALLOW_ONCE").with(remote())).andReturn().getResponse().getStatus());
+      final Future<Integer> decline = pool.submit(() -> mvc.perform(permission(session, key,
+          "DECLINE")).andReturn().getResponse().getStatus());
+      assertThat(List.of(approve.get(), decline.get())).containsExactlyInAnyOrder(204, 409);
+      assertThat(decisions).containsExactly(approve.get() == 204);
+    }
+    listener.approvals(prompts, (id, allow) -> decisions.add(allow));
+    assertThat(room.await(-1, -1).approvals()).containsExactlyElementsOf(prompts.subList(1, 3));
+    room.stop(room.read().revision());
+    for (final ToolApproval prompt : prompts) {
+      mvc.perform(permission(visitor, prompt.id(), "ALLOW_ONCE")).andExpect(status().isConflict());
+    }
+    assertThat(finished().latest().orElseThrow().attempt().status()).isEqualTo(Status.STOPPED);
+    assertThat(decisions).hasSize(1);
+  }
+
+  @Test
   void visitorsDecideOnceAndStopRetiresTheNextPrompt(@Autowired MockMvc mvc) throws Exception {
     final Pending run = discussion(mvc, "Generate one chant");
     final HarnessRequest.ResponseText listener = run.request().responseText().orElseThrow();
@@ -1865,7 +1946,7 @@ class InvestigationControllerTest {
     final MockHttpSession visitor = new MockHttpSession();
     final List<Boolean> decisions = new ArrayList<>();
     final UUID key = UUID.randomUUID();
-    listener.approvals(List.of(new McpApproval(key, "ElevenLabs", "Generate", "10 credits")),
+    listener.approvals(List.of(new ToolApproval(key, "ElevenLabs", "Generate", "10 credits")),
         (request, allow) -> decisions.add(allow));
     mvc.perform(get(path + "/snapshot").session(visitor))
         .andExpect(jsonPath("$.approvals[0].id").value(key.toString()))
@@ -1874,7 +1955,7 @@ class InvestigationControllerTest {
         .param("decision", "ALLOW_ONCE")).andExpect(status().isForbidden());
     mvc.perform(permission(visitor, key, "ALLOW_ONCE")).andExpect(status().isNoContent());
     final UUID next = UUID.randomUUID();
-    listener.approvals(List.of(new McpApproval(next, "ElevenLabs", "Generate", "10 credits")),
+    listener.approvals(List.of(new ToolApproval(next, "ElevenLabs", "Generate", "10 credits")),
         (request, allow) -> decisions.add(allow));
     mvc.perform(permission(visitor, key, "ALLOW_ONCE")).andExpect(status().isConflict());
     try (final ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -1886,7 +1967,7 @@ class InvestigationControllerTest {
     }
     assertThat(decisions).containsExactly(true, false);
     final UUID late = UUID.randomUUID();
-    listener.approvals(List.of(new McpApproval(late, "Calendar", "Create event", "")),
+    listener.approvals(List.of(new ToolApproval(late, "Calendar", "Create event", "")),
         (request, allow) -> decisions.add(allow));
     room.stop(room.read().revision());
     mvc.perform(permission(visitor, late, "ALLOW_ONCE")).andExpect(status().isConflict());
@@ -2014,6 +2095,8 @@ class InvestigationControllerTest {
     room = manager.room(board, key);
     final Pending first = pending.poll(5, TimeUnit.SECONDS);
     assertThat(first.request().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+    assertThat(first.request().interactiveCommands()).isFalse();
+    assertThat(first.request().prompt()).doesNotContain("require_escalated");
     assertThat(first.request().prompt()).contains("Check spacing.", "Check layout.", "#137abc",
         "Measure contrast.", "Interface", "categoryChange", "Accessibility");
     first.complete("""

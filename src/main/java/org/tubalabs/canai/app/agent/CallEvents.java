@@ -15,7 +15,7 @@ import org.tubalabs.canai.integration.ai.HarnessMedia;
 import org.tubalabs.canai.integration.ai.HarnessProgress;
 import org.tubalabs.canai.integration.ai.HarnessRequest;
 import org.tubalabs.canai.integration.ai.HarnessSteering;
-import org.tubalabs.canai.integration.ai.McpApproval;
+import org.tubalabs.canai.integration.ai.ToolApproval;
 
 /** Bounded, in-memory stream retained until collection. Only unconsumed text crosses JMX. */
 @RequiredArgsConstructor
@@ -23,9 +23,10 @@ final class CallEvents implements HarnessRequest.ResponseText, HarnessMedia {
   private final int limit;
   private final SteeringChannel steering;
   private final boolean interactive;
+  private final boolean commands;
   private final Set<UUID> decided = new HashSet<>();
-  private List<McpApproval> approvals = List.of();
-  private McpApproval.Decision decision;
+  private List<ToolApproval> approvals = List.of();
+  private ToolApproval.Decision decision;
   private final List<String> formats = new ArrayList<>();
   private final List<byte[]> files = new ArrayList<>();
   private final StringBuilder preview = new StringBuilder();
@@ -36,7 +37,7 @@ final class CallEvents implements HarnessRequest.ResponseText, HarnessMedia {
 
   record Update(String key, String text, int next, Optional<HarnessProgress> progress,
                 List<String> formats, @JsonInclude(JsonInclude.Include.NON_EMPTY)
-                List<McpApproval> approvals) {
+                List<ToolApproval> approvals) {
   }
 
   @Override
@@ -45,13 +46,18 @@ final class CallEvents implements HarnessRequest.ResponseText, HarnessMedia {
   }
 
   @Override
-  public synchronized void approvals(List<McpApproval> pending, McpApproval.Decision handler) {
+  public boolean interactiveCommands() {
+    return commands;
+  }
+
+  @Override
+  public synchronized void approvals(List<ToolApproval> pending, ToolApproval.Decision handler) {
     approvals = pending.stream().filter(item -> !decided.contains(item.id())).toList();
     decision = handler;
   }
 
   boolean decide(UUID id, boolean allow) {
-    final McpApproval.Decision handler;
+    final ToolApproval.Decision handler;
     synchronized (this) {
       if (approvals.stream().noneMatch(item -> item.id().equals(id))) {
         return false;

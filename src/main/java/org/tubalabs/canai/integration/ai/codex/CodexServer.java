@@ -148,9 +148,10 @@ final class CodexServer {
         implementation() ? "on-request" : "never")
         .put("cwd", request.workspace().toAbsolutePath().toString());
     if (request.interactiveMcp()) {
+      final boolean commands = request.interactiveCommands();
       params.put("approvalsReviewer", "user");
       params.putObject("approvalPolicy").putObject("granular")
-          .put("sandbox_approval", false).put("rules", false).put("skill_approval", false)
+          .put("sandbox_approval", commands).put("rules", commands).put("skill_approval", false)
           .put("request_permissions", false).put("mcp_elicitations", true);
     } else if (implementation()) {
       params.put("approvalsReviewer", "auto_review");
