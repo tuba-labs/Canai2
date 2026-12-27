@@ -1,45 +1,23 @@
 import { openDialog } from "./dialogs.js";
 
-const key = "canai.board.tabs";
-
 export function setupBoardTabs(menu) {
   const trigger = menu.previousElementSibling;
-  const add = menu.parentElement;
+  const nav = menu.closest(".board-tabs");
   const dialog = document.getElementById("board-tab-settings");
   const list = dialog.querySelector("ol");
   const template = dialog.querySelector("template");
-  const tabs = new Map(Array.from(add.parentElement.querySelectorAll("[data-counts]"),
-    marker => [marker.dataset.counts, marker.closest(".board-tab")]));
-  let order;
   let reorder;
 
-  function restore() {
-    const remaining = new Map(tabs);
-    order = [];
-    try {
-      const saved = JSON.parse(localStorage.getItem(key));
-      if (Array.isArray(saved)) {
-        for (const entry of saved) {
-          if (!remaining.delete(entry?.id)) continue;
-          tabs.get(entry.id).hidden = entry.hidden === true;
-          order.push(entry.id);
-        }
-      }
-    } catch {
-      // Use the server order when preferences are unavailable.
-    }
-    for (const [id, tab] of remaining) {
-      tab.hidden = false;
-      order.push(id);
-    }
-    add.before(...order.map(id => tabs.get(id)));
-    if (dialog.open) render();
+  function tabs() {
+    return Array.from(nav.querySelectorAll("[data-counts]"), marker => ({
+      id: marker.dataset.counts, tab: marker.closest(".board-tab")
+    }));
   }
 
   function save() {
     try {
-      const entries = order.map(id => ({ id, hidden: tabs.get(id).hidden }));
-      localStorage.setItem(key, JSON.stringify(entries));
+      const entries = tabs().map(({ id, tab }) => ({ id, hidden: tab.hidden }));
+      localStorage.setItem(nav.dataset.preferences, JSON.stringify(entries));
     } catch {
       dialog.querySelector("[role=status]").hidden = false;
     }
@@ -55,8 +33,8 @@ export function setupBoardTabs(menu) {
   function render(selected = document.activeElement.closest("li")?.dataset.board,
       focusUp = document.activeElement.hasAttribute("data-up")) {
     list.replaceChildren();
-    order.forEach((id, index) => {
-      const tab = tabs.get(id);
+    const order = tabs();
+    order.forEach(({ id, tab }, index) => {
       const name = tab.querySelector(".board-name").textContent;
       const row = template.content.firstElementChild.cloneNode(true);
       row.dataset.board = id;
@@ -66,8 +44,9 @@ export function setupBoardTabs(menu) {
       const down = row.querySelector("[data-down]");
       if (reorder) {
         checkbox.remove();
-        movement(up, "Move " + name + " up", index === 0, () => move(index, -1));
-        movement(down, "Move " + name + " down", index === order.length - 1, () => move(index, 1));
+        movement(up, "Move " + name + " up", index === 0, () => move(tab, id, true));
+        movement(down, "Move " + name + " down", index === order.length - 1,
+          () => move(tab, id, false));
       } else {
         up.remove();
         down.remove();
@@ -85,14 +64,11 @@ export function setupBoardTabs(menu) {
     });
   }
 
-  function move(index, step) {
-    const next = index + step;
-    const id = order[index];
-    order.splice(index, 1);
-    order.splice(next, 0, id);
-    add.before(...order.map(id => tabs.get(id)));
+  function move(tab, id, up) {
+    if (up) tab.previousElementSibling.before(tab);
+    else tab.nextElementSibling.after(tab);
     save();
-    render(id, step < 0);
+    render(id, up);
   }
 
   menu.addEventListener("click", event => {
@@ -108,12 +84,8 @@ export function setupBoardTabs(menu) {
     openDialog(dialog, { opener: trigger });
   });
   dialog.querySelector(".primary-action").onclick = () => dialog.close();
-  restore();
+  nav.addEventListener("canai-tabs-restored", () => {
+    if (dialog.open) render();
+  });
   trigger.hidden = false;
-  window.addEventListener("storage", event => {
-    if (event.key === key || event.key === null) restore();
-  });
-  window.addEventListener("pageshow", event => {
-    if (event.persisted) restore();
-  });
 }

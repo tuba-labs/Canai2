@@ -1,17 +1,30 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <meta charset="utf-8">
 <link rel="stylesheet" href="/app.css">
-<header class="top">
-  <div class="top-inner">
-    <a class="brand" href="/">Canai</a>
-    <nav class="board-tabs" aria-label="Boards">
-      <div class="board-tab"><a href="/r/a/"><span class="board-name">Alpha</span><span data-counts="a"></span></a></div>
-      <div class="board-tab"><a href="/r/b/"><span class="board-name">Beta</span><span data-counts="b"></span></a></div>
-      <div class="board-tab"><a href="/r/c/"><span class="board-name">Gamma</span><span data-counts="c"></span></a></div>
-      <!-- controls -->
-  </div>
-</header>
+<script>
+const key = "canai.board.tabs";
+const initial = JSON.stringify([{ id: "gone" }, { id: "b" }, { id: "a" }, { id: "c", hidden: true }]);
+localStorage.setItem(key, initial);
+
+function inspectTabs(doc = document) {
+  const state = { visible: "", clickable: "", focusable: "" };
+  for (const marker of doc.querySelectorAll("[data-counts]")) {
+    const link = marker.closest("a");
+    const id = marker.dataset.counts;
+    if (link.checkVisibility({ visibilityProperty: true, opacityProperty: true })) state.visible += id;
+    const { x, y, width, height } = link.getBoundingClientRect();
+    const target = doc.elementFromPoint(x + width / 2, y + height / 2);
+    if (link.href && link.contains(target)) state.clickable += id;
+    link.focus();
+    if (doc.activeElement === link) state.focusable += id;
+  }
+  return state;
+}
+</script>
+<!-- header -->
+<button id="content">Page action</button>
+<img hidden src="/wait-for-dialogs" alt="">
 <output></output>
 <script type="module">
 const output = document.querySelector("output");
@@ -19,10 +32,17 @@ const menu = document.querySelector("#board-tab-actions");
 const trigger = menu.previousElementSibling;
 const dialog = document.querySelector("dialog");
 const tabs = document.querySelector(".board-tabs");
+const positions = () => Array.from(tabs.querySelectorAll(".board-tab > a"),
+  link => JSON.stringify(link.getBoundingClientRect())).join();
 const visible = () => Array.from(tabs.querySelectorAll("[data-counts]"))
   .filter(marker => marker.closest("a").offsetWidth).map(marker => marker.dataset.counts).join("");
 function check(ok, message) {
   if (!ok) throw new Error(message);
+}
+function expectTabs(state, ids, step) {
+  for (const [mode, actual] of Object.entries(state)) {
+    check(actual === ids, step + " " + mode + " was " + actual);
+  }
 }
 function open(reorder) {
   trigger.focus();
@@ -39,11 +59,60 @@ function open(reorder) {
 function done() {
   dialog.querySelector(".primary-action").click();
 }
+function storage(target) {
+  return new Promise(resolve => target.addEventListener("storage", resolve, { once: true }));
+}
+const other = document.createElement("iframe");
+other.name = "destination";
+other.width = innerWidth;
+other.height = 400;
+async function navigate(action) {
+  const loaded = new Promise(resolve => other.onload = resolve);
+  action();
+  await loaded;
+  return inspectTabs(other.contentDocument);
+}
+async function checkFallbacks() {
+  for (const invalid of [null, "{", "{}", '[{"id":"c","hidden":"yes"}]', '[{"id":"b"},{"id":"b"}]']) {
+    if (invalid === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, invalid);
+    expectTabs(await navigate(() => other.contentWindow.location.reload()), "abc", "Fallback " + invalid);
+  }
+  localStorage.setItem(key, initial);
+  expectTabs(await navigate(() => other.src = "/r/b/?blocked"), "abc", "Blocked storage");
+}
 try {
-  document.querySelector(".board-name").textContent = "Long".repeat(30);
-  localStorage.setItem("canai.board.tabs", JSON.stringify([{ id: "gone" }, { id: "b" }]));
+  expectTabs(window.partial, "", "Incomplete header");
+  expectTabs(inspectTabs(), "ba", "First display");
+  const initialPositions = positions();
+  // Withhold the module across a paint and interact with the rest of the page.
+  await new Promise(requestAnimationFrame);
+  const content = document.querySelector("#content");
+  content.onclick = () => content.textContent = "Ready";
+  content.click();
+  await new Promise(requestAnimationFrame);
+  check(content.textContent === "Ready", "Page blocked");
+  expectTabs(inspectTabs(), "ba", "Before menu import");
+  const first = tabs.querySelector("a");
+  document.body.append(other);
+  first.target = other.name;
+  expectTabs(await navigate(() => first.click()), "ba", "Navigation");
+  expectTabs(await navigate(() => other.contentWindow.location.reload()), "ba", "Refresh");
+  first.focus();
   await import("/board-tab-menu.js");
-  check(visible() === "bac", "Existing order and new boards");
+  check(document.activeElement === first && localStorage.getItem(key) === initial,
+    "Loading the menu disturbed focus or preferences");
+  expectTabs(inspectTabs(), "ba", "After menu import");
+  for (const icon of document.querySelectorAll(".main-nav .nav-icon, .board-change")) {
+    icon.hidden = false;
+  }
+  check(positions() === initialPositions, "Late controls or indicators moved a board link");
+  let synced = storage(other.contentWindow);
+  open(false)[2].querySelector("input").click();
+  done();
+  await synced;
+  expectTabs(inspectTabs(other.contentDocument), "bac", "Show in other tab");
+  check(visible() === "bac", "Restored hidden board in saved position");
   for (const theme of ["dark", "light"]) {
     document.documentElement.dataset.theme = theme;
     const rows = open(false);
@@ -71,17 +140,27 @@ try {
   }
   open(false)[1].querySelector("input").click();
   done();
-  const saved = JSON.parse(localStorage.getItem("canai.board.tabs"));
+  const saved = JSON.parse(localStorage.getItem(key));
   check(saved.map(entry => entry.id).join("") === "bac" && saved[1].hidden, "Saved settings");
   open(true);
-  localStorage.removeItem("canai.board.tabs");
-  window.dispatchEvent(new StorageEvent("storage", { key: "canai.board.tabs" }));
+  synced = storage(window);
+  other.contentWindow.localStorage.setItem(key, JSON.stringify([{ id: "c" }, { id: "b", hidden: true }]));
+  await synced;
+  check(visible() === "ca" && dialog.querySelector("li span").textContent === "Gamma",
+    "Dialog stale after another tab reordered and hid boards");
+  synced = storage(window);
+  other.contentWindow.localStorage.removeItem(key);
+  await synced;
   check(visible() === "abc" && dialog.querySelector("li span").textContent.startsWith("Long"),
     "Dialog stale after another tab reset preferences");
   done();
+  await checkFallbacks();
+  other.remove();
   output.textContent = "Passed";
 } catch (error) {
   output.textContent = String(error);
+} finally {
+  await fetch("/dialogs-finished");
 }
 </script>
 </html>
