@@ -209,7 +209,7 @@ function updateEditor({ entry, suggestion }, revision) {
   field.value = draft === entry.summary ? suggestion : draft;
   field.dispatchEvent(new Event("input", { bubbles: true }));
   form.elements.revision.value = revision;
-  const deletion = document.querySelector("#lesson-delete");
+  const deletion = document.querySelector("#entry-delete, #lesson-delete");
   if (deletion) {
     deletion.elements.revision.value = revision;
     deletion.elements.confirm.checked = false;

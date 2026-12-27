@@ -10,6 +10,10 @@
     <textarea name="summary">Keep active filters on refresh</textarea>
     <textarea name="body">Saved text</textarea>
   </form>
+  <form id="entry-delete">
+    <input type="hidden" name="revision" value="saved">
+    <label><input type="checkbox" name="confirm"><span>Delete “<span>Original</span>” permanently</span></label>
+  </form>
   <!-- review -->
   <output></output>
   <img hidden src="/wait-for-dialogs" alt="">
@@ -87,6 +91,9 @@
       form.reset();
       if (theme === "light") form.elements.summary.value = "Typed draft";
       form.elements.body.value = "Unsaved body";
+      const deletion = q("#entry-delete");
+      deletion.elements.confirm.checked = true;
+      deletion.elements.revision.value = "saved";
       calls = [];
       batches = [];
       fail = false;
@@ -139,6 +146,8 @@
       const draft = theme === "light" ? "Typed draft" : "My draft";
       check(form.elements.body.value === "Unsaved body" && form.elements.summary.value === draft
         && form.elements.revision.value === "updated", "Draft preserved");
+      check(deletion.elements.revision.value === "updated" && !deletion.elements.confirm.checked
+        && deletion.innerText.includes("Keep filters on refresh"), "Require a fresh deletion confirmation");
     }
     q("output").textContent = "Passed";
   } catch (error) {
