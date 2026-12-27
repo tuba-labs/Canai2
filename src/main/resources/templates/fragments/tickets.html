@@ -128,16 +128,19 @@
        th:href="@{/r/{id}/tickets/release-candidate/new(id=${board.id})}">
       <svg th:replace="~{fragments/tickets :: typeIcon('RELEASE_CANDIDATE')}"></svg>
     </a>
-    <button type="button" th:if="${deployment != null and showDeployNow}" id="deploy-now"
-            class="lane-icon" aria-label="Deploy now" title="Deploy now"
-            th:data-url="@{/r/{id}/deploy(id=${board.id})}" th:disabled="${!deployment.available}"
-            aria-describedby="deployment-status">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M6 18a5 5 0 0 1-1-9.6 7 7 0 0 1 13.7.7A4.5 4.5 0 0 1 18 18
-                 M12 21V11m-4 4 4-4 4 4"/>
-      </svg>
-    </button>
+    <div class="lane-deployment" th:if="${deployment != null and showDeployNow}">
+      <button type="button" id="deploy-now" class="lane-icon" aria-label="Deploy now"
+              title="Deploy now" th:data-url="@{/r/{id}/deploy(id=${board.id})}"
+              th:disabled="${!deployment.available}" aria-describedby="deployment-status">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 18a5 5 0 0 1-1-9.6 7 7 0 0 1 13.7.7A4.5 4.5 0 0 1 18 18
+                   M12 21V11m-4 4 4-4 4 4"/>
+        </svg>
+      </button>
+      <progress id="deployment-progress" aria-label="Deployment in progress"
+                th:hidden="${!deployment.running}"></progress>
+    </div>
     <a class="lane-icon" th:if="${openTestUrl != null}" th:href="${openTestUrl}"
        target="_blank" rel="noopener noreferrer" aria-label="Open test" title="Open test">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"

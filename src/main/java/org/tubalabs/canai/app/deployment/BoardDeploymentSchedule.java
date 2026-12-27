@@ -142,7 +142,7 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
     if (!open || plan == null || !plan.onMerge()) {
       return;
     }
-    if (busy(board)) {
+    if (busy(board.id())) {
       // One follow-up fetch covers all merges that arrived during the pinned build.
       pendingMerges.put(board, trigger);
     } else {
@@ -159,14 +159,14 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
   }
 
   synchronized Optional<Status> display(BoardBaseDbo board, Optional<String> branch) {
+    if (busy(board.id())) {
+      return Optional.of(Status.inProgress("Deployment in progress."));
+    }
     if (!commands.containsKey(board)) {
       return Optional.empty();
     }
     if (branch.isEmpty()) {
       return Optional.of(new Status(false, "Set a testing branch in General."));
-    }
-    if (busy(board)) {
-      return Optional.of(new Status(false, "Deployment in progress."));
     }
     return Optional.of(new Status(true, messages.getOrDefault(board, "")));
   }
@@ -176,8 +176,8 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
     if (!open || plan == null) {
       return new Status(false, "Set a deployment command in Stage hooks.");
     }
-    if (busy(board)) {
-      return new Status(false, "Deployment already underway.");
+    if (busy(board.id())) {
+      return Status.inProgress("Deployment already underway.");
     }
     if (!showDeployNow(board)) {
       return new Status(false, "Manual deployment is disabled.");
@@ -185,8 +185,8 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
     return submit(board, plan, DeploymentTrigger.MANUAL);
   }
 
-  private boolean busy(BoardBaseDbo board) {
-    return Instant.MAX.equals(busyUntil.get(board.id()));
+  synchronized boolean busy(String id) {
+    return Instant.MAX.equals(busyUntil.get(id));
   }
 
   private Status submit(BoardBaseDbo board, DeploymentSettingsDbo plan,
@@ -209,7 +209,7 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
           }
         }
       });
-      return new Status(false, "Deployment in progress.");
+      return Status.inProgress("Deployment in progress.");
     } catch (final RuntimeException e) {
       finished(board, plan, Optional.empty());
       permit.close();

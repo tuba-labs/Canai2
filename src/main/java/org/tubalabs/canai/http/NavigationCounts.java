@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.tubalabs.canai.app.board.activity.BoardActivity;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.app.deployment.TestDeployment;
 
 @RestController
 @RequiredArgsConstructor
@@ -23,6 +24,7 @@ class NavigationCounts {
   private final BoardActivity activity;
   private final BoardController controller;
   private final BoardCardCache cards;
+  private final TestDeployment deployments;
 
   record Cached(BoardPlacement.Revision revision, BoardCounts counts) {
   }
@@ -85,6 +87,8 @@ class NavigationCounts {
             .ifPresent(c -> result.put(board.id(), c.counts()));
       }
     }
+    // Deployment state changes independently of the cached ticket revision.
+    result.replaceAll((id, counts) -> counts.withDeploying(deployments.running(id)));
     return result;
   }
 }

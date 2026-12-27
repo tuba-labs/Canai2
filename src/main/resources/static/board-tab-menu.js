@@ -38,12 +38,13 @@ for (const menu of document.querySelectorAll(".board-tab-menu")) {
     }
   });
   menu.addEventListener("keydown", event => {
-    const item = event.target;
+    const items = Array.from(menu.querySelectorAll("a, button"));
+    const index = items.indexOf(event.target);
     const next = {
-      ArrowDown: item.nextElementSibling ?? menu.firstElementChild,
-      ArrowUp: item.previousElementSibling ?? menu.lastElementChild,
-      Home: menu.firstElementChild,
-      End: menu.lastElementChild
+      ArrowDown: items[index + 1] ?? items[0],
+      ArrowUp: items.at(index - 1),
+      Home: items[0],
+      End: items.at(-1)
     }[event.key];
     if (next) {
       event.preventDefault();

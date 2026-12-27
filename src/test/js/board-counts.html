@@ -46,10 +46,28 @@ function expect(label, step) {
 try {
   localStorage.setItem("canai.board.seen.export", JSON.stringify({ tickets: "legacy" }));
   await import("/board-counts.js");
+  await import("/board-tab-menu.js");
   const baseline = snapshot("01", "first/1", "Ticket registered — First");
   live(baseline, "init");
   live(baseline, "init");
   expect("", "Initialization");
+  const menu = document.getElementById("actions-export");
+  const bar = menu.querySelector("progress");
+  document.querySelector("[popovertarget=actions-export]").click();
+  check(!bar.offsetWidth, "Idle board showed progress");
+  for (const theme of ["light", "dark"]) {
+    document.documentElement.dataset.theme = theme;
+    live({ export: { ...baseline.export, deploying: true } });
+    check(bar.offsetWidth && !bar.hasAttribute("value") && menu.scrollWidth <= menu.clientWidth,
+      theme + " deployment progress");
+    const links = menu.querySelectorAll("a");
+    links[0].focus();
+    links[0].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    check(document.activeElement === links[links.length - 1], "Progress intercepted navigation");
+    live(baseline);
+    check(!bar.offsetWidth, "Finished deployment still visible");
+  }
+  menu.hidePopover();
   const registered = "Ticket registered — Export orders";
   live(snapshot("02", "second/1", registered));
   expect(registered, "Equal counts");

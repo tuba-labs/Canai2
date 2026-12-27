@@ -58,6 +58,22 @@ function boardTab(marker) {
   const link = marker.closest("a");
   const guide = link.previousElementSibling;
   const action = guide.querySelector("[data-latest-action]");
+  const deployment = document.getElementById("actions-" + id)?.querySelector(".menu-deployment");
+  const currentBoard = document.querySelector("main[data-board-id]")?.dataset.boardId === id;
+  let deploying = false;
+
+  function updateDeployment() {
+    if (!deployment) return;
+    // The local lane also knows about a pending POST, ahead of navigation snapshots.
+    const bar = currentBoard && document.getElementById("deployment-progress");
+    deployment.hidden = bar ? bar.hidden : !deploying;
+  }
+
+  if (currentBoard) {
+    document.addEventListener("canai-deployment", updateDeployment);
+    document.addEventListener("canai-board-rendered", updateDeployment);
+    updateDeployment();
+  }
   const place = tooltip(link, guide);
   const key = "canai.board.seen." + id;
   let state;
@@ -107,6 +123,8 @@ function boardTab(marker) {
   return values => {
     const next = values[id];
     if (!next) return;
+    deploying = next.deploying;
+    updateDeployment();
     for (const cell of guide.querySelectorAll("[data-count]")) {
       cell.textContent = next[cell.dataset.count];
     }

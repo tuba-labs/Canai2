@@ -18,7 +18,7 @@ import org.tubalabs.canai.app.settings.BoardSettingsManager;
 public class TestDeployment {
   private static final Status UNAVAILABLE = new Status(false,
       "Managed deployment unavailable. Check the launcher, repository and testing branch.");
-  private static final Status BUSY = new Status(false, "Deployment already underway.");
+  private static final Status BUSY = Status.inProgress("Deployment already underway.");
   private static final Status FAILED = new Status(true,
       "Deployment failed. Check the launcher logs before retrying.");
   private final BoardDeploymentSchedule applications;
@@ -44,9 +44,16 @@ public class TestDeployment {
     return applications.display(board, branch).or(() -> managed(board, branch));
   }
 
+  public boolean running(String id) {
+    return applications.busy(id) || busy() && launcher.board().filter(id::equals).isPresent();
+  }
+
   private synchronized Optional<Status> managed(BoardBaseDbo board, Optional<String> branch) {
     if (!launcher.manages(board)) {
       return Optional.empty();
+    }
+    if (busy()) {
+      return last;
     }
     try {
       final Optional<String> commit = branch.isPresent()
@@ -62,7 +69,7 @@ public class TestDeployment {
   }
 
   synchronized boolean busy() {
-    return last.filter(status -> !status.available()).isPresent();
+    return last.filter(Status::running).isPresent();
   }
 
   synchronized Optional<Permit> reserveUpgrade() {
@@ -96,10 +103,12 @@ public class TestDeployment {
     if (launcher.board().filter(id::equals).isEmpty()) {
       return UNAVAILABLE;
     }
-    final Optional<Permit> permit = admission.background();
-    if (permit.isEmpty() || busy()) {
-      permit.ifPresent(Permit::close);
+    if (busy()) {
       return BUSY;
+    }
+    final Optional<Permit> permit = admission.background();
+    if (permit.isEmpty()) {
+      return new Status(false, "Deployment unavailable during restart.");
     }
     try (final Permit ignored = permit.orElseThrow()) {
       final Optional<BoardBaseDbo> registered = boards.find(id);
@@ -113,7 +122,7 @@ public class TestDeployment {
       }
       last = Optional.of(BUSY);
       launcher.start().whenComplete(this::finished);
-      return new Status(false, "Deployment requested. Checking the testing branch…");
+      return Status.inProgress("Deployment requested. Checking the testing branch…");
     } catch (final IOException | RuntimeException e) {
       log.warn("Could not start test deployment", e);
       last = Optional.of(FAILED);
@@ -130,6 +139,13 @@ public class TestDeployment {
     });
   }
 
-  public record Status(boolean available, String message) {
+  public record Status(boolean available, boolean running, String message) {
+    Status(boolean available, String message) {
+      this(available, false, message);
+    }
+
+    static Status inProgress(String message) {
+      return new Status(false, true, message);
+    }
   }
 }
