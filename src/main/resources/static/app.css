@@ -304,7 +304,10 @@ nav { display: flex; gap: .3rem; }
 .board-tabs { flex: 1 1 0; }
 .main-nav { margin-inline-start: auto; justify-content: flex-end; }
 .app-controls { display: flex; gap: inherit; align-items: center; position: relative; }
-.nav-icon:not([hidden]) {
+/* Late controls and activity marks must not move a board under the pointer. */
+.nav-icon[hidden], .board-change[hidden] { visibility: hidden; }
+.board-change[hidden] { display: inline; }
+.nav-icon:not([hidden]), .top .nav-icon {
   display: grid;
   place-items: center;
   width: 2.35rem;

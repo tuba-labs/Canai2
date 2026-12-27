@@ -13,7 +13,10 @@
 <header class="top" th:fragment="nav(active)">
   <div class="top-inner">
     <a class="brand" th:href="@{/}">Canai</a>
-    <nav class="board-tabs" aria-label="Boards" th:if="${boards != null && !boards.isEmpty()}">
+    <nav class="board-tabs" aria-label="Boards" data-preferences="canai.board.tabs"
+         th:if="${boards != null && !boards.isEmpty()}">
+      <!-- A streamed response can pause between tabs. Keep the server links usable without JS. -->
+      <script>document.currentScript.parentElement.style.display = "none";</script>
       <div class="board-tab" th:each="entry : ${boards}">
         <div class="count-guide" role="tooltip" th:id="|counts-${entry.id}|">
           <strong hidden>Changed since your last visit</strong>
@@ -90,7 +93,7 @@
     </dialog>
     <nav class="main-nav" aria-label="Main navigation">
       <th:block th:if="${active == 'live' && board != null}">
-        <button class="nav-icon" type="button" id="ticket-tooltip-toggle"
+        <button class="nav-icon" type="button" id="ticket-tooltip-toggle" th:if="${chat == null}"
                 aria-label="Ticket description tooltips" aria-pressed="true" hidden>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -157,6 +160,61 @@
         </a>
       </span>
     </nav>
+    <script th:if="${boards != null && !boards.isEmpty()}">
+      // Restore before the tabs can paint, independently of the deferred menu controls.
+      (() => {
+        const nav = document.currentScript.parentElement.querySelector(".board-tabs");
+        const key = nav.dataset.preferences;
+        const add = nav.querySelector(".board-add-group");
+        const serverTabs = new Map(Array.from(nav.querySelectorAll("[data-counts]"),
+          marker => [marker.dataset.counts, marker.closest(".board-tab")]));
+
+        function preferences() {
+          try {
+            const saved = JSON.parse(localStorage.getItem(key));
+            if (!Array.isArray(saved)) return [];
+            const ids = new Set();
+            for (const entry of saved) {
+              if (typeof entry?.id !== "string" || !entry.id || ids.has(entry.id)) return [];
+              if (entry.hidden !== undefined && typeof entry.hidden !== "boolean") return [];
+              ids.add(entry.id);
+            }
+            return saved;
+          } catch {
+            // Storage can be blocked or contain invalid JSON.
+            return [];
+          }
+        }
+
+        function restore() {
+          const remaining = new Map(serverTabs);
+          const ordered = [];
+          for (const { id, hidden } of preferences()) {
+            if (!remaining.delete(id)) continue;
+            const tab = serverTabs.get(id);
+            tab.hidden = hidden === true;
+            ordered.push(tab);
+          }
+          for (const tab of remaining.values()) {
+            tab.hidden = false;
+            ordered.push(tab);
+          }
+          if (ordered.some((tab, i) => tab.nextElementSibling !== (ordered[i + 1] ?? add))) {
+            add.before(...ordered);
+          }
+          nav.dispatchEvent(new Event("canai-tabs-restored"));
+        }
+
+        window.addEventListener("storage", event => {
+          if (event.key === key || event.key === null) restore();
+        });
+        window.addEventListener("pageshow", event => {
+          if (event.persisted) restore();
+        });
+        restore();
+        nav.style.removeProperty("display");
+      })();
+    </script>
   </div>
   <div id="board-warning" th:if="${board != null}" hidden role="status"
        th:data-url="@{/r/{id}/(id=${board.id})}">

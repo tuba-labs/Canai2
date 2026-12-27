@@ -22,24 +22,36 @@ function boardTemplate(name) {
   return readFileSync(template, "utf8");
 }
 
+const tabTemplate = /<div class="board-tab"[\s\S]*?(?=<div class="board-tab board-add-group")/;
+
+function boardTab(id, name) {
+  return boardTemplate("../layout").match(tabTemplate)[0]
+    .replace(/<img[\s\S]*?>/, "")
+    .replace('th:attr="popovertarget=|actions-${entry.id}|"', 'popovertarget="actions-' + id + '"')
+    .replace('th:id="|actions-${entry.id}|"', 'id="actions-' + id + '"')
+    .replaceAll('<a target="_blank"', '<a href="#" target="_blank"')
+    .replace('<a th:href', '<a href="/r/' + id + '/" th:href')
+    .replace('th:text="${entry.name}"></span>', '>' + name + '</span>')
+    .replace('th:attr="data-counts=${entry.id}"', 'data-counts="' + id + '"');
+}
+
+function boardHeader() {
+  const layout = boardTemplate("../layout");
+  return layout.slice(layout.indexOf('<header'), layout.indexOf('<div id="board-warning"'))
+    .replace(tabTemplate,
+      boardTab("a", "Long".repeat(30)) + boardTab("b", "Beta") + boardTab("c", "Gamma"))
+    .replace('th:href="@{/boards/new}"', 'href="/boards/new"') + "</header>";
+}
+
 function fixture(posts, file, width) {
   let html = readFileSync(new URL(file, import.meta.url), "utf8");
   if (file === "board-tabs.html") {
-    const layout = boardTemplate("../layout");
-    const controls = layout.slice(layout.indexOf('<div class="board-tab board-add-group"'),
-      layout.indexOf('<nav class="main-nav"')).replace('th:href="@{/boards/new}"', 'href="/boards/new"');
-    html = html.replace("<!-- controls -->", controls);
+    const header = boardHeader().replace('<div class="board-tab board-add-group"',
+      '<script>window.partial = inspectTabs(); document.currentScript.remove()</script>$&');
+    html = html.replace("<!-- header -->", header);
   }
   if (file === "board-counts.html") {
-    const tab = boardTemplate("../layout").match(/<div class="board-tab"[\s\S]*?Show dashboard<\/a>/)[0]
-      .replace(/<img[\s\S]*?>/, "")
-      .replace('th:attr="popovertarget=|actions-${entry.id}|"', 'popovertarget="actions-export"')
-      .replace('th:id="|actions-${entry.id}|"', 'id="actions-export"')
-      .replaceAll('<a target="_blank"', '<a href="#" target="_blank"')
-      .replace('<a th:href', '<a href="/r/export/" th:href')
-      .replace('th:text="${entry.name}"></span>', '>Delivery</span>')
-      .replace('th:attr="data-counts=${entry.id}"', 'data-counts="export"');
-    html = html.replace("<!-- tab -->", tab + "</div></div>");
+    html = html.replace("<!-- tab -->", boardTab("export", "Delivery"));
   }
   if (file === "board-tooltip.html") {
     const layout = boardTemplate("../layout");
@@ -181,6 +193,12 @@ function fixture(posts, file, width) {
             update();
           };
         </script>`);
+    } else if (file === "board-tabs.html" && (url === "/r/b/" || url === "/r/b/?blocked")) {
+      const block = url.endsWith("?blocked")
+        ? '<script>Object.defineProperty(window, "localStorage", { get() { throw new DOMException(); } });</script>'
+        : "";
+      response.writeHead(200, { "Content-Type": "text/html" }).end(
+        '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/app.css">' + block + boardHeader());
     } else if (url === page) {
       response.writeHead(200, { "Content-Type": "text/html" }).end(html);
     } else if (url === "/status" || url === "/session") {
