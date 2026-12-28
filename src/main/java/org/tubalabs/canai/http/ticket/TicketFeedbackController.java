@@ -278,12 +278,17 @@ class TicketFeedbackController {
   @PostMapping("/invalid-reply/{exchangeId}/{decision:retry|archive}")
   String failedReply(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,
       @PathVariable("exchangeId") String exchange, @PathVariable("decision") String decision,
+      @RequestParam(defaultValue = "") String instructions,
       @RequestParam(defaultValue = "") String recoveryConfirmation,
       @RequestParam("version") long version,
       @RequestParam(name = "ticketToken", defaultValue = "") String token, HttpSession session,
       RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reload the ticket before resolving the invalid reply.");
     if ("retry".equals(decision)) {
+      if (!instructions.isBlank()) {
+        return retryImplementation(id, ticketId, "#invalid-reply", version, exchange,
+            recoveryConfirmation, instructions, redirect);
+      }
       return change(id, ticketId, "#invalid-reply", "Retry queued.", redirect,
           (store, key) -> store.retryInvalidReply(key, version, TicketFields.uuid(exchange),
             recoveryConfirmation));
@@ -370,14 +375,28 @@ class TicketFeedbackController {
 
   @PostMapping("/execution-error/{exchangeId}/retry")
   String retryExecution(@PathVariable("id") String id, @PathVariable("ticketId") String ticketId,
+      @RequestParam(defaultValue = "") String instructions,
       @RequestParam(defaultValue = "") String recoveryConfirmation,
       @PathVariable("exchangeId") String exchange, @RequestParam("version") long version,
       @RequestParam(name = "ticketToken", defaultValue = "") String token, HttpSession session,
       RedirectAttributes redirect) throws IOException {
     FormToken.require(session, token, "Reload the ticket before retrying.");
+    if (!instructions.isBlank()) {
+      return retryImplementation(id, ticketId, "#execution-error", version, exchange,
+          recoveryConfirmation, instructions, redirect);
+    }
     return change(id, ticketId, "#execution-error", "Retry queued.", redirect,
         (store, key) -> store.retryExecution(key, version, TicketFields.uuid(exchange),
             recoveryConfirmation));
+  }
+
+  private String retryImplementation(String id, String ticketId, String anchor, long version,
+      String exchange, String confirmation, String instructions, RedirectAttributes redirect)
+      throws IOException {
+    return change(id, ticketId, anchor, "Implementation retry queued.", redirect,
+        (store, key) -> store.retryImplementation(key, version, TicketFields.uuid(exchange),
+            confirmation, instructions), false, Optional.of(new FeedbackDraft("retry-" + exchange,
+                version, Map.of("instructions", instructions), false)));
   }
 
   @PostMapping("/cancel/retry")

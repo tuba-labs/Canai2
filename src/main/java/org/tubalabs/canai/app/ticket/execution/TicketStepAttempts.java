@@ -170,13 +170,21 @@ class TicketStepAttempts {
       throws IOException {
     final RenderedPrompt rendered = prompts.forBoard(execution.board()).render(invocation.type(),
         new PromptInput.Saved(execution.id(), invocation.work()));
+    if (invocation.type().integratesTesting()) {
+      return execution.store().currentRetry(execution.id())
+          .flatMap(TicketRetryDbo::implementationInstructions)
+          .map(instructions -> rendered.withText(rendered.text()
+              + "\n\n## User instructions for this implementation retry\n"
+              + "Check earlier work against this request. If it was already published, "
+              + "implement and publish only the remaining changes.\n\n" + instructions))
+          .orElse(rendered);
+    }
     if (!invocation.type().maintenance() && !invocation.type().yolo()) {
       return rendered;
     }
     final String text = invocation.type().yolo()
         ? EvidenceText.withoutCredentials(rendered.text()) : RepairEvidence.safe(rendered.text());
-    return new RenderedPrompt(rendered.type(), text, rendered.contract(),
-        rendered.knowledgeRevisions(), rendered.contextRevision());
+    return rendered.withText(text);
   }
 
   private Optional<Result> validated(TicketExecution execution,

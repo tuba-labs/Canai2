@@ -123,6 +123,7 @@ import org.tubalabs.canai.app.usage.tests.TestTimingSession;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.hooks.BoardHookSettingsDbo.Hook;
 import org.tubalabs.canai.board.hooks.TicketHook;
+import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.knowledge.KnowledgeSnapshot;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
 import org.tubalabs.canai.board.knowledge.usage.EntryVersionDbo;
@@ -1232,6 +1233,74 @@ class BoardTicketEngineTest {
     verify(merges, never()).publish(any(), any(), any(), any());
     verify(merges, never()).confirm(any(), any(), any(), any());
     verify(hooks).run(any(), eq(TicketHook.BEGIN_MANUAL_TEST), anyLong(), any(), any());
+  }
+
+  @Test
+  void keepsPendingRemovalAndPublishesUnrelatedSuggestionsWithTheTestedChange()
+      throws IOException {
+    doCallRealMethod().when(contracts).forRequest(any(), any(), any());
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    final MemorySuggestionService reviews = memories.suggestionsForBoard(board);
+    final MemoryDbo product = memories.forBoard(board).createProduct("Region selector",
+        List.of("Regions"), "Use the local region.");
+    final UUID chat = UUID.randomUUID();
+    final ObjectNode reply = (ObjectNode) new ObjectMapper().readTree(SUPPORTED);
+    reply.put("source", SOURCE).put("target", BASE).put("testingCommit", HEAD);
+    reply.withArray("proposedProductKnowledge").addObject()
+        .put("operation", "update").put("entryId", product.entryId().toString())
+        .put("category", "Regions").put("summary", "Updated selector")
+        .put("content", "Hide the local selector.").put("quote", "Retire local selection.")
+        .put("source", "Ticket").put("justification", "Tenant settings take precedence.");
+    when(harness.start(any())).thenAnswer(call -> {
+      reviews.propose(chat, reviews.snapshot().revisions(), List.of(new KnowledgeChange.Remove(
+          product.entryId(), "Retire selection", "No local selector", "User request")), List.of());
+      return completed(reply.toString());
+    });
+    run(next(""));
+    final TicketGitRepoStorage saved = reopened();
+    assertThat(saved.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    final TicketMergeDbo tested = saved.tested(id, 1).orElseThrow();
+    assertThat(tested.verified()).contains(HEAD);
+    assertThat(tested.knowledgeNotice()).hasValueSatisfying(text ->
+        assertThat(text).contains("Region selector", "pending review"));
+    final MemorySuggestionService after = new BoardMemoryManager(boards).suggestionsForBoard(board);
+    assertThat(after.pendingChat(chat)).singleElement().satisfies(item ->
+        assertThat(item.removal()).isTrue());
+    assertThat(after.pending(id)).singleElement().satisfies(review ->
+        assertThat(review.suggestion().summary()).contains("Tenant region"));
+    assertThat(after.snapshot().lessons()).hasSize(1);
+    assertThat(after.snapshot().products()).containsEntry(product.entryId(), product);
+    verify(harness).start(any());
+    verify(git, never()).publish(any(), any(), anyString());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"{}", "{\"outcome\":\"failed\",\"reason\":\"Build failed\","
+        + "\"progress\":\"Checked dependencies\"}"})
+  void implementationRetryDeliversInstructionsOnceWithNormalWorkspaceAccess(String failure)
+      throws IOException {
+    doCallRealMethod().when(contracts).forRequest(any(), any(), any());
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final TicketId id = implementationTicket(store);
+    final String instructions = "Use the tenant region and preserve ${ticket.title}.";
+    when(harness.start(any())).thenReturn(completed(failure)).thenAnswer(call -> {
+      final HarnessRequest request = call.getArgument(0);
+      assertThat(request.access()).isEqualTo(Access.WORKSPACE_WRITE);
+      assertThat(request.prompt()).containsOnlyOnce(instructions);
+      return completed(reviewed(published(EMPTY, HEAD), SOURCE, BASE));
+    });
+    run(next(""));
+    final UUID exchange = store.blocker(id).orElseThrow().reference();
+    store.retryImplementation(id, store.metadata(id).version(), exchange, "", instructions);
+    assertThat(reopened().currentRetry(id).orElseThrow().implementationInstructions())
+        .contains(instructions);
+    run(next(""));
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
+    assertThat(store.currentRetry(id)).isEmpty();
+    assertThat(store.prompts().history(id)).extracting(item -> item.request().type())
+        .containsExactly(PromptType.IMPLEMENTATION, PromptType.IMPLEMENTATION_RESUME);
+    verify(harness, times(2)).start(any());
   }
 
   @Test

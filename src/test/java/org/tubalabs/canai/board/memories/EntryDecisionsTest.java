@@ -89,7 +89,7 @@ class EntryDecisionsTest extends TicketRepositoryFixture {
   }
 
   @Test
-  void blocksEarlierAndLaterPendingProposalsAcrossReopen() throws IOException {
+  void ticketCanProceedWhileCompetingChatReviewsStillRequireResolution() throws IOException {
     final EntryDecision choice = pendingRemoval();
     final MemoryService other = MemoryService.products(checkout);
     final MemorySuggestionService reopened = other.suggestions(checkout);
@@ -97,14 +97,16 @@ class EntryDecisionsTest extends TicketRepositoryFixture {
     final KnowledgeBatch batch = new KnowledgeBatch(create().id(), ticketExchange,
         original.revisions(), List.of(remove(product.entryId())),
         List.of(new KnowledgeChange.Create("New", "Advice", List.of("Testing"))), List.of());
-    assertThatThrownBy(() -> reopened.validate(batch)).isInstanceOf(KnowledgeConflict.class);
+    reopened.validate(batch);
+    assertThat(reopened.pendingChat(exchange)).extracting(MemorySuggestionDbo::id)
+        .containsExactly(choice.id());
     assertThatThrownBy(() -> reopened.propose(UUID.randomUUID(), original.revisions(),
         List.of(remove(product.entryId())), List.of())).isInstanceOf(KnowledgeConflict.class);
     reopened.submit(new MemoryProposal.Update(product.memoryId(), List.of(), List.of(),
         "Change Friday."), Optional.empty());
     blocked(choice, "pending");
     reviews.reject(choice.id());
-    assertThatThrownBy(() -> reviews.validate(batch)).isInstanceOf(KnowledgeConflict.class);
+    reviews.validate(batch);
     assertThat(reviews.snapshot()).isEqualTo(original);
     assertThat(reviews.pendingChat(exchange)).isEmpty();
   }

@@ -168,6 +168,9 @@
         <dt>Retry of</dt><dd><code th:text="${row.retryOf}"></code></dd>
       </th:block>
       <th:block th:if="${row.retry != null}">
+        <th:block th:if="${row.retry.implementationInstructions.isPresent()}">
+          <dt>Implementation instructions</dt><dd th:text="${row.retry.implementationInstructions.get()}"></dd>
+        </th:block>
         <th:block th:if="${row.retry.guidance.isPresent()}">
           <dt>Instructions</dt><dd th:text="${row.retry.guidance.get()}"></dd>
         </th:block>

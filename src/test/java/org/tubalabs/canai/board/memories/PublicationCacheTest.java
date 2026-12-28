@@ -95,7 +95,7 @@ class PublicationCacheTest {
     final LessonService.View initial = lessons.view();
     final CountDownLatch staged = new CountDownLatch(1);
     final CountDownLatch commit = new CountDownLatch(1);
-    when(store.beginManualTest(ticket)).thenAnswer(call -> {
+    when(store.beginManualTest(ticket, Optional.empty())).thenAnswer(call -> {
       staged.countDown();
       assertThat(commit.await(10, TimeUnit.SECONDS)).isTrue();
       return ticket;
@@ -192,7 +192,7 @@ class PublicationCacheTest {
   }
 
   @Test
-  void recoversPendingRemovalOnlyOnceAndBlocksContradictoryRetry() throws IOException {
+  void recoversPendingRemovalOnceAndSkipsOnlyContradictorySuggestions() throws IOException {
     final LessonDbo lesson = lessons.create("Clock", "Force a scheduled run.",
         List.of("QA"), Optional.empty());
     final KnowledgeChange.Remove removal = new KnowledgeChange.Remove(lesson.entryId(),
@@ -214,12 +214,36 @@ class PublicationCacheTest {
     final KnowledgeChange.Update update = new KnowledgeChange.Update(lesson.entryId(), "Changed",
         "New check", "QA", List.of(), List.of());
     for (final KnowledgeChange conflict : List.of(removal, update)) {
-      final KnowledgeBatch retry = new KnowledgeBatch(id, UUID.randomUUID(), batch.revisions(),
+      final UUID next = UUID.randomUUID();
+      checkpoint(next);
+      final KnowledgeBatch retry = new KnowledgeBatch(id, next, batch.revisions(),
           List.of(), List.of(conflict), List.of());
-      assertThatThrownBy(() -> queue.validate(retry)).isInstanceOf(KnowledgeConflict.class);
+      queue.validate(retry);
+      queue.beginManualTest(store, ticket, retry);
+      assertThat(queue.pending(id)).singleElement().satisfies(review ->
+          assertThat(review.suggestion().origin().orElseThrow().exchange()).isEqualTo(exchange));
     }
     assertThat(queue.snapshot().lessons()).containsOnlyKeys(lesson.entryId())
         .containsEntry(lesson.entryId(), lesson);
+  }
+
+  @Test
+  void pendingUpdateWinsOverTicketRemovalWithoutLosingOtherSuggestions() throws IOException {
+    final MemoryDbo product = products.createProduct("Schedule", List.of("UI"), "Friday.");
+    final KnowledgeChange.Remove removal = new KnowledgeChange.Remove(product.entryId(),
+        "Immediate delivery", "No weekly report", "Updated brief");
+    final KnowledgeBatch batch = new KnowledgeBatch(id, exchange, reviews.snapshot().revisions(),
+        List.of(removal), batch().lessons(), List.of());
+    reviews.validate(batch);
+    final UUID pending = reviews.submit(new MemoryProposal.Update(product.memoryId(), List.of(),
+        List.of(), "Monday."), Optional.empty());
+    reviews.beginManualTest(store, ticket, batch);
+    assertThat(reviews.pending(id)).isEmpty();
+    assertThat(reviews.snapshot().products()).containsEntry(product.entryId(), product);
+    assertThat(reviews.snapshot().lessons()).hasSize(1);
+    assertThat(reviews.queue().size()).isOne();
+    reviews.reject(pending);
+    assertThat(reviews.queue().size()).isZero();
   }
 
   @Test

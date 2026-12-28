@@ -54,6 +54,7 @@ import org.tubalabs.canai.board.ticket.testablegoal.AiTestDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalDbo;
 import org.tubalabs.canai.board.ticket.testablegoal.TicketTestableGoalTestDbo;
 import org.tubalabs.canai.board.ticket.work.MaintenanceEventDbo;
+import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.http.TicketAttentionView;
 import org.tubalabs.canai.http.TicketRepairView;
 import org.tubalabs.canai.http.knowledge.ReviewPage;
@@ -145,6 +146,8 @@ class TicketDetailPage {
     if (ticket.status() == TicketStatus.TEST) {
       if (ticket.type().implementation()) {
         reviews.ticketReviews(view, board, key);
+        store.tested(key, ticket.responseVersion()).flatMap(TicketMergeDbo::knowledgeNotice)
+            .ifPresent(notice -> view.addObject("knowledgeNotice", notice));
       }
       view.addObject("canAcceptFeature", ticket.type() == TicketType.TEST_FEATURE
           && snapshot.feedback() != null && snapshot.feedback().goals().stream()
@@ -217,7 +220,7 @@ class TicketDetailPage {
   record Feedback(Round current, List<Round> previous, TicketInvalidReplyView invalidReply,
                   TicketAttentionView attention, TicketCancellationView cancellation,
                   UUID executionError, String workFailure, TicketExplanation diagnostic,
-                  TicketRepairView repair,
+                  TicketRepairView repair, boolean implementationRetry,
                   List<TicketCommentDbo> comments, boolean canComment, String design, String stage,
                   boolean aiOnly,
                   List<AiTestDbo> evidence, List<AiReviewDbo> decisions,
@@ -253,6 +256,10 @@ class TicketDetailPage {
           executionError.map(id -> store.publications().exchange(key, id)).orElse(null),
           workFailure, diagnostic,
           TicketRepairView.read(store, ticket.metadata(), executionError),
+          blocker.filter(item -> item.kind() == TicketBlocker.Kind.INVALID_REPLY
+              || item.kind() == TicketBlocker.Kind.EXECUTION_ERROR)
+              .filter(item -> store.canRetryImplementation(ticket.metadata(), item.reference()))
+              .isPresent(),
           store.comments().list(key), store.humanCommentsAllowed(key),
           store.design().getDesignDocument(key).orElse(""),
           stage, ticket.status() == TicketStatus.TEST && store.testing().aiOnly(ticket.metadata()),
