@@ -21,6 +21,6 @@ public record Maintenance(@NonNull Scope scope, String resource) {
   }
 
   public enum Scope {
-    READ_ONLY, REPOSITORY, LOCAL_FILESYSTEM, HOST, ADMINISTRATOR, CODEBASE_MEMORY
+    READ_ONLY, REPOSITORY, LOCAL_FILESYSTEM, HOST, ADMINISTRATOR, CODEBASE_MEMORY, BLENDER
   }
 }

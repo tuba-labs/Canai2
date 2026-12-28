@@ -26,8 +26,9 @@
         <option value="HOST">Host</option>
         <option value="ADMINISTRATOR">Administrator</option>
         <option value="CODEBASE_MEMORY">Install Codebase Memory</option>
+        <option value="BLENDER">Install Blender</option>
       </select>
-      <p id="access-help">Review required</p>
+      <p id="access-help"><span data-blender-note>Blender</span>Review required</p>
       <label data-maintenance-file>File<input id="maintenance-file" name="resource"></label>
     </div>
     <textarea id="ticket-description" name="description">Instructions</textarea>
@@ -139,9 +140,16 @@
   check(q("#subtask-error").hidden && submit()
     && data().getAll("subtasks").join() === "First", "Subtasks lost");
   choose("MAINTENANCE");
-  q('#maintenance-scope input[value="REPOSITORY"]').click();
+  const scope = q("#maintenance-scope");
+  scope.value = "REPOSITORY";
+  scope.dispatchEvent(new Event("change"));
   check(form.elements.resource.required && !data().has("subtasks")
     && data().getAll("scope").join() === "REPOSITORY", "Scope did not require a file");
+  form.elements.resource.value = "pom.xml";
+  scope.value = "BLENDER";
+  scope.dispatchEvent(new Event("change"));
+  check(!data().has("resource") && data().getAll("scope").join() === "BLENDER"
+    && !q("[data-blender-note]").hidden, "Blender must not submit a file");
   form.reset();
   await Promise.resolve();
   check(!data().has("resource") && !data().has("scope") && data().has("aiTests")

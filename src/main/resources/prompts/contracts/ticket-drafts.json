@@ -268,7 +268,8 @@
                   "LOCAL_FILESYSTEM",
                   "HOST",
                   "ADMINISTRATOR",
-                  "CODEBASE_MEMORY"
+                  "CODEBASE_MEMORY",
+                  "BLENDER"
                 ]
               },
               "resource": {

@@ -18,6 +18,7 @@ public class MaintenanceOperations {
   private final CanaiRuntimeDirectory runtime;
   private final MavenInstaller maven;
   private final CodebaseInstaller codebase;
+  private final BlenderInstaller blender;
 
   public MaintenanceOperation plan(Path source, TicketDbo ticket) throws IOException {
     final Maintenance request = ticket.maintenance().orElseThrow();
@@ -44,6 +45,7 @@ public class MaintenanceOperations {
       case LOCAL_FILESYSTEM -> new LocalCleanup(source, runtime.path(), Path.of(request.resource()))
           .inspect(rework);
       case CODEBASE_MEMORY -> codebase.plan(rework);
+      case BLENDER -> blender.plan(rework);
       case HOST, ADMINISTRATOR -> {
         final boolean machine = scope == Scope.ADMINISTRATOR;
         if (rework && Files.isDirectory(maven.location(machine), NOFOLLOW_LINKS)) {
@@ -66,6 +68,9 @@ public class MaintenanceOperations {
     }
     final Path target = approved.target();
     if (recheck) {
+      if (request.scope() == Scope.BLENDER) {
+        return "Read-only recheck of Blender launcher " + target + "\n" + approved.fingerprint();
+      }
       return "Read-only recheck of " + target + (request.scope() == Scope.LOCAL_FILESYSTEM
           ? ". File still absent." : ". Installation directory present. Check installed files.");
     }
@@ -73,6 +78,7 @@ public class MaintenanceOperations {
       case READ_ONLY -> "Read-only inspection of " + target + ". No modification requested.";
       case REPOSITORY -> "Verified " + target + "\n" + approved.fingerprint();
       case CODEBASE_MEMORY -> codebase.install(target);
+      case BLENDER -> blender.install(approved);
       case LOCAL_FILESYSTEM -> LocalCleanup.delete(approved);
       case HOST, ADMINISTRATOR -> maven.install(target, approved.scope() == Scope.ADMINISTRATOR);
     };

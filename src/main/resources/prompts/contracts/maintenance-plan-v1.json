@@ -30,7 +30,8 @@
             "CHECKSUM",
             "DELETE_FILE",
             "INSTALL_MAVEN",
-            "INSTALL_CODEBASE_MEMORY"
+            "INSTALL_CODEBASE_MEMORY",
+            "INSTALL_BLENDER"
           ]
         },
         "inspection": {
