@@ -176,6 +176,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final CandidateTests candidateTests;
   private final FileReleases releases;
   private final FileTicketDeletion deletion;
+  private final TicketMoves moves;
   private final PromotionBatches batches;
   private final TicketDependencies dependencies;
   private final TicketReferences references;
@@ -284,6 +285,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
         new ChildRecords<>(board, documents.releaseMembers()));
     board.beforeWrite = releases::requireWritable;
     deletion = new FileTicketDeletion(board, leases, releases, dependencies);
+    moves = new TicketMoves(board, this);
     cancellations = new FileTicketCancellations(board, core,
         new ChildRecords<>(board, documents.cancellations()), prompts, retries, diagnostics,
         responses, this::blocker, recoveries, aiTests, new TicketWithdrawals(core, merges));

@@ -74,7 +74,7 @@ public final class FileTicketDeletion {
     if (leases.current(ticket.id()).isPresent()) {
       return Optional.of("A worker has claimed this ticket.");
     }
-    return dependencies.deletionBlocker(ticket.id());
+    return dependencies.removalBlocker(ticket.id());
   }
 
   public record Confirmation(TicketMetadata ticket, Optional<String> blocker) {

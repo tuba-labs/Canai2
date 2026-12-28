@@ -50,6 +50,11 @@ public class TicketFiles extends RepositoryFiles {
     return pinned.state().lastChange();
   }
 
+  /** Includes edits to children that leave the core ticket version unchanged. */
+  public long sequence(Path directory) throws IOException {
+    return events.load(directory).state().sequence();
+  }
+
   public Optional<TicketNotice> snapshotNotice() {
     return pinned.state().notice();
   }

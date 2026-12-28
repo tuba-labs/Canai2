@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.report.video.VideoCapture;
 import org.tubalabs.canai.board.ticket.TicketDbo;
@@ -133,6 +134,29 @@ class TicketFilesystemIT extends TicketRepositoryFixture {
     assertThat(store.tickets().find(ticket.id())).contains(ticket);
     assertThat(store.lastActivity(ticket.id())).isEqualTo(ticket.created());
     assertThat(store.problems()).isEmpty();
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void lockedMoveLeavesOnlyTheSourceAndCanBeRetried(@TempDir Path destination) throws IOException {
+    final TicketGitRepoStorage target = new TicketGitRepoStorage(destination, new IdGenerator(),
+        CLOCK, () -> DEFAULTS);
+    final TicketDbo ticket = create();
+    final TicketId id = ticket.id();
+    final long sequence = store.moves().inspect(id).sequence();
+    final Path log = active(id).resolve("ticket.jsonl");
+    try (final FileInputStream handle = new FileInputStream(log.toFile())) {
+      assertThat(handle.read()).isNotNegative();
+      assertThatThrownBy(() -> store.moves().move(id, ticket.version(), sequence, target.moves()))
+          .isInstanceOf(TicketStorageException.class);
+    }
+    open();
+    target.refresh();
+    assertThat(store.tickets().find(id)).contains(ticket);
+    assertThat(target.tickets().find(id)).isEmpty();
+    store.moves().move(id, ticket.version(), sequence, target.moves());
+    assertThat(store.display().tickets().find(id)).isEmpty();
+    assertThat(target.display().tickets().find(id)).contains(ticket);
   }
 
   @Test

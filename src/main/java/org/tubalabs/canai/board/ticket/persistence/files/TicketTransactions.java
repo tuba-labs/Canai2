@@ -3,8 +3,10 @@ package org.tubalabs.canai.board.ticket.persistence.files;
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 
 import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
@@ -144,6 +146,31 @@ public final class TicketTransactions {
     files.requireDirectory(directory);
     validateContents(directory);
     return begin(id, directory);
+  }
+
+  /** Both ticket locks are held. A single rename transfers the log and every payload version. */
+  public void moveTo(TicketId id, TicketTransactions target) throws IOException {
+    beforeWrite.accept(id);
+    target.beforeWrite.accept(id);
+    final Path source = files.activeTickets().resolve(id.value());
+    final Path destination = target.files.activeTickets().resolve(id.value());
+    new TicketTransfer(files, source).verify();
+    target.files.createDirectories(destination.getParent());
+    publications.publish(id, () -> {
+      target.publications.publish(id, () -> {
+        if (target.files.occupied(destination)) {
+          throw new FileAlreadyExistsException(destination.toString());
+        }
+        // Never fall back to a recursive copy and deletion across file systems.
+        Files.move(source, destination, StandardCopyOption.ATOMIC_MOVE);
+        files.events.forget(source);
+        target.files.events.forget(destination);
+        return null;
+      });
+      return null;
+    });
+    published.accept(id, Optional.empty());
+    target.published.accept(id, Optional.of(destination));
   }
 
   public void clearRuns(TicketId id) throws IOException {

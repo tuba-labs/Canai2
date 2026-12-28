@@ -51,6 +51,10 @@ public final class FileTicketLeases {
     return board.readAt(id, dir -> read(id));
   }
 
+  boolean reserved(TicketId id) throws IOException {
+    return board.files().occupied(file(id));
+  }
+
   public List<TicketLeaseDbo> managed() {
     return observed.values().stream().filter(lease -> lease.agent().isPresent()).toList();
   }

@@ -202,6 +202,10 @@
             th:value="${ticket.id.value}"
             title="Copy the ticket ID, title and description">Copy ticket</button>
     <form th:replace="~{fragments/tickets :: investigate(${ticket}, true)}"></form>
+    <form method="get" th:if="${ticket.canMove(stage == 'NEEDS_INPUT') && !boardRows.tickets.get(ticket.id).busy}"
+          th:action="@{/r/{id}/tickets/{key}/move(id=${board.id},key=${ticket.id.value})}">
+      <button type="submit" th:id="|move-${ticket.id.value}|">Move to another board…</button>
+    </form>
     <th:block th:if="${control != null}">
       <form th:replace="~{fragments/tickets :: runControl(${ticket}, ${control}, null, 'board')}"></form>
     </th:block>
