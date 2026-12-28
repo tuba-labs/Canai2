@@ -286,7 +286,8 @@
   check(q("[data-knowledge-count]").textContent === "10 characters" && !q("[data-knowledge-fact]").hidden
     && rewrite.disabled && decisions.length === 1, "Fact at Unicode limit still needs approval");
   modal().querySelector(".primary-action").click();
-  await until(() => !modal() && document.activeElement === product);
+  // The close event removes the cloned fields after the dialog stops being modal.
+  await until(() => !q(".save-review") && document.activeElement === product);
   check(decisions[1].action === "CREATE" && decisions[1].body === "Send now!🔔", "Create reviewed fact");
   product.click();
   const advice = [...modal().querySelectorAll("button")].find(b => b.textContent === "Accept as Lesson");
@@ -297,7 +298,7 @@
   draft.value = "Verify delivery.";
   draft.dispatchEvent(new Event("input"));
   advice.click();
-  await until(() => !modal() && document.activeElement === product);
+  await until(() => !q(".save-review") && document.activeElement === product);
   check(decisions[2].action === "LESSON" && decisions[2].body === "Verify delivery.",
     "Save the edited Lesson instead of the Product");
 
@@ -342,12 +343,12 @@
     "A declined replacement keeps the edited draft");
   q("[data-use-fact]").click();
   confirm.click();
-  await until(() => !modal() && document.activeElement === replace);
+  await until(() => !q(".save-review") && document.activeElement === replace);
   check(replacements[1].body === "Urgent!", "Replace with the explicitly chosen fact");
   replace.click();
   q("[data-knowledge-body]").value = "";
   modal().querySelector(".chat-actions button").click();
-  await until(() => !modal());
+  await until(() => !q(".save-review") && document.activeElement === replace);
   check(replacements[2].action === "REJECT" && !("body" in replacements[2]),
     "Reject without submitting the editor");
 
