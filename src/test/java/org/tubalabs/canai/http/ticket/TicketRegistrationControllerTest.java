@@ -3459,6 +3459,30 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void showsTheCurrentReadyForRcArrivalAfterReworkAndComments(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("arrival", "Release", true);
+    final BoardBaseDbo board = boards.find("arrival").orElseThrow();
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final TicketDbo first = manualTicket(at(store, 0), "Export rows");
+    final TicketDbo rework = at(store, 60).tickets().saveTicket(first.toBuilder()
+        .status(TicketStatus.RUNNING).build());
+    all.refresh(board);
+    mvc.perform(get("/r/arrival/")).andExpect(status().isOk())
+        .andExpect(content().string(not(containsString("manual-arrival"))));
+
+    at(store, 185).tickets().saveTicket(rework.toBuilder().status(TicketStatus.TEST).build());
+    at(store, 300).comments().add(first.id(), "Tester", "Reviewed the new export");
+    all.refresh(board);
+    final String html = mvc.perform(get("/r/arrival/")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(html).containsSubsequence("data-response-version=\"2\"", "ticket-card-footer",
+        "<time class=\"manual-arrival\"", "datetime=\"2026-12-20T12:03:05Z\"",
+        "Since 2026-12-20 12:03 UTC</time>", "manual-selection", "</footer>")
+        .containsOnlyOnce("manual-arrival");
+  }
+
+  @Test
   void manualCardsCountOnlyCurrentPassesWithoutReadyForm(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
     registerBoard("results", "Results", true);

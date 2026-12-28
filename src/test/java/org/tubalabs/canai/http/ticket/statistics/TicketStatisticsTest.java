@@ -68,11 +68,16 @@ class TicketStatisticsTest {
 
   @Test
   void usesTheCurrentHandoffAndFallsBackToRecordedTiming() {
-    assertThat(SelectedTest.manualTestEntry(List.of(arrival(2, 15), arrival(4, 90)), List.of()))
+    final List<TicketTransitionDbo> changes = List.of(arrival(2, 15), arrival(4, 90));
+    assertThat(WorkflowHistory.currentTestEntry(changes, () -> {
+      throw new AssertionError("A recorded transition needs no timing lookup");
+    })).contains(START.plusSeconds(90));
+    final TicketTimeDbo entry = event(4, 90, Phase.MANUAL_TEST);
+    assertThat(WorkflowHistory.currentTestEntry(List.of(), () -> List.of(entry)))
         .contains(START.plusSeconds(90));
-    assertThat(SelectedTest.manualTestEntry(List.of(), List.of(event(4, 90, Phase.MANUAL_TEST))))
-        .contains(START.plusSeconds(90));
-    assertThat(SelectedTest.manualTestEntry(List.of(), List.of())).isEmpty();
+    assertThat(WorkflowHistory.currentTestEntry(List.of(),
+        () -> List.of(entry, event(5, 100, Phase.WORKING)))).isEmpty();
+    assertThat(WorkflowHistory.currentTestEntry(List.of(), List::of)).isEmpty();
   }
 
   @Test

@@ -406,6 +406,10 @@
          th:text="|Knowledge reviewed ${counts?.reviewed ?: 0}/${counts?.total ?: 0}|"></a>
     </div>
     <footer class="ticket-card-footer" th:if="${manual or stage == 'TODO'}">
+      <time class="manual-arrival" th:if="${card != null && card.arrival.isPresent()}"
+            th:with="arrival=${card.arrival.get()}" th:datetime="${arrival}"
+            title="Entered Ready for RC"
+            th:text="|Since ${#temporals.format(arrival, 'uuuu-MM-dd HH:mm', 'UTC')} UTC|"></time>
       <th:block th:unless="${frozen}">
         <th:block th:replace="~{fragments/tickets :: toolbar(${ticket}, 'board')}"></th:block>
       </th:block>

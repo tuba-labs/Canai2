@@ -1,6 +1,5 @@
 package org.tubalabs.canai.http.ticket.statistics;
 
-import java.time.OffsetDateTime;
 import java.util.ArrayDeque;
 import java.util.Comparator;
 import java.util.List;
@@ -56,19 +55,8 @@ record SelectedTest(TicketId id, int iteration) {
           .map(SelectedTest::run).sorted(Comparator.comparing(ReportRun::started)).toList();
       return new ReportItem(id.value(), ticket.title(), categories, runs,
           Math.max(0, now - windows.getFirst().start()), active, ticket.created(),
-          manualTestEntry(changes, events));
+          WorkflowHistory.currentTestEntry(changes, () -> events));
     });
-  }
-
-  static Optional<OffsetDateTime> manualTestEntry(List<TicketTransitionDbo> changes,
-      List<TicketTimeDbo> events) {
-    if (!changes.isEmpty() && changes.getLast().status() == TicketStatus.TEST) {
-      return Optional.of(changes.getLast().entered());
-    }
-    if (!events.isEmpty() && events.getLast().phase() == TicketTimeDbo.Phase.MANUAL_TEST) {
-      return Optional.of(events.getLast().at());
-    }
-    return Optional.empty();
   }
 
   private static ReportRun run(TicketRunEstimate estimate) {

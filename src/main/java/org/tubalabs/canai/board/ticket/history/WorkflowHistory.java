@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.NavigableMap;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.function.Supplier;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 
 /** Version order disambiguates transitions recorded at the same clock instant. */
@@ -49,5 +50,18 @@ public final class WorkflowHistory {
   public Optional<OffsetDateTime> firstTest() {
     return arrivals.entrySet().stream().filter(entry -> entry.getValue() == 1)
         .map(entry -> transitions.get(entry.getKey()).entered()).findFirst();
+  }
+
+  /** Only consult the timing log when the current handoff has no recorded transition. */
+  public static Optional<OffsetDateTime> currentTestEntry(List<TicketTransitionDbo> changes,
+      Supplier<List<TicketTimeDbo>> timing) {
+    if (!changes.isEmpty() && changes.getLast().status() == TicketStatus.TEST) {
+      return Optional.of(changes.getLast().entered());
+    }
+    final List<TicketTimeDbo> events = timing.get();
+    if (!events.isEmpty() && events.getLast().phase() == TicketTimeDbo.Phase.MANUAL_TEST) {
+      return Optional.of(events.getLast().at());
+    }
+    return Optional.empty();
   }
 }
