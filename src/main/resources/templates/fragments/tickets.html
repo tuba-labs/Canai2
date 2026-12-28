@@ -75,7 +75,8 @@
       <template id="quick-register-template">
         <dialog id="quick-ticket" aria-labelledby="quick-ticket-heading">
           <h2 id="quick-ticket-heading">Quick register ticket</h2>
-          <form method="post" th:action="@{/r/{id}/tickets/quick(id=${board.id})}"
+          <form method="post" enctype="multipart/form-data"
+                th:action="@{/r/{id}/tickets/quick(id=${board.id})}"
                 data-submit-progress="Registering ticket…">
             <input type="hidden" name="ticketToken" th:value="${ticketToken}">
             <div class="settings-control">
@@ -90,11 +91,17 @@
             <th:block th:if="${quickYolo}">
               <div th:replace="~{fragments/maintenance :: yoloWarning}"></div>
             </th:block>
-            <label class="settings-control">
-              <span class="settings-label">Title</span>
-              <input name="title" type="text" required autofocus pattern=".*\S.*"
-                     th:maxlength="${titleMaxLength}" autocomplete="off">
-            </label>
+            <div class="settings-control">
+              <label class="settings-label" for="quick-title">Title</label>
+              <input id="quick-title" name="title" type="text" required autofocus pattern=".*\S.*"
+                     th:maxlength="${titleMaxLength}" autocomplete="off" data-paste-files
+                     aria-describedby="quick-paste-help">
+              <p class="settings-note" id="quick-paste-help">
+                Paste images or files here to attach them.
+              </p>
+              <ul class="ticket-upload-list" aria-label="Attachments" aria-live="polite"
+                  aria-relevant="additions removals"></ul>
+            </div>
             <p class="settings-note" th:if="${quickReady}" data-quick-ready>
               This board marks new tickets ready. Work can start immediately.
             </p>
