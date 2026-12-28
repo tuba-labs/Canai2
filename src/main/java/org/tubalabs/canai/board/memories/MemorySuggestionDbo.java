@@ -81,9 +81,9 @@ public record MemorySuggestionDbo(
     return publication.filter(Publication::asLesson).isPresent();
   }
 
-  boolean newChatProduct() {
-    return !lesson && proposal instanceof EntryProposal entry
-        && entry.change() instanceof KnowledgeChange.Create;
+  boolean editableChatProduct(String revision) {
+    return !lesson && publication.isEmpty() && proposal instanceof EntryProposal entry
+        && entry.change() instanceof KnowledgeChange.Write && entry.revision().equals(revision);
   }
 
   public String displaySummary() {

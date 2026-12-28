@@ -22,8 +22,8 @@ public record EntryDecision(@NonNull UUID id, @NonNull Action action, @NonNull S
     return suggestion.id().equals(id) && suggestion.proposal() instanceof EntryProposal entry
         && (ticket.isEmpty() || ticket.equals(suggestion.ticket()))
         && (chatExchange.isEmpty() || chatExchange.equals(entry.chatExchange()))
-        && (body.isEmpty() || (action == Action.CREATE || action == Action.LESSON)
-            && chatExchange.isPresent() && suggestion.newChatProduct())
+        && (body.isEmpty() || chatExchange.isPresent() && action != Action.REJECT
+            && suggestion.editableChatProduct(revision))
         && allows(suggestion, entry);
   }
 
