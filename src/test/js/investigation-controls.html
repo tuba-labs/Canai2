@@ -286,7 +286,8 @@
   check(q("[data-knowledge-count]").textContent === "10 characters" && !q("[data-knowledge-fact]").hidden
     && rewrite.disabled && decisions.length === 1, "Fact at Unicode limit still needs approval");
   modal().querySelector(".primary-action").click();
-  await until(() => !modal() && document.activeElement === product);
+  // The close event removes the cloned fields after the dialog stops being modal.
+  await until(() => !q(".save-review") && document.activeElement === product);
   check(decisions[1].action === "CREATE" && decisions[1].body === "Send now!🔔", "Create reviewed fact");
   product.click();
   const advice = [...modal().querySelectorAll("button")].find(b => b.textContent === "Accept as Lesson");
@@ -297,9 +298,60 @@
   draft.value = "Verify delivery.";
   draft.dispatchEvent(new Event("input"));
   advice.click();
-  await until(() => !modal() && document.activeElement === product);
+  await until(() => !q(".save-review") && document.activeElement === product);
   check(decisions[2].action === "LESSON" && decisions[2].body === "Verify delivery.",
     "Save the edited Lesson instead of the Product");
+
+  const saved = { revision: "reviewed", summary: "Weekly digest", category: "Reports",
+    body: "Send a digest every Friday." };
+  const update = { operation: "update", category: "Alerts", summary: "Instant alerts",
+    content: "Send an alert for every request." };
+  const replacements = [];
+  const edited = "Send alerts immediately.\nOnly for urgent requests.";
+  const replace = entryReview("discussion", { id: "update", lesson: false,
+    proposal: { original: saved, change: update } }, async (route, data, report) => {
+    check(route === "knowledge/decision" && data.exchange === "discussion"
+      && data.proposal === "update" && data.expected === saved.revision, "Keep the reviewed target");
+    replacements.push(data);
+    if (replacements.length === 1) report("Board busy.");
+    return replacements.length > 1;
+  }, async (url, { body }) => {
+    check(url === "/knowledge/proposals/update/rewrite" && body.get("revision") === saved.revision
+      && body.get("body") === edited, "Rewrite the current replacement draft");
+    return Response.json({ fact: "Urgent!" });
+  });
+  page.append(replace);
+  replace.click();
+  const replacement = q("[data-knowledge-body]");
+  const confirm = modal().querySelector(".primary-action");
+  check(document.activeElement === replacement && replacement.value === update.content
+    && !replacement.readOnly && modal().querySelector("pre").textContent === saved.body
+    && q("[data-knowledge-summary]").textContent === update.summary, "Edit only the proposed text");
+  replacement.value = " ";
+  confirm.click();
+  await until(() => replacement.ariaInvalid === "true" && document.activeElement === replacement);
+  check(!replacements.length, "Never replace with blank text");
+  replacement.value = edited;
+  replacement.dispatchEvent(new Event("input", { bubbles: true }));
+  syncKnowledgeReview(page);
+  q("[data-rewrite-fact]").click();
+  await until(() => !q("[data-fact-suggestion]").hidden);
+  check(!replacements.length && replacement.value === edited, "Preview leaves the draft intact");
+  await confirm.onclick();
+  check(modal().open && replacement.value === edited && !modal().inert
+    && replacements[0].action === "REPLACE" && replacements[0].body === edited,
+    "A declined replacement keeps the edited draft");
+  q("[data-use-fact]").click();
+  confirm.click();
+  await until(() => !q(".save-review") && document.activeElement === replace);
+  check(replacements[1].body === "Urgent!", "Replace with the explicitly chosen fact");
+  replace.click();
+  q("[data-knowledge-body]").value = "";
+  modal().querySelector(".chat-actions button").click();
+  await until(() => !q(".save-review") && document.activeElement === replace);
+  check(replacements[2].action === "REJECT" && !("body" in replacements[2]),
+    "Reject without submitting the editor");
+
   for (const [kind, label] of [["PRODUCT", "Save Product knowledge"], ["LESSON", "Save Lesson"]]) {
     const approvals = [];
     const request = knowledgeRequest({ exchange: kind, saveRequest: {

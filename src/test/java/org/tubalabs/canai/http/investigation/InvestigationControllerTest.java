@@ -2269,6 +2269,59 @@ class InvestigationControllerTest {
   }
 
   @Test
+  void replacesTheReviewedProductWithTheEditedInvestigationText(@Autowired MockMvc mvc,
+      @Autowired BoardMemoryManager memories, @Autowired BoardSettingsManager settings)
+      throws Exception {
+    settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
+        .maxFactCharacters(Optional.of(40))
+        .suggestedDesignEngine(Optional.of(new EngineChoice("fixture", null, null))).build());
+    final MemoryService catalog = memories.forBoard(board);
+    final MemoryDbo saved = catalog.createProduct("Weekly digest", List.of("Reports"),
+        "Send a digest every Friday.").toBuilder().forceFact(true).build();
+    catalog.saveMemory(saved);
+    final Pending turn = discussion(mvc, "Switch to immediate alerts.");
+    turn.complete("""
+        {"answer":"Send alerts immediately.","proposedProductKnowledge":[
+          {"operation":"update","entryId":"%s","summary":"Instant alerts","category":"Alerts",
+           "content":"Send an alert for every request as soon as it arrives.",
+           "quote":"Switch to immediate alerts.","source":"Brief","justification":"No delay."}]}
+        """.formatted(saved.entryId()), thread);
+    final UUID exchange = finished().lastAnswer().orElseThrow().id();
+    final MemorySuggestionService queue = memories.suggestionsForBoard(board);
+    final MemorySuggestionDbo proposal = queue.pendingChat(exchange).getFirst();
+    mvc.perform(get(path + "/snapshot"))
+        .andExpect(jsonPath("$.history[0].knowledgeReviews[0].proposal.original.revision")
+            .value(saved.revision()))
+        .andExpect(jsonPath("$.history[0].knowledgeReviews[0].proposal.original.forceFact")
+            .value(true));
+    final String rewrite = "/r/" + board.id() + "/knowledge/proposals/{proposal}/rewrite";
+    doReturn(reply("{\"fact\":\"Alert on urgent requests.\"}", thread)).when(harness).start(any());
+    mvc.perform(post(rewrite, proposal.id()).session(session).param("token", token)
+        .param("revision", saved.revision()).param("body", "Send alerts only for urgent requests."))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.fact").value("Alert on urgent requests."));
+    final MultiValueMap<String, String> decision = new LinkedMultiValueMap<>();
+    decision.add("exchange", exchange.toString());
+    decision.add("proposal", proposal.id().toString());
+    decision.add("action", "REPLACE");
+    decision.add("expected", saved.revision());
+    for (final String blank : List.of("", "  \n")) {
+      mvc.perform(local("knowledge/decision", room.read().revision()).params(decision)
+          .param("body", blank)).andExpect(status().isBadRequest());
+    }
+    assertThat(catalog.getMemories()).containsExactly(saved);
+    assertThat(queue.pendingChat(exchange)).containsExactly(proposal);
+    final String edited = "Alert immediately.\nOnly for urgent requests.";
+    mvc.perform(local("knowledge/decision", room.read().revision()).params(decision)
+        .param("body", edited)).andExpect(status().isNoContent());
+    catalog.refresh();
+    assertThat(catalog.getMemories()).containsExactly(saved.toBuilder().memory(edited)
+        .memorySummary("Instant alerts").category(List.of("Alerts")).build());
+    assertThat(queue.pendingChat(exchange)).isEmpty();
+    assertThat(queue.history().getFirst().proposal()).isEqualTo(proposal.proposal());
+  }
+
+  @Test
   void acceptsInvestigationAdviceFromTheReviewedDraftOrSaveRequest(@Autowired MockMvc mvc,
       @Autowired BoardMemoryManager memories) throws Exception {
     final Conversation chat = saveRequest(mvc, "PRODUCT");

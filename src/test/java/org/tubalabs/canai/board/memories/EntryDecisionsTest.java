@@ -10,6 +10,9 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.tubalabs.canai.board.knowledge.KnowledgeBatch;
 import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.knowledge.KnowledgeChange.Remove;
@@ -112,7 +115,40 @@ class EntryDecisionsTest extends TicketRepositoryFixture {
   }
 
   @Test
-  void individualProductReplacementCanBecomeAdviceOnlyAtTheReviewedRevision() throws IOException {
+  void editedReplacementsRequireThePendingExchangeAndOriginalRevision() throws IOException {
+    final KnowledgeChange.Update update = new KnowledgeChange.Update(product.entryId(),
+        "Delivery", "Deliver on Tuesday.", "Calendar", List.of(), List.of());
+    reviews.propose(exchange, original.revisions(), List.of(update), List.of());
+    final MemorySuggestionDbo item = reviews.pendingChat(exchange).getFirst();
+    final MemoryReview.Edit edit = new MemoryReview.Edit(MemoryReview.Mode.NEW,
+        "Deliver on Tuesday morning.", false);
+    final Optional<String> body = Optional.of(edit.body());
+    final String revision = product.revision();
+    blocked(new EntryDecision(item.id(), Action.REPLACE, revision, Optional.empty(),
+        Optional.empty(), body), "changed");
+    blocked(new EntryDecision(item.id(), Action.REJECT, revision, Optional.empty(),
+        Optional.of(exchange), body), "changed");
+    assertThatThrownBy(() -> reviews.preview(item.id(), Optional.empty(), "", edit))
+        .isInstanceOf(MemoryReviewConflict.class);
+    assertThat(reviews.preview(item.id(), Optional.empty(), revision, edit).memory())
+        .isEqualTo(edit.body());
+    final MemoryDbo newer = product.toBuilder().memory("Deliver on Monday.").build();
+    MemoryService.products(checkout).saveReviewed(newer, revision);
+    for (final String expected : List.of(revision, newer.revision())) {
+      assertThatThrownBy(() -> reviews.preview(item.id(), Optional.empty(), expected, edit))
+          .isInstanceOf(MemoryReviewConflict.class);
+      blocked(new EntryDecision(item.id(), Action.REPLACE, expected, Optional.empty(),
+          Optional.of(exchange), body), "changed");
+    }
+    assertThat(products.getMemories()).containsExactly(newer);
+    assertThat(reviews.pendingChat(exchange)).containsExactly(item);
+  }
+
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(strings = "Advance the clock before checking the queue.")
+  void individualProductReplacementCanBecomeAdviceOnlyAtTheReviewedRevision(String edited)
+      throws IOException {
     final KnowledgeChange.Update update = new KnowledgeChange.Update(product.entryId(),
         "Clock", "Advance time.", "Testing", List.of(), List.of());
     reviews.propose(exchange, original.revisions(), List.of(update), List.of());
@@ -121,8 +157,9 @@ class EntryDecisionsTest extends TicketRepositoryFixture {
         Optional.of(exchange)), "changed");
     blocked(new EntryDecision(item.id(), Action.LESSON, product.revision(), Optional.empty(),
         Optional.of(UUID.randomUUID())), "changed");
+    final Optional<String> body = Optional.ofNullable(edited);
     final EntryDecision accept = new EntryDecision(item.id(), Action.LESSON, product.revision(),
-        Optional.empty(), Optional.of(exchange));
+        Optional.empty(), Optional.of(exchange), body);
     products.saveMemory(product.toBuilder().memory("Later").build());
     blocked(accept, "changed");
     products.saveMemory(product);
@@ -131,7 +168,7 @@ class EntryDecisionsTest extends TicketRepositoryFixture {
     assertThat(products.getMemories()).containsExactly(product);
     assertThat(lessons.list()).hasSize(2).contains(lesson)
         .filteredOn(saved -> !saved.equals(lesson)).singleElement().satisfies(saved -> {
-          assertThat(saved.content()).isEqualTo(update.content());
+          assertThat(saved.content()).isEqualTo(body.orElse(update.content()));
           assertThat(saved.categories()).containsExactly("Testing");
         });
     assertThat(reviews.pendingChat(exchange)).isEmpty();

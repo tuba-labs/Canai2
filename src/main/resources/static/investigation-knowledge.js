@@ -29,10 +29,12 @@ export function syncKnowledgeReview(page) {
   else dialog.close();
 }
 
-function productDraft(dialog, id, change, mutate) {
+function productDraft(dialog, id, { change, original }, mutate) {
   const template = document.getElementById("product-draft");
   const form = template.content.querySelector("form").cloneNode(true);
   form.dataset.summary = change.summary;
+  form.elements.revision.value = original?.revision ?? "";
+  if (original?.forceFact) form.querySelector("[data-fact-limit]").dataset.forceFact = "true";
   const panel = form.querySelector("[data-rewrite-url]");
   panel.dataset.rewriteUrl += "/" + id + "/rewrite";
   const editor = form.elements.body;
@@ -74,10 +76,10 @@ export function entryReview(exchange, { id, lesson, proposal, lessonDraft }, pos
     } else {
       dialog.append(element("h3", "Proposed text · " + change.summary),
         element("p", change.category ?? change.categories[0], "chat-info"));
-      if (!lesson && !original && !lessonDraft) editor = productDraft(dialog, id, change, mutate);
+      if (!lesson && !lessonDraft) editor = productDraft(dialog, id, proposal, mutate);
       else dialog.append(element("pre", lessonDraft ?? change.content));
       if (!lesson && original && !lessonDraft) dialog.append(element("p",
-        "Accept as Lesson saves the proposed text separately and leaves Product knowledge unchanged.", "chat-info"));
+        "Accept as Lesson saves your text separately and leaves Product knowledge unchanged.", "chat-info"));
     }
     const alert = element("p", "", "board-form-error");
     alert.setAttribute("role", "alert");
@@ -97,7 +99,7 @@ export function entryReview(exchange, { id, lesson, proposal, lessonDraft }, pos
 
     async function decide(action) {
       const decision = { exchange, proposal: id, action, expected: original?.revision ?? "" };
-      if (editor && (action === "CREATE" || action === "LESSON")) {
+      if (editor && action !== "REJECT") {
         if (!editor.value.trim()) {
           editor.setCustomValidity("Enter the resulting entry text.");
           editor.reportValidity();
