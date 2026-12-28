@@ -149,9 +149,37 @@
     && type.value === "IMPLEMENTATION", "Reset failed");
   q("#quick-register").click();
   const quick = q("#quick-ticket:modal form");
+  const title = quick.elements.title;
+  const paste = (...files) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", "Clipboard text");
+    for (const file of files) clipboardData.items.add(file);
+    return title.dispatchEvent(new ClipboardEvent("paste", {
+      bubbles: true, cancelable: true, clipboardData
+    }));
+  };
+  const image = new File(["first"], "image.png", { type: "image/png" });
+  check(quick.enctype === "multipart/form-data" && paste(), "Keep ordinary title paste");
+  check(!paste(image) && title.validity.valueMissing, "A file must not supply a title");
+  title.value = "Fix layout";
+  title.setSelectionRange(4, 10);
+  check(!paste(new File(["notes"], "notes.txt"), new File(["second"], "image.png"))
+    && title.value === "Fix layout" && title.selectionStart === 4 && title.selectionEnd === 10,
+    "File paste replaced the title or its selection");
+  check(quick.querySelectorAll(".ticket-upload-list li").length === 3, "Missing pasted files");
+  quick.querySelector('button[aria-label="Remove image.png"]').click();
+  check(document.activeElement === title, "Focus the title after removal");
   quick.querySelector('#quick-type.segments input[value="MAINTENANCE"]').click();
-  check(new FormData(quick).getAll("ticketType").join() === "MAINTENANCE"
+  const submission = new FormData(quick);
+  const uploads = submission.getAll("attachments");
+  check(uploads.length === 2 && uploads[0].name === "notes.txt" && uploads[1].name === "image.png"
+    && uploads[1].size === 6 && submission.get("title") === "Fix layout"
+    && !data().has("attachments"),
+    "Only the remaining files belong to the quick ticket");
+  check(submission.getAll("ticketType").join() === "MAINTENANCE"
     && type.value === "IMPLEMENTATION", "Quick registration must stay segmented and independent");
+  quick.reset();
+  check(!new FormData(quick).has("attachments") && !quick.querySelector("li"), "Reset kept files");
   quick.querySelector("button[type=button]").click();
   check(q("#starter").elements.length === 2 && editor.querySelectorAll(".segments").length === 6
     && !new FormData(editor).has("ready"), "Template inclusion lost");

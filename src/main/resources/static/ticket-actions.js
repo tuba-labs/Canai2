@@ -1,3 +1,4 @@
+import { onFilePaste } from "./attachment-paste.js";
 import { openDialog } from "./dialogs.js";
 import { choiceValue, renderAdaptiveChoice } from "./single-choice.js";
 
@@ -39,6 +40,42 @@ document.addEventListener("click", async event => {
   copyTimer = setTimeout(() => { status.textContent = ""; }, 2500);
 });
 
+function quickAttachments(form) {
+  const list = form.querySelector(".ticket-upload-list");
+  const uploads = new Map();
+  onFilePaste(form, files => {
+    for (const file of files) {
+      const row = document.createElement("li");
+      const filename = file.name || "attachment";
+      const name = document.createElement("span");
+      name.dataset.attachmentName = "";
+      name.textContent = filename;
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "secondary-action";
+      remove.textContent = "Remove";
+      remove.setAttribute("aria-label", "Remove " + filename);
+      remove.addEventListener("click", () => {
+        uploads.delete(row);
+        row.remove();
+        form.elements.title.focus();
+      });
+      uploads.set(row, { file, filename });
+      row.append(name, remove);
+      list.append(row);
+    }
+  });
+  form.addEventListener("formdata", ({ formData }) => {
+    for (const { file, filename } of uploads.values()) {
+      formData.append("attachments", file, filename);
+    }
+  });
+  form.addEventListener("reset", () => {
+    uploads.clear();
+    list.replaceChildren();
+  });
+}
+
 document.addEventListener("click", event => {
   if (!event.target.closest("#quick-register")) return;
   // Keep the open form outside the lanes so a board refresh preserves the draft.
@@ -46,6 +83,7 @@ document.addEventListener("click", event => {
   const dialog = template.content.querySelector("dialog").cloneNode(true);
   document.body.append(dialog);
   const form = dialog.querySelector("form");
+  quickAttachments(form);
   const type = renderAdaptiveChoice(form.elements.ticketType);
   const warning = dialog.querySelector("[data-yolo-only]");
   const ready = dialog.querySelector("[data-quick-ready]");

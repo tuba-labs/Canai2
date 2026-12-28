@@ -279,8 +279,7 @@ class TicketRegistrationController {
       return FormError.fragment(HttpStatus.BAD_REQUEST,
           "Open the ticket editor to complete the required fields before registering.");
     }
-    return registerDirectly(board, draft.get(), form.categoryIds(), children.goalTexts(), user,
-        redirect);
+    return registerDirectly(board, draft.get(), form.categoryIds(), children, user, redirect);
   }
 
   private RecoveryDraft recoveryDraft(BoardBaseDbo board, String reference) throws IOException {
@@ -301,6 +300,7 @@ class TicketRegistrationController {
   @PostMapping("/quick")
   ModelAndView quickRegister(@PathVariable String id, @RequestParam String title,
       @RequestParam String ticketType, @RequestParam(defaultValue = "") String ticketToken,
+      @RequestParam(name = "attachments", required = false) List<MultipartFile> attachments,
       HttpSession session, Principal user, RedirectAttributes redirect) throws IOException {
     FormToken.require(session, ticketToken, "Reopen the board.");
     if (!startup.ready()) {
@@ -323,21 +323,27 @@ class TicketRegistrationController {
         defaults.suggestedDesignEngine(), defaults.suggestedImplementationEngine(), "", false);
     if (draft.isEmpty()) {
       if (binding.hasFieldErrors("title")) {
-        return quickError(HttpStatus.BAD_REQUEST, "Enter a title on one line.");
+        return FormError.fragment(HttpStatus.BAD_REQUEST, "Enter a title on one line.")
+            .addObject("field", "title");
       }
       return quickError(HttpStatus.BAD_REQUEST, binding.hasFieldErrors("ticketType")
           ? "Choose a ticket type." : "Use Create Ticket to choose compatible engines.");
     }
-    return registerDirectly(board, draft.get(), List.of(), List.of(), user, redirect);
+    final TicketRegistrationChildren children = new TicketRegistrationChildren(List.of(),
+        TicketRegistrationChildren.uploads(attachments, null), Set.of());
+    return registerDirectly(board, draft.get(), List.of(), children, user, redirect);
   }
 
   private ModelAndView registerDirectly(BoardBaseDbo board, TicketDraft draft,
-      List<String> categories, List<String> goals, Principal user, RedirectAttributes redirect) {
+      List<String> categories, TicketRegistrationChildren children, Principal user,
+      RedirectAttributes redirect) {
     try {
-      final TicketDbo ticket = tickets.forBoard(board).register(draft, categories, goals,
-          List.of(), user == null ? "System" : user.getName());
+      final TicketDbo ticket = tickets.forBoard(board).register(draft, categories,
+          children.goalTexts(), children.uploads(), user == null ? "System" : user.getName());
       redirect.addFlashAttribute("registeredTicketId", ticket.id().value());
       return new ModelAndView("redirect:/r/{id}/");
+    } catch (final IllegalArgumentException e) {
+      return FormError.invalid(e);
     } catch (final IOException | TicketStorageException e) {
       log.error("Could not register ticket on board {}", board.id(), e);
       return quickError(HttpStatus.INTERNAL_SERVER_ERROR,

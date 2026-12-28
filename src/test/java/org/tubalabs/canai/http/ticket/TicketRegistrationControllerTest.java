@@ -199,6 +199,7 @@ import org.tubalabs.canai.integration.git.GitMerges;
 import org.tubalabs.canai.integration.git.GitTicketWorkspace;
 import org.tubalabs.canai.integration.git.MergeRefs;
 import org.tubalabs.canai.integration.notification.Notification;
+import org.tubalabs.canai.tools.BoardFileSize;
 import org.tubalabs.canai.tools.CanaiDirectory;
 
 @Tag("automated-integration")
@@ -418,6 +419,53 @@ class TicketRegistrationControllerTest {
     mvc.perform(withToken(post(path), page).param("title", "Stale")
         .param("ticketType", "IMPLEMENTATION")).andExpect(status().isConflict());
     assertThat(store.tickets().listActive()).hasSize(1);
+  }
+
+  @Test
+  void quickRegistrationSavesPastedFilesTogetherWithTheTicket(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    registerBoard("paste", "Paste", true);
+    final BoardBaseDbo board = boards.find("paste").orElseThrow();
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().quickRegister(true).build());
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final String path = "/r/paste/tickets/quick";
+    final MvcResult page = mvc.perform(get("/r/paste/")).andExpect(status().isOk()).andReturn();
+    final byte[] bytes = {0, 1, -1};
+    final MockMultipartFile image = new MockMultipartFile("attachments", "image.png",
+        "image/png", bytes);
+    final MockMultipartFile large = new MockMultipartFile("attachments", "large.bin", null,
+        new byte[0]) {
+      @Override
+      public long getSize() {
+        return BoardFileSize.MAX_BYTES + 1;
+      }
+    };
+    mvc.perform(withToken(multipart(path).file(image), page)
+        .param("title", " ").param("ticketType", "IMPLEMENTATION"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-error-for=\"title\"")));
+    mvc.perform(withToken(multipart(path).file(image).file(large), page)
+        .param("title", "Fix layout").param("ticketType", "IMPLEMENTATION"))
+        .andExpect(status().isBadRequest()).andExpect(content().string(containsString("50 MiB")));
+    assertThat(store.tickets().listActive()).isEmpty();
+
+    final MvcResult saved = mvc.perform(withToken(multipart(path).file(image)
+            .file(new MockMultipartFile("attachments", "notes.txt", "text/plain", new byte[]{4})),
+            page).param("title", "Fix layout").param("ticketType", "IMPLEMENTATION"))
+        .andExpect(redirectedUrl("/r/paste/")).andReturn();
+    final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
+    final TicketDbo ticket = store.tickets().find(id).orElseThrow();
+    assertThat(ticket.title()).isEqualTo("Fix layout");
+    assertThat(ticket.text()).isEmpty();
+    final List<TicketAttachmentDbo> files = store.children(id).attachments();
+    assertThat(files).extracting(TicketAttachmentDbo::originalFilename)
+        .containsExactlyInAnyOrder("image.png", "notes.txt");
+    final TicketAttachmentDbo file = files.stream()
+        .filter(item -> item.mimeType().equals("image/png")).findFirst().orElseThrow();
+    final ByteArrayOutputStream downloaded = new ByteArrayOutputStream();
+    store.attachments().copyContent(id, file.id(), downloaded);
+    assertThat(downloaded.toByteArray()).isEqualTo(bytes);
   }
 
   @Test
