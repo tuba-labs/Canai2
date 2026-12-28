@@ -3,6 +3,10 @@ package org.tubalabs.canai.app.deployment;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +29,9 @@ import org.tubalabs.canai.integration.git.TemporaryGitDirectory;
 @RequiredArgsConstructor
 @Slf4j
 final class BoardDeployment {
+  private static final DateTimeFormatter TIME = DateTimeFormatter
+      .ofPattern("uuuu-MM-dd HH:mm:ss 'UTC'", Locale.ROOT).withZone(ZoneOffset.UTC);
+
   private final BoardBaseService boards;
   private final BoardHookSettings hooks;
   private final BoardSettingsManager settings;
@@ -70,9 +77,11 @@ final class BoardDeployment {
                new TemporaryGitDirectory(file.getParent(), "build-")) {
         checkout.checkout(source, tip, build.path());
         command.run(board, plan, revision, build.path(), file);
-        successes.deployed(board, new DeploymentSuccessDbo(revision, clock.instant().toString()));
+        final Instant completedAt = clock.instant();
+        successes.deployed(board, new DeploymentSuccessDbo(revision, completedAt.toString()));
+        return Optional.of("Deployed " + branch + " (" + tip.substring(0, 10) + ".) at "
+            + TIME.format(completedAt));
       }
-      return Optional.of("Deployed " + branch + " at " + tip.substring(0, 10) + ".");
     } catch (final InterruptedException e) {
       logs.failed(board, clock.instant(), "Deployment interrupted.", output);
       Thread.currentThread().interrupt();
