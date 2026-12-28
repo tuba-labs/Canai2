@@ -79,6 +79,7 @@
       <select id="maintenance-scope" aria-describedby="access-help" name="scope" th:field="*{scope}">
         <th:block th:fragment="accessOptions" th:with="access=${ {
             'READ_ONLY':'Read-only inspection',
+            'BLENDER':'Host · install Blender 5.2.6 for this user',
             'CODEBASE_MEMORY':'Host · install Codebase Memory 0.13.0 for this user',
             'REPOSITORY':'Repository · verify a file checksum',
             'LOCAL_FILESYSTEM':'Local filesystem · delete one file',
@@ -90,7 +91,11 @@
           </th:block>
         </th:block>
       </select>
-      <p th:fragment="accessHelp" id="access-help" class="settings-note">Design inspects and plans. Implementation checks execution and verifies
+      <p th:fragment="accessHelp" id="access-help" class="settings-note">
+        <span data-blender-note th:hidden="${form.scope != 'BLENDER'}">Blender runs from a new
+          folder in the server user’s home directory. Requires Windows x64 or Arm64, or Linux
+          x64 with tar and xz. PATH stays unchanged.</span>
+        Design inspects and plans. Implementation checks execution and verifies
         results. Review each plan before Canai acts. No branch or release required.</p>
       <p class="settings-note field-error" role="alert" th:if="${#fields.hasErrors('scope')}">
         Choose a scope and supply the exact file when required.</p>

@@ -1164,6 +1164,29 @@ class TicketRegistrationControllerTest {
             .MERGING)).build(), checkpoint, List.of(screenshot)));
   }
 
+  @Test
+  void registersBlenderAsUnapprovedUserMaintenance(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    registerBoard("blender", "Blender", true);
+    final BoardBaseDbo board = boards.find("blender").orElseThrow();
+    final String path = "/r/blender/tickets";
+    final MvcResult form = mvc.perform(get(path + "/new")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("install Blender 5.2.6 for this user")))
+        .andReturn();
+    final MvcResult saved = mvc.perform(submit(form, board.id()).param("priority", "HIGH")
+            .param("ticketType", "MAINTENANCE").param("scope", "BLENDER")
+            .param("goals", "Blender is available").param("title", "Install Blender"))
+        .andExpect(redirectedUrl("/r/blender/")).andReturn();
+    final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
+    final TicketGitRepoStorage store = all.forBoard(board);
+    final TicketDbo ticket = store.tickets().find(id).orElseThrow();
+    assertThat(ticket.maintenance()).contains(new Maintenance(Maintenance.Scope.BLENDER, ""));
+    assertThat(ticket.ready()).isFalse();
+    assertThat(store.maintenanceEvents().list(id)).isEmpty();
+    mvc.perform(get(path + "/" + id)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("value=\"BLENDER\" selected")));
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"APPROVE", "REQUEST_CHANGES", "REJECT"})
   void remoteMaintenanceReview(String decision, @Autowired MockMvc mvc,

@@ -51,7 +51,7 @@ class CodebaseArchiveTest {
     final CodebaseDistribution distribution = mock(CodebaseDistribution.class);
     when(distribution.archive()).thenReturn(archive);
     final MaintenanceOperations operations = new MaintenanceOperations(null, null,
-        new CodebaseInstaller(distribution, executable));
+        new CodebaseInstaller(distribution, executable), null);
     final Maintenance request = new Maintenance(Scope.CODEBASE_MEMORY, "");
     final MaintenanceOperation plan = operations.inspect(home, request, false);
     assertThat(plan.describe()).contains(CodebaseExecutable.VERSION, "bundled CBM Lens",

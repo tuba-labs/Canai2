@@ -6,6 +6,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import org.tubalabs.canai.board.ticket.Maintenance.Scope;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.MaintenancePlan;
+import org.tubalabs.canai.integration.path.BlenderRelease;
 
 /** The model can explain a capability but cannot add targets, flags or providers. */
 public record MaintenanceOperation(Scope scope, Path target, String fingerprint) {
@@ -15,6 +16,7 @@ public record MaintenanceOperation(Scope scope, Path target, String fingerprint)
       case REPOSITORY -> "CHECKSUM";
       case LOCAL_FILESYSTEM -> "DELETE_FILE";
       case CODEBASE_MEMORY -> "INSTALL_CODEBASE_MEMORY";
+      case BLENDER -> "INSTALL_BLENDER";
       case HOST, ADMINISTRATOR -> "INSTALL_MAVEN";
     };
   }
@@ -43,12 +45,20 @@ public record MaintenanceOperation(Scope scope, Path target, String fingerprint)
       case LOCAL_FILESYSTEM -> "Move to " + staging() + ", recheck identity, "
           + "permanently delete this file and verify absence.";
       case CODEBASE_MEMORY -> CodebaseDistribution.description();
+      case BLENDER -> "Install Blender " + BlenderRelease.VERSION + " for the current user."
+          + "\nDownload and check the archive in a temporary folder under the home directory."
+          + "\nExtract into a new directory, verify the launcher and remove temporary files."
+          + " PATH stays unchanged.";
       case HOST, ADMINISTRATOR -> "Install Apache Maven 3.9.11 for "
           + (scope == Scope.HOST ? "the current user." : "all users.")
           + "\nSource " + MavenDistribution.URL + "\nSHA-256 " + MavenDistribution.SHA256
           + "\nExtract to a new directory and verify installed bytes. PATH stays unchanged.";
     };
-    final String identity = scope == Scope.CODEBASE_MEMORY ? "Release cache " : "File identity ";
+    final String identity = switch (scope) {
+      case CODEBASE_MEMORY -> "Release cache ";
+      case BLENDER -> "Source ";
+      default -> "File identity ";
+    };
     return "Operation " + name() + " · " + scope + "\n" + action + "\nTarget " + target
         + "\nAccess " + (scope == Scope.ADMINISTRATOR
             ? "Administrator. Requires existing machine installation rights. No automatic elevation."

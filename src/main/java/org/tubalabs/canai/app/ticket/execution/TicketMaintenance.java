@@ -85,7 +85,7 @@ class TicketMaintenance {
   private void execute(TicketExecution execution, Path source, TicketDbo ticket) throws IOException {
     try {
       final Permit permit = execution.owned(() -> {
-        if (ticket.maintenance().orElseThrow().scope() == Scope.CODEBASE_MEMORY) {
+        if (requiresInstallationPermit(ticket)) {
           return pending(execution, ticket, source);
         }
         return approvals.consume(execution.store(), ticket, source).orElseThrow(() ->
@@ -118,8 +118,7 @@ class TicketMaintenance {
     }
     execution.owned(() -> {
       final TicketDbo current = execution.ticket();
-      final boolean installation = current.maintenance().orElseThrow().scope()
-          == Scope.CODEBASE_MEMORY;
+      final boolean installation = requiresInstallationPermit(current);
       final long version = installation && !ticket.ready()
           ? ticket.version() : ticket.version() + 1;
       if (!current.equals(ticket.toBuilder().ready(false).version(version).build())) {
@@ -136,6 +135,11 @@ class TicketMaintenance {
       apply(execution, source, current, permit, installation, ticket.version());
       return null;
     });
+  }
+
+  private static boolean requiresInstallationPermit(TicketDbo ticket) {
+    final Scope scope = ticket.maintenance().orElseThrow().scope();
+    return scope == Scope.CODEBASE_MEMORY || scope == Scope.BLENDER;
   }
 
   private Permit pending(TicketExecution execution, TicketDbo ticket, Path source) {

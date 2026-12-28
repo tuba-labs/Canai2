@@ -1,8 +1,7 @@
-import { choiceValue, renderAdaptiveChoice } from "./single-choice.js";
 import { setupSubtasks } from "./ticket-subtasks.js";
 
 const type = document.getElementById("ticket-type");
-const scope = renderAdaptiveChoice(document.getElementById("maintenance-scope"));
+const scope = document.getElementById("maintenance-scope");
 document.getElementById("card-color")?.setAttribute("aria-describedby", "ticket-color-help");
 const file = document.getElementById("maintenance-file");
 const list = document.querySelector("[data-sequential]");
@@ -30,7 +29,8 @@ function updateScope() {
     ready.hidden = yolo || dreaming;
     ready.querySelector("input").disabled = ready.hidden;
   }
-  const needsFile = maintenance && ["REPOSITORY", "LOCAL_FILESYSTEM"].includes(choiceValue(scope));
+  const needsFile = maintenance && ["REPOSITORY", "LOCAL_FILESYSTEM"].includes(scope.value);
+  document.querySelector("[data-blender-note]").hidden = scope.value !== "BLENDER";
   document.querySelector("[data-maintenance-only]").hidden = !maintenance;
   document.querySelector("[data-maintenance-file]").hidden = !needsFile;
   file.disabled = !needsFile;

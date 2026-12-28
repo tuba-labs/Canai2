@@ -249,6 +249,7 @@ import org.tubalabs.canai.integration.git.GitWorkspaceCleanup;
 import org.tubalabs.canai.integration.git.MergeRefs;
 import org.tubalabs.canai.integration.git.TestingSnapshot;
 import org.tubalabs.canai.integration.github.GitHubRepositoryAccessException;
+import org.tubalabs.canai.integration.path.BlenderRelease;
 import org.tubalabs.canai.tools.CanaiDirectory;
 import org.tubalabs.canai.tools.IdGenerator;
 import org.tubalabs.canai.tools.RepositoryYaml;
@@ -458,7 +459,7 @@ class BoardTicketEngineTest {
     final TicketPublication publication =
         new TicketPublication(settings, hooks, successes, knowledge, dependencies, deployments);
     final TestingHandoff handoff = new TestingHandoff(boards, merges, git, hooks, publication);
-    operations = spy(new MaintenanceOperations(runtime, null, null));
+    operations = spy(new MaintenanceOperations(runtime, null, null, null));
     approvals = new MaintenanceApproval(prompts, operations);
     yolo = new YoloApproval(settings, prompts);
     final TicketSource sources = new TicketSource(git, dependencies);
@@ -2644,6 +2645,40 @@ class BoardTicketEngineTest {
     assertThat(store.input().current(id)).isPresent();
     assertThat(file).hasContent("new");
     verify(operations).execute(any(), any(), any());
+  }
+
+  @Test
+  void blenderInstallationWaitsForApprovalAndSurvivesAConfirmationRetry() throws IOException {
+    final TicketGitRepoStorage store = tickets.forBoard(board);
+    final Maintenance request = new Maintenance(Maintenance.Scope.BLENDER, "");
+    final TicketId id = maintenance(store, request);
+    final Path source = boards.sourceCheckoutDirectory(board);
+    final BlenderRelease release = BlenderRelease.WINDOWS_X64;
+    final MaintenanceOperation operation = new MaintenanceOperation(request.scope(),
+        home.resolve(release.directory()), release.url() + "\nSHA-256 " + release.sha256());
+    doReturn(operation).when(operations).inspect(source, request, false);
+    doReturn("Verified Blender launcher.").when(operations).execute(source, request, operation);
+    when(harness.start(any())).thenReturn(completed(PLAN.replace("INSPECT", "INSTALL_BLENDER")));
+    run(next(""));
+    final TicketInputDbo round = store.input().current(id).orElseThrow();
+    assertThat(store.inputQuestions().list(id, round.id()).getFirst().question())
+        .contains(operation.describe(), release.sha256(), "Current user. No elevation.");
+    verify(operations, never()).execute(any(), any(), any());
+    final UUID plan = review(store, id, MaintenanceApproval.Decision.APPROVE, "");
+    when(harness.start(any())).thenReturn(completed("""
+        {"outcome":"failed","reason":"Interrupted during confirmation.","progress":"Read only."}
+        """), confirm(plan), completed("""
+        {"outcome":"verified","evidence":"Confirmed Blender launcher digest."}
+        """));
+    run(next(""));
+    verify(operations, never()).execute(any(), any(), any());
+    final UUID failed = store.blocker(id).orElseThrow().reference();
+    store.retryExecution(id, store.metadata(id).version(), failed);
+    run(next(""));
+    run(next(""));
+    verify(operations).execute(source, request, operation);
+    assertThat(store.input().history(id)).hasSize(1);
+    assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
   }
 
   private static final Maintenance CODEBASE =

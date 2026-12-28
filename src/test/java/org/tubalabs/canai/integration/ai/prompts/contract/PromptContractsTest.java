@@ -18,6 +18,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.memories.MemoryProposal;
+import org.tubalabs.canai.board.ticket.Maintenance;
 import org.tubalabs.canai.board.ticket.TicketType;
 import org.tubalabs.canai.board.ticket.input.InputQuestion;
 import org.tubalabs.canai.board.ticket.report.Excitement;
@@ -292,6 +293,27 @@ class PromptContractsTest {
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> draft(single.replace("IMPLEMENTATION", "MAINTENANCE")))
         .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void blenderCanBeProposedIndividuallyOrInABatchWithoutCustomArguments() throws IOException {
+    final Maintenance blender = new Maintenance(Maintenance.Scope.BLENDER, "");
+    final ObjectNode single = (ObjectNode) ResponseContract.JSON.readTree(
+        ReplySchema.read("ticket-drafts").examples().getFirst());
+    final ObjectNode work = (ObjectNode) single.at("/tickets/0/work");
+    work.put("type", "MAINTENANCE").put("scope", "BLENDER");
+    assertThat(draft(single.toString()).tickets().getFirst().work().maintenance())
+        .contains(blender);
+    final ObjectNode batch = (ObjectNode) ResponseContract.JSON.readTree(
+        ReplySchema.read("creation-batch-v1").examples().getFirst());
+    ((ObjectNode) batch.at("/batch/tickets/0")).set("work", work);
+    final ResponseContract creation = contract(ReplyKind.CREATION_BATCH);
+    assertThat(creation.validate(batch.toString())).isInstanceOfSatisfying(PromptReply.Batch.class,
+        reply -> assertThat(reply.batch().orElseThrow().tickets().getFirst().work().maintenance())
+            .contains(blender));
+    work.put("resource", "other.zip");
+    rejects(creation, batch.toString());
+    assertThatThrownBy(() -> draft(single.toString())).isInstanceOf(IllegalArgumentException.class);
   }
 
   private PromptReply.Proposals draft(String json) throws IOException {

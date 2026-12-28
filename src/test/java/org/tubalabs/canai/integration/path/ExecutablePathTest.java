@@ -46,4 +46,32 @@ class ExecutablePathTest {
     assertThat(cursor.isAvailable()).isTrue();
     assertThat(cursor.version()).isEmpty();
   }
+
+  @Test
+  void findsOptionalBlenderOnPathOrInItsInstallDirectory(@TempDir Path home) throws IOException {
+    final PathTool tool = new PathToolConfiguration(new ExecutablePath(home.toString(), null, true))
+        .blenderPathTool(home.toString());
+    assertThat(tool.isCritical()).isFalse();
+    assertThat(tool.isAvailable()).isFalse();
+    final Path command = Files.createFile(home.resolve("blender.exe"));
+    assertThat(tool.isAvailable()).isTrue();
+    Files.delete(command);
+    if (BlenderRelease.current().isPresent()) {
+      final Path installed = BlenderRelease.current().orElseThrow().launcher(home);
+      Files.createDirectories(installed.getParent());
+      assertThat(tool.isAvailable()).isFalse();
+      Files.createFile(installed).toFile().setExecutable(true);
+      assertThat(tool.isAvailable()).isTrue();
+    }
+  }
+
+  @Test
+  void selectsOnlySupportedBlenderBuilds() {
+    assertThat(BlenderRelease.select("Windows 11", "amd64")).contains(BlenderRelease.WINDOWS_X64);
+    assertThat(BlenderRelease.select("Windows 11", "aarch64"))
+        .contains(BlenderRelease.WINDOWS_ARM64);
+    assertThat(BlenderRelease.select("Linux", "x86_64")).contains(BlenderRelease.LINUX_X64);
+    assertThat(BlenderRelease.select("Linux", "arm64")).isEmpty();
+    assertThat(BlenderRelease.select("Mac OS X", "aarch64")).isEmpty();
+  }
 }
