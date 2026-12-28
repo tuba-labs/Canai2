@@ -2002,6 +2002,54 @@ class TicketRegistrationControllerTest {
     assertThat(diagnosticText(queued)).contains("already queued");
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"invalid-reply", "execution-error"})
+  void retriesImplementationWithNewInstructions(String failure, @Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
+    final String name = "retry-" + failure;
+    registerBoard(name, "Game", true);
+    final TicketGitRepoStorage store = all.forBoard(boards.find(name).orElseThrow());
+    final EngineChoice engine = new EngineChoice("offline", null, null);
+    final TicketDbo ticket = store.tickets().saveTicket(store.tickets().createTicket(
+        new TicketDraft("Region", "", TicketPriority.MEDIUM, false, engine, engine))
+        .toBuilder().status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final TicketId id = ticket.id();
+    final String path = "/r/" + name + "/tickets/" + id;
+    final TicketPromptRequestDbo request = store.prompts().create(id, PromptType.IMPLEMENTATION,
+        engine, "Implement", Optional.empty());
+    store.promptResponses().record(new TicketPromptResponseDbo(id, request.id(), true,
+        "{}", request.timestamp(), Optional.empty(), Optional.empty(), Optional.empty()));
+    if (failure.equals("invalid-reply")) {
+      store.prompts().recordInvalidReply(new TicketInvalidReplyDbo(id, request.id(),
+          ticket.version(), "Missing result"));
+    } else {
+      store.recordWorkFailure(new TicketWorkFailureDbo(id, request.id(), "Build failed"));
+    }
+    final String action = path + "/" + failure + "/" + request.id() + "/retry";
+    final String version = Long.toString(ticket.version());
+    final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+    final String html = page.getResponse().getContentAsString();
+    assertThat(html).contains(action, "Retry implementation")
+        .containsOnlyOnce("name=\"instructions\"");
+    mvc.perform(post(action).param("version", version).param("instructions", "Change region"))
+        .andExpect(status().isForbidden());
+    mvc.perform(withToken(post(action), page).param("version", version)
+        .param("instructions", "token=example")).andExpect(flash().attribute("feedbackField",
+            "instructions"));
+    assertThat(store.currentRetry(id)).isEmpty();
+    mvc.perform(withToken(post(action), page).param("version", version)
+        .param("instructions", "Change region")).andExpect(status().is3xxRedirection());
+    assertThat(store.currentRetry(id).orElseThrow().implementationInstructions())
+        .contains("Change region");
+    assertThat(store.currentRetry(id).orElseThrow().guidance()).isEmpty();
+    mvc.perform(withToken(post(action), page).param("version", version)
+        .param("instructions", "Another change")).andExpect(flash().attributeExists(
+            "ticketActionError"));
+    mvc.perform(get(path + "/ai-history")).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Change region")));
+  }
+
   @Test
   void queuesGuidanceOnlyForTheDisplayedInvalidReply(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all) throws Exception {
@@ -2024,7 +2072,8 @@ class TicketRegistrationControllerTest {
     final String version = Long.toString(ticket.version());
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
     assertThat(page.getResponse().getContentAsString()).contains(action,
-        "Retry with instructions", ">Retry</button>", "Missing designDocument");
+        "Correct reply", ">Retry</button>", "Missing designDocument")
+        .doesNotContain("Implementation instructions");
     mvc.perform(withToken(post(action), page).param("version", version).param("guidance", " "))
         .andExpect(flash().attributeExists("ticketActionError"));
     assertThat(store.currentRetry(id)).isEmpty();
@@ -2068,7 +2117,8 @@ class TicketRegistrationControllerTest {
         .getResponse().getContentAsString();
     assertThat(html).containsSubsequence("lessons", "was missing", "summary", "nonblank text",
         "<summary>Inspect reply", "private validation failure", "data-exchange=\"" + request.id(),
-        ">Retry</button>", "Move to history", "Copy diagnostic", "ticket-diagnostic.js")
+        "Implementation instructions", ">Retry implementation</button>", "Move to history",
+        "Copy diagnostic", "ticket-diagnostic.js", "Correct reply")
         .doesNotContain("private reply", "private prompt", "private session");
     mvc.perform(get(path + "/ai-history/" + request.id())).andExpect(status().isOk())
         .andExpect(jsonPath("$.request").value("private prompt"))

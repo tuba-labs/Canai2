@@ -24,10 +24,11 @@ public final class FilePromptRetries {
   private final ChildRecords<TicketRetryDbo> records;
 
   public TicketRetryDbo queue(TicketPromptRequestDbo request) {
-    return queue(request, Optional.empty());
+    return queue(request, Optional.empty(), Optional.empty());
   }
 
-  public TicketRetryDbo queue(TicketPromptRequestDbo request, Optional<String> guidance) {
+  public TicketRetryDbo queue(TicketPromptRequestDbo request, Optional<String> guidance,
+      Optional<String> instructions) {
     final TicketId ticket = request.ticketId();
     final UUID id = request.id();
     return board.at(ticket, dir -> {
@@ -38,7 +39,7 @@ public final class FilePromptRetries {
       try (final TicketWrite write = board.writes().begin(ticket, dir)) {
         final long version = board.stageReadiness(write, dir, true);
         final TicketRetryDbo retry = new TicketRetryDbo(ticket, id, version, request.type(),
-            board.now(), Optional.empty(), Optional.empty(), guidance);
+            board.now(), Optional.empty(), Optional.empty(), guidance, instructions);
         records.stage(write, retry, Optional.empty());
         write.update();
         return retry;

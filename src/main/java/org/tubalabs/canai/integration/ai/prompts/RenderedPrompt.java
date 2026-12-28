@@ -29,6 +29,11 @@ public record RenderedPrompt(PromptType type, String text, ResponseContract cont
     this(type, text, contract, Map.of(), Optional.empty());
   }
 
+  public RenderedPrompt withText(String message) {
+    return new RenderedPrompt(type, message, contract, knowledgeRevisions, contextRevision,
+        suppliedKnowledge);
+  }
+
   public PromptReply validateReply(String supplied) {
     return contract.validate(supplied);
   }

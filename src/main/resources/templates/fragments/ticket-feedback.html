@@ -62,6 +62,16 @@
     attachment references by dropping the files into the text.</span>
 </p>
 
+<div th:fragment="retryInstructions(exchange)" class="reply-correction implementation-retry"
+     th:if="${feedback.implementationRetry && !feedback.diagnostic.actions.retryQueued && (recoveryStatus == null || recoveryStatus.confirmation.isPresent())}"
+     th:with="restoring=${feedbackDraft != null && feedbackDraft.matches('retry-' + exchange, editorVersion)}">
+  <p th:replace="~{fragments/ticket-feedback :: draftNotice}"></p>
+  <label for="instructions">Implementation instructions (optional)</label>
+  <p class="settings-note" id="implementation-help">The AI can change code, run checks and publish to testing. Leave blank to retry the original task.</p>
+  <textarea id="instructions" name="instructions" rows="3" aria-describedby="implementation-help">
+[[${restoring ? feedbackDraft.fields.instructions : ''}]]</textarea>
+</div>
+
 <dl th:fragment="diagnostic" class="ticket-diagnostic" th:if="${feedback.diagnostic != null}">
   <div class="settings-row">
     <dt class="settings-label">What happened</dt>
@@ -136,33 +146,18 @@
     <div th:replace="~{fragments/ticket-history :: messages(${invalid.failure.id})}"></div>
   </details>
   <div th:replace="~{fragments/recovery :: action}"></div>
-  <form class="reply-correction" method="post"
-        th:if="${invalid.correctable && !feedback.diagnostic.actions.retryQueued && (recoveryStatus == null || recoveryStatus.confirmation.isPresent())}"
-        th:with="restoring=${feedbackDraft != null && feedbackDraft.matches('correct-' + invalid.failure.id, editorVersion)}"
-        th:action="@{/r/{id}/tickets/{key}/invalid-reply/{exchange}/correct(id=${board.id},
-          key=${editorTicket.id.value},exchange=${invalid.failure.id})}">
-    <input type="hidden" name="ticketToken" th:value="${ticketToken}">
-    <input type="hidden" name="version" th:value="${editorVersion}">
-    <p th:replace="~{fragments/ticket-feedback :: draftNotice}"></p>
-    <label for="guidance">Instructions for correcting this reply</label>
-    <p class="settings-note" id="correction-help">The AI can only revise the saved reply.
-      Use Retry below to run the full step again.</p>
-    <textarea id="guidance" name="guidance" rows="3" required aria-describedby="correction-help">
-[[${restoring ? feedbackDraft.fields.guidance : ''}]]</textarea>
-    <label th:replace="~{fragments/recovery :: confirm}"></label>
-    <button type="submit" class="primary-action">Retry with instructions</button>
-  </form>
   <div class="ticket-feedback-actions" th:unless="${invalid.archived}"
        th:with="actions=${feedback.diagnostic.actions}">
-    <form method="post"
+    <form method="post" th:classappend="${feedback.implementationRetry ? 'implementation-retry' : null}"
           th:action="@{/r/{id}/tickets/{key}/invalid-reply/{exchange}/retry(id=${board.id},
             key=${editorTicket.id.value},exchange=${invalid.failure.id})}">
       <input type="hidden" name="ticketToken" th:value="${ticketToken}">
       <input type="hidden" name="version" th:value="${editorVersion}">
+      <div th:replace="~{fragments/ticket-feedback :: retryInstructions(${invalid.failure.id})}"></div>
       <label th:replace="~{fragments/recovery :: confirm}"></label>
-      <button type="submit" th:class="${invalid.correctable ? 'secondary-action' : 'primary-action'}" th:if="${recoveryStatus == null || recoveryStatus.confirmation.isPresent()}" th:title="${actions.retryQueued ? 'A retry is already queued.' : null}"
+      <button type="submit" class="primary-action" th:if="${recoveryStatus == null || recoveryStatus.confirmation.isPresent()}" th:title="${actions.retryQueued ? 'A retry is already queued.' : null}"
               th:disabled="${actions.retryQueued}"
-              th:text="${actions.retryQueued ? 'Retry queued' : 'Retry'}"></button>
+              th:text="${actions.retryQueued ? 'Retry queued' : (feedback.implementationRetry ? 'Retry implementation' : 'Retry')}"></button>
     </form>
     <form method="post" th:if="${actions.archive}"
           th:action="@{/r/{id}/tickets/{key}/invalid-reply/{exchange}/archive(id=${board.id},
@@ -173,6 +168,25 @@
     </form>
     <th:block th:replace="~{fragments/ticket-feedback :: copyDiagnostic}"></th:block>
   </div>
+  <details th:if="${invalid.correctable && !feedback.diagnostic.actions.retryQueued && (recoveryStatus == null || recoveryStatus.confirmation.isPresent())}"
+           th:with="restoring=${feedbackDraft != null && feedbackDraft.matches('correct-' + invalid.failure.id, editorVersion)}"
+           th:open="${restoring || !feedback.implementationRetry}">
+    <summary>Correct the saved reply only</summary>
+    <form class="reply-correction" method="post"
+          th:action="@{/r/{id}/tickets/{key}/invalid-reply/{exchange}/correct(id=${board.id},
+            key=${editorTicket.id.value},exchange=${invalid.failure.id})}">
+      <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+      <input type="hidden" name="version" th:value="${editorVersion}">
+      <p th:replace="~{fragments/ticket-feedback :: draftNotice}"></p>
+      <label for="guidance">Instructions for correcting this reply</label>
+      <p class="settings-note" id="correction-help">The AI can only revise the saved reply.
+        Code and test results stay unchanged.</p>
+      <textarea id="guidance" name="guidance" rows="3" required aria-describedby="correction-help">
+[[${restoring ? feedbackDraft.fields.guidance : ''}]]</textarea>
+      <label th:replace="~{fragments/recovery :: confirm}"></label>
+      <button type="submit" class="secondary-action">Correct reply</button>
+    </form>
+  </details>
   <th:block th:unless="${invalid.archived}">
     <details th:replace="~{fragments/ticket-feedback :: advice(${invalid.failure.id}, null)}"></details>
     <details th:replace="~{fragments/ticket-feedback :: cancelTicket}"></details>
@@ -308,6 +322,7 @@
           key=${editorTicket.id.value},exchange=${feedback.attention.cancelReference.orElseThrow()})}">
     <input type="hidden" name="ticketToken" th:value="${ticketToken}">
     <input type="hidden" name="version" th:value="${editorVersion}">
+    <div th:replace="~{fragments/ticket-feedback :: retryInstructions(${feedback.executionError})}"></div>
     <button type="submit" class="primary-action" th:if="${actions.rework}"
             th:formaction="@{/r/{id}/tickets/{key}/execution-error/{exchange}/rework(id=${board.id},
               key=${editorTicket.id.value},exchange=${feedback.attention.cancelReference.orElseThrow()})}">
@@ -317,7 +332,7 @@
     <button type="submit" th:if="${recoveryStatus == null || recoveryStatus.confirmation.isPresent()}" th:class="${actions.rework ? 'secondary-action' : 'primary-action'}"
             th:title="${actions.retryQueued ? 'A retry is already queued.' : null}"
               th:disabled="${actions.retryQueued}"
-            th:text="${actions.retryQueued ? 'Retry queued' : 'Retry'}"></button>
+            th:text="${actions.retryQueued ? 'Retry queued' : (feedback.implementationRetry ? 'Retry implementation' : 'Retry')}"></button>
     <th:block th:replace="~{fragments/ticket-feedback :: copyDiagnostic}"></th:block>
   </form>
   <details th:replace="~{fragments/ticket-feedback :: cancelTicket}"></details>
@@ -385,6 +400,7 @@
          id="testable-goals" class="ticket-feedback-section" aria-labelledby="testable-goals-title"
          th:with="iteration=${editorTicket.responseVersion}, testing=${editorTicket.status.name() == 'TEST'}">
   <h2 id="testable-goals-title">Testable goals</h2>
+  <p class="settings-note" th:if="${knowledgeNotice != null}" th:text="${knowledgeNotice}"></p>
   <p class="settings-note" th:if="${feedback.aiOnly && noHealthChanges != true && reviewOnly != true}">
     AI-only testing. Goals and results are read-only.
   </p>

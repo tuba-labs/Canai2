@@ -17,9 +17,16 @@ public record TicketRetryDbo(
     @NonNull OffsetDateTime queuedAt,
     Optional<Integer> automaticMergeRetry,
     Optional<Integer> automaticTestingRetry,
-    Optional<String> guidance) implements TicketChild {
+    Optional<String> guidance,
+    Optional<String> implementationInstructions) implements TicketChild {
   public TicketRetryDbo {
     guidance = guidance == null ? Optional.empty() : guidance;
+    implementationInstructions = implementationInstructions == null
+        ? Optional.empty() : implementationInstructions;
+    if (implementationInstructions.isPresent()
+        && (guidance.isPresent() || !operation.integratesTesting())) {
+      throw new IllegalArgumentException("Implementation instructions require a full retry.");
+    }
     automaticMergeRetry = automaticMergeRetry == null ? Optional.empty() : automaticMergeRetry;
     automaticTestingRetry = automaticTestingRetry == null
         ? Optional.empty() : automaticTestingRetry;
@@ -29,7 +36,8 @@ public record TicketRetryDbo(
       OffsetDateTime queuedAt, Optional<Integer> automaticRetry) {
     this(ticketId, id, ticketVersion, operation, queuedAt,
         operation.integratesTesting() ? Optional.empty() : automaticRetry,
-        operation.integratesTesting() ? automaticRetry : Optional.empty(), Optional.empty());
+        operation.integratesTesting() ? automaticRetry : Optional.empty(), Optional.empty(),
+        Optional.empty());
   }
 
   public boolean automatic() {

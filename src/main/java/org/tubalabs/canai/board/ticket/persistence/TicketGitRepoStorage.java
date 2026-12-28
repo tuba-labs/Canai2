@@ -755,7 +755,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     }
     return board.at(id, dir -> currentRetry(id)
         .filter(retry -> retry.id().equals(exchange) && retry.ticketVersion() == version + 1
-            && retry.guidance().equals(guidance))
+            && retry.guidance().equals(guidance) && retry.implementationInstructions().isEmpty())
         .orElseGet(() -> {
           requireFailure(id, version, exchange);
           final TicketPromptRequestDbo request = prompts.find(id, exchange).orElseThrow();
@@ -763,8 +763,43 @@ public final class TicketGitRepoStorage implements ProblemProvider {
             throw new TicketOptimisticLockingException("This reply cannot be corrected.");
           }
           return recoveries.retry(id, exchange, confirmation,
-              () -> retries.queue(request, guidance));
+              () -> retries.queue(request, guidance, Optional.empty()));
         }));
+  }
+
+  public boolean canRetryImplementation(TicketMetadata ticket, UUID exchange) {
+    return ticket.ticketSubState().filter(TicketStatus.RUNNING.substate().IMPLEMENTING::equals)
+        .isPresent() && ticket.type().implementation()
+        && prompts.find(ticket.id(), exchange).filter(item -> item.type().integratesTesting())
+            .isPresent()
+        && (ticket.type() != TicketType.SEQUENTIAL
+            || subtasks.progress(ticket.id()).failure().isEmpty())
+        && merges.find(ticket.id(), TicketMergeDbo.key(ticket.id()))
+            .filter(merge -> merge.publicationIteration()
+                .filter(iteration -> iteration == ticket.responseVersion() + 1).isPresent())
+            .filter(merge -> merge.verified().isPresent() || merge.reviewOnly()).isEmpty();
+  }
+
+  public TicketRetryDbo retryImplementation(TicketId id, long version, UUID exchange,
+      String confirmation, String instructions) {
+    if (instructions.isBlank()) {
+      throw new InvalidFeedbackField("instructions", "Enter instructions for the implementation.");
+    }
+    if (!EvidenceText.withoutCredentials(instructions).equals(instructions)) {
+      throw new InvalidFeedbackField("instructions", "Remove credentials from the instructions.");
+    }
+    return board.at(id, dir -> {
+      final TicketMetadata ticket = board.metadata(dir);
+      if (ticket.version() != version || ticket.ready() || !canRetryImplementation(ticket, exchange)
+          || blocker(id).filter(item -> item.reference().equals(exchange)
+              && (item.kind() == Kind.INVALID_REPLY || item.kind() == Kind.EXECUTION_ERROR))
+              .isEmpty()) {
+        throw new TicketOptimisticLockingException("The failed implementation changed.");
+      }
+      final TicketPromptRequestDbo request = prompts.find(id, exchange).orElseThrow();
+      return recoveries.retry(id, exchange, confirmation,
+          () -> retries.queue(request, Optional.empty(), Optional.of(instructions)));
+    });
   }
 
   public void reviseImplementation(TicketId id, AiTestReview review, AiTestReview.Revision edit) {
@@ -1039,14 +1074,18 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   }
 
   public TicketDbo beginManualTest(TicketDbo current) {
+    return beginManualTest(current, Optional.empty());
+  }
+
+  public TicketDbo beginManualTest(TicketDbo current, Optional<String> knowledgeNotice) {
     final TicketId id = current.id();
     final TicketMergeDbo verified = merges.find(id, TicketMergeDbo.key(id))
         .filter(merge -> merge.verified().isPresent() || merge.reviewOnly()).orElseThrow();
     final TicketDbo testing = current.toBuilder().status(TicketStatus.TEST)
         .ticketSubState(Optional.empty()).ready(false).build();
     return core.saveWithChildren(testing, (ticket, write) ->
-        merges.stage(write, verified.toBuilder().id(TicketMergeDbo.testedKey(id,
-            ticket.responseVersion())).build(), Optional.empty()));
+        merges.stage(write, verified.toBuilder().knowledgeNotice(knowledgeNotice)
+            .id(TicketMergeDbo.testedKey(id, ticket.responseVersion())).build(), Optional.empty()));
   }
 
   public TicketDbo finishDesign(TicketDbo running, String text) {

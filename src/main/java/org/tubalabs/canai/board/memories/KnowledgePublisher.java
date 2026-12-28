@@ -24,15 +24,7 @@ record KnowledgePublisher(MemorySuggestionFiles files, RepositoryMemoryService a
     approved.requireWritable();
     history.checkLessons(batch);
     batch.legacy().forEach(proposal -> proposal.validateAssignment(approved));
-    final KnowledgePlan plan = batch.resolve(approved.cache().snapshot());
-    final List<EntryProposal> removals = plan.removals();
-    for (final MemorySuggestionDbo item : approved.cache().reviews().pending()) {
-      if (item.removal() && plan.targets().contains(item.entryId())
-          || removals.stream().anyMatch(entry -> entry.conflicts(item))) {
-        throw new KnowledgeConflict("Conflicting pending knowledge proposal " + item.entryId());
-      }
-    }
-    return plan;
+    return batch.resolve(approved.cache().snapshot());
   }
 
   KnowledgeHistory history() {
@@ -55,12 +47,13 @@ record KnowledgePublisher(MemorySuggestionFiles files, RepositoryMemoryService a
       throw new KnowledgeConflict("This implementation exchange has already been published.");
     }
     final KnowledgeHistory history = history();
-    final KnowledgePlan plan = validate(batch, history);
+    final TicketSuggestions plan = TicketSuggestions.select(validate(batch, history), origin,
+        cache.reviews().pending());
     final long order = published.isEmpty() ? 1 : Math.incrementExact(published.getLast().order());
     final KnowledgePublicationDbo publication = new KnowledgePublicationDbo(origin,
         ticket.responseVersion() + 1, merge.verified().orElse(merge.source()), order);
     final List<MemorySuggestionDbo> reviews = saveReviews(plan, history, origin);
-    final List<LessonDbo> lessons = plan.lessons(origin).stream()
+    final List<LessonDbo> lessons = plan.lessons().stream()
         .filter(lesson -> !history.submitted(lesson)).toList();
     final CategoryAliases index = approved.allocate(lessons.stream()
         .flatMap(lesson -> lesson.categories().stream()).toList());
@@ -71,7 +64,7 @@ record KnowledgePublisher(MemorySuggestionFiles files, RepositoryMemoryService a
     final MemoryCache replacement = cache.toBuilder().aliases(index).publications(published)
         .reviews(new ReviewCache(reviews)).lessons(cache.lessons().published(lessons)).build();
     knowledge.prepare(publication);
-    final TicketDbo saved = store.beginManualTest(ticket);
+    final TicketDbo saved = store.beginManualTest(ticket, plan.notice());
     if (!publication.eligible(store)) {
       throw new KnowledgeConflict("The tested implementation changed before publication.");
     }
@@ -80,7 +73,7 @@ record KnowledgePublisher(MemorySuggestionFiles files, RepositoryMemoryService a
     return saved;
   }
 
-  private List<MemorySuggestionDbo> saveReviews(KnowledgePlan plan, KnowledgeHistory history,
+  private List<MemorySuggestionDbo> saveReviews(TicketSuggestions plan, KnowledgeHistory history,
       KnowledgeOrigin origin) throws IOException {
     final List<MemorySuggestionDbo> reviews = new ArrayList<>(history.reviews());
     long sequence = history.reviews().isEmpty() ? 0 : history.reviews().getLast().sequence();
