@@ -126,12 +126,12 @@ public final class TicketDependencies {
     }
   }
 
-  Optional<String> deletionBlocker(TicketId target) {
+  Optional<String> removalBlocker(TicketId target) {
     final List<String> dependents = board.indexed(board.locations::activeIds).stream()
         .filter(id -> list(id).contains(target))
         .map(id -> board.at(id, board::metadata).title() + " (" + id + ")").toList();
     return dependents.isEmpty() ? batches.pending(target)
         : Optional.of("Remove this prerequisite from " + String.join(", ", dependents)
-            + " before deleting it.");
+            + " first.");
   }
 }

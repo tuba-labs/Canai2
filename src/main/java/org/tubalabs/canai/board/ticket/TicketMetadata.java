@@ -59,6 +59,21 @@ public record TicketMetadata(
     }
   }
 
+  /** The caller supplies the Needs input decision for this snapshot. */
+  public boolean canMove(boolean needsInput) {
+    if (type == TicketType.YOLO || type == TicketType.DREAMING
+        || releaseCandidate.isPresent() || health.isPresent() || responseVersion > 0) {
+      return false;
+    }
+    if (status == TicketStatus.TODO) {
+      return !ready;
+    }
+    final TicketStatus.Running.Substates steps = TicketStatus.RUNNING.substate();
+    return needsInput && status == TicketStatus.RUNNING && ticketSubState.filter(step ->
+        step == steps.DESIGNING || step == steps.IMPLEMENTING || step == steps.MAINTENANCE_PLAN)
+        .isPresent();
+  }
+
   public TicketDbo withDescription(String text) {
     return new TicketDbo(id, version, title, text, priority, status, ticketSubState,
         suggestedDesignEngine, suggestedImplementationEngine, ready, skipDesign, aiTests,

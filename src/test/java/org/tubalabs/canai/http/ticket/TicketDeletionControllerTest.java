@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -36,6 +37,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -53,9 +55,11 @@ import org.tubalabs.canai.board.ticket.ReleaseCandidate;
 import org.tubalabs.canai.board.ticket.TicketDbo;
 import org.tubalabs.canai.board.ticket.TicketDraft;
 import org.tubalabs.canai.board.ticket.TicketId;
+import org.tubalabs.canai.board.ticket.TicketMetadata;
 import org.tubalabs.canai.board.ticket.TicketPriority;
 import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentDbo;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
+import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
@@ -70,6 +74,7 @@ import org.tubalabs.canai.integration.git.GitTicketRefs.Origin;
 @SpringBootTest
 @Import(InMemoryBoards.class)
 @AutoConfigureMockMvc
+@DirtiesContext
 class TicketDeletionControllerTest {
   @MockitoBean
   org.tubalabs.canai.integration.git.GitCheckout git;
@@ -104,6 +109,68 @@ class TicketDeletionControllerTest {
   @BeforeEach
   void ready() {
     when(startup.ready()).thenReturn(true);
+  }
+
+  @Test
+  void movesOnlyReviewedDraftsToAnotherRegisteredBoard() throws Exception {
+    final String board = "move-source";
+    final TicketGitRepoStorage source = memoryStore(board);
+    final TicketGitRepoStorage destination = memoryStore("move-target");
+    final TicketDbo ticket = draft(source, false, "draft");
+    final TicketDbo ready = draft(source, true, "");
+    final String url = ticketUrl(board, ticket) + "/move";
+    final String forbidden = ticketUrl(board, ready) + "/move";
+    mvc.perform(get(boardUrl(board))).andExpect(status().isOk())
+        .andExpect(content().string(containsString(url)))
+        .andExpect(content().string(not(containsString(forbidden))));
+    mvc.perform(get(ticketUrl(board, ticket))).andExpect(status().isOk())
+        .andExpect(content().string(containsString(url + "?from=detail")));
+    final MvcResult form = mvc.perform(get(url)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("<option value=\"move-target\"")))
+        .andExpect(content().string(not(containsString("<option value=\"move-source\""))))
+        .andReturn();
+    mvc.perform(post(url).param("version", "1").param("sequence", "1")
+        .param("destination", "move-target")).andExpect(status().isForbidden());
+    for (final String invalid : new String[]{"", board, "unknown"}) {
+      mvc.perform(move(form, url, invalid)).andExpect(status().isBadRequest())
+          .andExpect(content().string(containsString("Choose another registered board.")));
+    }
+    mvc.perform(move(form, forbidden, "move-target")).andExpect(status().isConflict());
+    assertThat(destination.tickets().listActive()).isEmpty();
+    mvc.perform(move(form, url, "move-target"))
+        .andExpect(redirectedUrl(ticketUrl("move-target", ticket)));
+    assertThat(destination.tickets().find(ticket.id())).contains(ticket);
+    assertThat(source.tickets().listActive()).containsExactly(ready.metadata());
+    mvc.perform(move(form, url, "move-target")).andExpect(status().isNotFound());
+  }
+
+  @Test
+  void offersMoveForNeedsInputButRejectsAConfirmationAfterAnAnswer() throws Exception {
+    final String board = "move-interview";
+    final TicketGitRepoStorage source = memoryStore(board);
+    final TicketGitRepoStorage destination = memoryStore("move-questions");
+    final TicketDbo running = source.tickets().saveTicket(draft(source, false, "").toBuilder()
+        .status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final String url = ticketUrl(board, running) + "/move";
+    mvc.perform(get(ticketUrl(board, running))).andExpect(status().isOk())
+        .andExpect(content().string(not(containsString(url))));
+    final TicketInputDbo round = source.input().request(running.id(), running.version(), "Why?");
+    mvc.perform(get(boardUrl(board))).andExpect(content().string(containsString(url)));
+    mvc.perform(get(ticketUrl(board, running))).andExpect(content().string(containsString(url)));
+    final MvcResult form = mvc.perform(get(url)).andExpect(status().isOk()).andReturn();
+    source.input().answer(running.id(), round.ticketVersion(), round.id(), "Reason");
+    mvc.perform(move(form, url, "move-questions")).andExpect(status().isConflict())
+        .andExpect(content().string(containsString("The ticket changed")));
+    assertThat(destination.tickets().listActive()).isEmpty();
+    assertThat(source.metadata(running.id()).ready()).isTrue();
+  }
+
+  private static MockHttpServletRequestBuilder move(MvcResult form, String url, String destination) {
+    final Map<String, Object> model = form.getModelAndView().getModel();
+    return post(url).session(session(form)).param("ticketToken", (String) model.get("ticketToken"))
+        .param("version", Long.toString(((TicketMetadata) model.get("ticket")).version()))
+        .param("sequence", model.get("sequence").toString()).param("destination", destination);
   }
 
   @Test

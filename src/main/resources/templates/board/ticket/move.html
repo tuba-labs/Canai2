@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Move ticket')}"></head>
+<body>
+<header th:replace="~{layout :: nav('board')}"></header>
+<main class="settings-page ticket-move">
+  <a th:replace="~{layout :: boardBackLink}"></a>
+  <h1>Move ticket</h1>
+  <h2 th:text="${ticket.title}"></h2>
+  <p class="ticket-card-meta"><code th:text="${ticket.id.value}"></code>
+    <span th:text="|From ${board.name}|"></span>
+  </p>
+  <form id="move-ticket" method="post" data-submit-progress="Moving ticket…"
+        th:with="available=${blocker == null && !destinations.isEmpty()}"
+        th:action="@{/r/{id}/tickets/{key}/move(id=${board.id},key=${ticket.id.value})}">
+    <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+    <input type="hidden" name="version" th:value="${ticket.version}">
+    <input type="hidden" name="sequence" th:value="${sequence}">
+    <input type="hidden" name="from" value="detail" th:if="${fromDetail}">
+    <p class="board-form-error" role="alert" th:if="${blocker != null}" th:text="${blocker}"></p>
+    <p th:if="${blocker == null && destinations.isEmpty()}">Connect another board before moving this ticket.</p>
+    <th:block th:if="${available}">
+      <div class="settings-control">
+        <label class="settings-label" for="destination">Destination board</label>
+        <select id="destination" name="destination" required autofocus
+                th:attr="aria-invalid=${moveError != null ? 'true' : null},
+                         aria-describedby=${moveError != null ? 'destination-error' : null}">
+          <option value="">Choose a board</option>
+          <option th:each="other : ${destinations}" th:value="${other.id}"
+                  th:selected="${other.id == selected}" th:text="|${other.name} (${other.id})|"></option>
+        </select>
+        <p th:if="${moveError != null}" id="destination-error" class="settings-note field-error"
+           role="alert" data-error-for="destination" th:text="${moveError}"></p>
+      </div>
+      <p>The ticket leaves this board and keeps its ID, status, attachments and full history.
+        Anyone with access to the destination’s shared history can read that data.</p>
+      <p class="settings-note">Earlier commits stay on this board. Git branches, workspaces and
+        board knowledge stay here too. Check category links on the destination.</p>
+      <p class="settings-note" th:if="${ticket.ready}">This ticket is ready and may resume on the destination board.</p>
+    </th:block>
+    <div class="ticket-feedback-actions">
+      <a class="secondary-action" th:href="${fromDetail}
+          ? @{/r/{id}/tickets/{key}(id=${board.id},key=${ticket.id.value})}
+          : @{/r/{id}/(id=${board.id})}">Cancel</a>
+      <button type="submit" class="primary-action" th:if="${available}">Move ticket</button>
+    </div>
+  </form>
+</main>
+</body>
+</html>

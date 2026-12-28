@@ -1762,6 +1762,11 @@ details .context-filters { margin-top: .65rem; }
 .ticket-delete .board-form-error, .ticket-delete .ticket-feedback-actions { margin-top: .75rem; }
 .ticket-delete-submit { border-color: var(--error); background: var(--error); }
 .ticket-delete-submit:hover:enabled { background: light-dark(#79251e, #ffc1b8); }
+.ticket-move { max-inline-size: 38rem; margin-inline: auto; overflow-wrap: anywhere; }
+.ticket-move select { width: 100%; text-overflow: ellipsis; }
+.ticket-move .settings-control { margin-block: 1rem; }
+.ticket-move .settings-label { display: block; margin-block-end: .35rem; }
+.ticket-move .ticket-feedback-actions { margin-block-start: 1rem; }
 .separate-removal { color: var(--error); margin-inline-start: 1rem; }
 .review-reject { color: var(--error); margin-inline-end: 1rem; }
 .reply-correction { margin-top: .8rem; }
