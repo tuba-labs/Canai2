@@ -13,6 +13,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -97,8 +99,9 @@ class BoardDeploymentIT {
       }
       final DeploymentSettingsDbo manual = plan.toBuilder().mode(Mode.OFF).build();
       hooks.save(board, new BoardHookSettingsDbo(Map.of(), manual));
-      assertThat(deploy.run(board, manual, Clock.systemUTC(), DeploymentTrigger.MANUAL))
-          .contains("Deployed test at " + latest.substring(0, 10) + ".");
+      final Clock clock = Clock.fixed(Instant.parse("2026-12-01T10:15:42.123Z"), ZoneOffset.UTC);
+      assertThat(deploy.run(board, manual, clock, DeploymentTrigger.MANUAL))
+          .contains("Deployed test (" + latest.substring(0, 10) + ".) at 2026-12-01 10:15:42 UTC");
       try (final Stream<Path> outputs = Files.list(runtime.runs().resolve("demo/deployments"))) {
         assertThat(outputs.toList()).hasSize(3);
       }

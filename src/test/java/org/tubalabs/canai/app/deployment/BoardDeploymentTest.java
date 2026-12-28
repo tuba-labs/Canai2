@@ -105,7 +105,7 @@ class BoardDeploymentTest {
     assertThat(runner.run(board, plan, clock, DeploymentTrigger.MANUAL)).isEmpty();
     verifyNoInteractions(git, command);
     assertThat(runner.run(board, manual, clock, DeploymentTrigger.MANUAL))
-        .contains("Deployed test at aaaaaaaaaa.");
+        .contains("Deployed test (aaaaaaaaaa.) at 2026-12-01 10:00:00 UTC");
     runner.run(board, manual, clock, DeploymentTrigger.MANUAL);
     tip = later;
     runner.run(board, manual, clock, DeploymentTrigger.MANUAL);
@@ -144,7 +144,7 @@ class BoardDeploymentTest {
       now = now.plusSeconds(600);
       return null;
     }).when(command).run(eq(board), eq(plan), eq(pinned), any(), any());
-    check();
+    assertThat(check()).contains("Deployed test (aaaaaaaaaa.) at 2026-12-01 10:10:00 UTC");
     assertThat(receipts().deployment(board, "test"))
         .contains(new DeploymentSuccessDbo(pinned, "2026-12-01T10:10:00Z"));
     assertThat(receipts().deployment(board, "other")).isEmpty();
@@ -189,8 +189,8 @@ class BoardDeploymentTest {
     return new ManualTestHookSuccesses(boards, yaml, event -> {});
   }
 
-  private void check() {
-    new BoardDeployment(boards, createHookSettings(boards), settings, git, checkout, receipts(),
-        command, logs).run(board, plan, clock, DeploymentTrigger.CRON);
+  private Optional<String> check() {
+    return new BoardDeployment(boards, createHookSettings(boards), settings, git, checkout,
+        receipts(), command, logs).run(board, plan, clock, DeploymentTrigger.CRON);
   }
 }
