@@ -17,6 +17,7 @@ class DevelopmentPathToolConfiguration {
       "make", "cmake", "ninja", "gcc", "g++", "clang", "clang++",
       "docker", "podman", "kubectl",
       "rg", "jq", "gh", "curl", "wget",
+      "ffmpeg", "ffprobe",
       "sh", "bash", "pwsh", "powershell", "tar", "zip", "unzip");
 
   @Bean

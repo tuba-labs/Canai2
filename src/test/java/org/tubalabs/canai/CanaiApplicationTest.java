@@ -168,7 +168,7 @@ class CanaiApplicationTest {
         .contains("git", "ssh", "ssh-keygen", "codex", "claude", "gemini", "copilot", "opencode",
             "cursor-agent", "java", "javac", "mvn", "gradle", "node", "npm", "pnpm", "python",
             "python3", "uv", "go", "dotnet", "cargo", "gcc", "docker", "kubectl", "rg", "jq",
-            "curl", "bash", "pwsh", "tar", "blender");
+            "curl", "ffmpeg", "ffprobe", "bash", "pwsh", "tar", "blender");
     assertThat(tools.getSupportedTools()).filteredOn(PathTool::isCritical)
         .extracting(PathTool::name).containsExactly("git");
   }
