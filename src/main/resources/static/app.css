@@ -2026,6 +2026,13 @@ details.dependency-review { margin-block: .6rem; }
   padding-top: .45rem;
   border-top: 1px solid var(--line);
 }
+.ticket-card-footer:has(.manual-arrival) { flex-wrap: wrap-reverse; }
+.manual-arrival {
+  color: var(--muted);
+  font-size: .82rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
 .ticket-card-footer .ticket-card-toolbar { margin: 0; padding: 0; border: 0; min-width: 0; }
 .ticket-card-footer .ticket-ready { max-width: 100%; overflow-wrap: anywhere; }
 .ticket-card-footer input[type="checkbox"], .investigation-choice input {
