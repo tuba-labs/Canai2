@@ -1,0 +1,16 @@
+id: "7b36d7aa-e3ed-3848-8bcb-e0aba29fe6eb"
+sequence: 134
+ticket: "CA-261229-554GLB"
+proposal: !<create>
+  filename: "e54dde13-a23b-333a-9ec6-206511645aca.md"
+  categories:
+  - "Workflow"
+  content: "When Quick register text exceeds 80 characters, use the first 80 as the\
+    \ title and copy the entire entry into the ticket body."
+origin:
+  ticketId: "CA-261229-554GLB"
+  exchange: "9387e2b6-a479-40cb-b29d-7551bf11da61"
+  source: "86bdd1a1a525f55ccebce9f2bce92f166d606e9d"
+summary: "Preserve long Quick register entries in the ticket body"
+entryId: "1c0881a0-b28e-32c0-b339-04ab196b7a25"
+lesson: false
