@@ -1401,12 +1401,13 @@ class BoardSettingsControllerTest {
         .andExpect(model().attribute("showOpenTest", true));
     final String toolbar = mvc.perform(get("/r/team/")).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString();
-    assertThat(toolbar).containsSubsequence("Deploy now", "href=\"" + url + "\"", "Open test");
+    final String deployButton = "aria-label=\"Deploy now\"";
+    assertThat(toolbar).containsSubsequence(deployButton, "href=\"" + url + "\"", "Open test");
     mvc.perform(submit(page, path).param("testUrl", url).param("showOpenTest", "true")
             .param("deploymentCommand", "")).andExpect(redirectedUrl(path));
     final String external = mvc.perform(get("/r/team/")).andReturn().getResponse()
         .getContentAsString();
-    assertThat(external).contains("Open test").doesNotContain("Deploy now");
+    assertThat(external).contains("Open test").doesNotContain(deployButton);
     final MvcResult editor = mvc.perform(get(notifications)).andExpect(status().isOk()).andReturn();
     final String form = editor.getResponse().getContentAsString();
     for (final Event event : Event.values()) {
