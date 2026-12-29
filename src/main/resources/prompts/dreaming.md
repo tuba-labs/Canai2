@@ -28,6 +28,8 @@ never invent which one is intended.
 - Skip incidental implementation choices and ticket summaries.
   Never infer a broader requirement from a specific decision without supporting evidence.
   Skip findings that lack support or would expose private information.
+  Keep removal requests out of entry text. Omit the removal if the assignment excludes
+  it or you cannot verify a matching entry.
 
 - Prefer a standalone fact in `content`. Use shorthand only when unambiguous.
   Use a longer reference only if shortening obscures a rule, exception or rationale.
@@ -43,8 +45,9 @@ never invent which one is intended.
 Follow the assignment above. Examine every listed completed ticket using feedback/index.tsv.
 Report examined ticket IDs in tickets and verified entry IDs in checked. Consult full entries
 and check affected rules against testing. Lessons never override approved Product knowledge.
-CREATE omits target. For entry changes target the existing UUID once. CREATE and UPDATE
-require a one-line summary, exact category and full content. For REMOVE, CONSOLIDATE and
+CREATE omits target. For entry changes target the existing UUID once. UPDATE if useful
+guidance remains. REMOVE only a wholly obsolete entry. CREATE and UPDATE require a
+one-line summary, exact category and full content. For REMOVE, CONSOLIDATE and
 REGRESSION leave category and content empty. CONSOLIDATE retires a redundant target in
 favor of an unchanged same-kind keep UUID. If text must merge, correct first and defer removal.
 

@@ -70,6 +70,19 @@ class EntryDecisionsTest extends TicketRepositoryFixture {
   }
 
   @Test
+  void unknownRemovalTargetsCannotBecomeNewEntriesOrQueuePartialReviews() throws IOException {
+    final List<KnowledgeChange> valid = List.of(remove(product.entryId()));
+    final List<KnowledgeChange> unknown = List.of(remove(UUID.randomUUID()));
+    final KnowledgeBatch batch = new KnowledgeBatch(create().id(), exchange, original.revisions(),
+        valid, unknown, List.of());
+    assertThatThrownBy(() -> reviews.validate(batch)).isInstanceOf(KnowledgeConflict.class);
+    assertThatThrownBy(() -> reviews.propose(exchange, original.revisions(), valid, unknown))
+        .isInstanceOf(KnowledgeConflict.class);
+    assertThat(reviews.queue().size()).isZero();
+    assertThat(reviews.snapshot()).isEqualTo(original);
+  }
+
+  @Test
   void rejectsMixedWrongKindStaleAndConflictingBatchesBeforeQueuingAnything() throws IOException {
     final Remove removal = remove(product.entryId());
     final Remove advice = remove(lesson.entryId());

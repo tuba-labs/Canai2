@@ -795,18 +795,26 @@ class PromptContractsTest {
     final ResponseContract chat = contracts.withProposals(contracts.discussion(true, false, true),
         List.of(ENGINE), true);
     final ResponseContract ticket = contract(ReplyKind.IMPLEMENTATION);
-    final String entry = UUID.randomUUID().toString();
+    final ResponseContract tested = contracts.forGoals(ReplyKind.IMPLEMENTATION, Map.of());
+    final UUID entry = UUID.randomUUID();
     final String removal = """
         {"operation":"remove","entryId":"%s","change":"Timer retired.",
          "reason":"No scheduled delivery.","evidence":"Revised brief, section 2"}""".formatted(entry);
-    for (final ResponseContract contract : List.of(ticket, chat)) {
+    for (final ResponseContract contract : List.of(ticket, tested, chat)) {
       final String prefix = contract == chat ? "{\"answer\":\"Review\""
           : "{\"outcome\":\"no_changes\",\"summary\":\"Review\"";
-      final String reply = prefix + ",\"proposedProductKnowledge\":[" + removal
+      final String reply = prefix + (contract == tested ? ",\"goalResults\":[]" : "")
+          + ",\"proposedProductKnowledge\":[" + removal
           + "],\"lessons\":[]}";
-      contract.validate(reply);
-      rejects(contract, reply.replace(entry, "123"), reply.replace("Timer retired.", " "),
-          reply.replace("No scheduled delivery.", " "), reply.replace("evidence", "source"),
+      final PromptReply result = contract.validate(reply);
+      final List<KnowledgeChange> changes = result instanceof PromptReply.Answer answer
+          ? answer.proposedProductKnowledge()
+          : ((PromptReply.Implementation) result).proposedProductKnowledge();
+      assertThat(changes).containsExactly(new KnowledgeChange.Remove(entry,
+          "Timer retired.", "No scheduled delivery.", "Revised brief, section 2"));
+      rejects(contract, reply.replace(entry.toString(), "123"),
+          reply.replace("Timer retired.", " "), reply.replace("No scheduled delivery.", " "),
+          reply.replace("evidence", "source"),
           reply.replace("\"remove\"", "\"remove\",\"content\":\"Replacement\""),
           reply.replace("\"lessons\":[]", "\"lessons\":[" + removal + "]"));
     }
