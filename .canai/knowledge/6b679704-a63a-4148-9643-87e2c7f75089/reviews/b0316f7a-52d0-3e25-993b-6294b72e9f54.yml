@@ -1,0 +1,16 @@
+id: "b0316f7a-52d0-3e25-993b-6294b72e9f54"
+sequence: 132
+ticket: "CA-261229-9FUTZE"
+proposal: !<create>
+  filename: "ff177d25-1dfe-3e3d-a19d-eb5264cfcfb8.md"
+  categories:
+  - "Usage and timing"
+  content: "Calculate ticket statistics as of page load. Keep the figures unchanged\
+    \ while viewing the ticket and refresh them when the page is reloaded."
+origin:
+  ticketId: "CA-261229-9FUTZE"
+  exchange: "6b679704-a63a-4148-9643-87e2c7f75089"
+  source: "e01dc3bf7b96dd87abb258e0f1f50d0125ebafe2"
+summary: "Keep ticket statistics fixed while the ticket page is open."
+entryId: "3ac8e19f-70f7-3bc8-bb8e-d201a1f1ea86"
+lesson: false
