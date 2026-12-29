@@ -42,11 +42,16 @@
   const original = window.fetch;
   const requests = [];
   const batches = [];
+  const decisions = [];
   const drafts = [];
   const investigation = q("#proposal-investigation");
   investigation.submit = () => drafts.push(new FormData(investigation));
   window.fetch = (url, options) => {
     if (options?.method !== "POST") return original(url, options);
+    if (url.endsWith("/5/decision")) {
+      decisions.push(Object.fromEntries(options.body));
+      return Promise.resolve(Response.json({ id: "5", applied: decisions.length === 2, error: "Retry" }));
+    }
     if (url.endsWith("/rewrite")) {
       requests.push(options.body.get("instruction"));
       return Promise.resolve(Response.json({ fact: "Draft " + requests.length }));
@@ -163,6 +168,36 @@
     click("#accept-selection");
     click("#undo-decision");
     check(!batches.length && q(".proposal-draft").textContent.includes("Manual draft"), "Staging");
+    const individual = boxes[5].closest("tr");
+    individual.querySelector("template").innerHTML = `<section class="knowledge-review">
+      <h2>Replace Product knowledge</h2><form data-operation="replace">
+      <input type="hidden" name="revision" value="original">
+      <input type="hidden" name="exchange" value="turn">
+      <textarea name="body" required>Rule 5</textarea>
+      <div class="knowledge-review-actions"><button type="submit">Replace entry</button>
+      <button type="submit" value="LESSON">Accept as Lesson</button></div></form></section>`;
+    individual.querySelector(".proposal-edit").click();
+    const result = q("#proposal-detail textarea");
+    const replace = q("#proposal-detail button[type=submit]");
+    const lesson = q('#proposal-detail [value="LESSON"]');
+    result.value = "  \n";
+    lesson.click();
+    check(!result.validity.valid && !decisions.length, "Reject whitespace before an immediate decision");
+    result.value = "Edited\n\nreplacement";
+    result.dispatchEvent(new Event("input", { bubbles: true }));
+    click("#proposal-detail .proposal-investigate");
+    check(q("#proposal-detail").open && drafts.at(-1).get("draftText") === result.value
+      && drafts.at(-1).get("draftMode") === "REPLACE", "Investigate an unsaved replacement");
+    replace.click();
+    await finished();
+    check(q("#proposal-detail").open && document.activeElement === result
+      && result.value === "Edited\n\nreplacement" && decisions[0].action === "REPLACE",
+      "Keep the edited text on error");
+    lesson.click();
+    await finished();
+    check(!individual.isConnected && decisions[1].action === "LESSON"
+      && decisions.every(entry => entry.body === result.value && entry.revision === "original"
+        && entry.exchange === "turn") && !batches.length, "Immediate decisions use the reviewed text");
     click("#apply-decisions");
     await finished();
     const accepted = batches[0].find(item => item.action === "LESSON");

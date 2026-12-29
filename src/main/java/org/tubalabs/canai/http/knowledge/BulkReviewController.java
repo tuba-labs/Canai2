@@ -39,13 +39,17 @@ class BulkReviewController {
   @PostMapping("/r/{id}/knowledge/proposals/{proposal}/decision")
   Result decide(@PathVariable String id, @PathVariable UUID proposal,
       @RequestHeader("X-Canai-Token") String token, @RequestParam EntryDecision.Action action,
-      @RequestParam String revision, HttpSession session) throws IOException {
+      @RequestParam String revision, @RequestParam Optional<UUID> exchange,
+      @RequestParam Optional<String> body, HttpSession session) throws IOException {
     FormToken.require(session, token, "Reopen the Knowledge suggestion.");
     final BoardBaseDbo board = page.board(id);
     try {
       knowledge.requireEnabled(board);
+      if (body.isPresent() && revision.isEmpty()) {
+        return new Result(proposal, false, "Review the entry before replacing its text.");
+      }
       knowledge.suggestionsForBoard(board).decide(new EntryDecision(proposal, action, revision,
-          Optional.empty(), Optional.empty()), tickets.forBoard(board));
+          Optional.empty(), exchange, body), tickets.forBoard(board));
       activity.written(id);
       return new Result(proposal, true, "");
     } catch (final MemoryReviewConflict | IllegalArgumentException e) {

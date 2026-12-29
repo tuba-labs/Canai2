@@ -201,17 +201,20 @@
   const proposal = q("#proposal");
   const mode = q("#mode");
   const body = proposal.elements.body;
-  check(body.readOnly && mode.elements[1].checked, "Default Replace");
-  mode.elements[2].click();
-  check(!body.readOnly && body.value === "Both", "Manual draft starts with both texts");
-  body.value = "My draft";
+  check(!body.readOnly && mode.elements[1].checked, "Editable Replace");
+  body.focus();
+  body.setSelectionRange(1, 2);
+  document.execCommand("insertText", false, "arro");
+  check(body.value === "Narrow" && mode.elements[2].checked && document.activeElement === body
+    && body.selectionStart === 5 && body.selectionEnd === 5, "Typing selects Merge in place");
   mode.elements[0].click();
+  check(body.value === "Both" && mode.elements[0].checked, "Append preset");
   mode.elements[2].click();
-  check(body.value === "My draft" && new FormData(proposal).getAll("mode").join() === "MERGE",
+  check(body.value === "Narrow" && new FormData(proposal).getAll("mode").join() === "MERGE",
     "One mode and retained draft");
   proposal.reset();
   await Promise.resolve();
-  check(body.readOnly && body.value === "New" && mode.elements[1].checked, "Reset Replace");
+  check(!body.readOnly && body.value === "New" && mode.elements[1].checked, "Reset Replace");
   const filter = () => q("#knowledge-filter-category");
   const initial = filter();
   q(".entry-filter a").click();
