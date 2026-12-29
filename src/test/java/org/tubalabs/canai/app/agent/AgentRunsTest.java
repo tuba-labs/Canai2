@@ -15,6 +15,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
@@ -31,7 +32,10 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 import org.tubalabs.canai.app.agent.RunSnapshot.State;
@@ -56,6 +60,7 @@ import org.tubalabs.canai.integration.ai.ToolApproval;
 import org.tubalabs.canai.integration.ai.activity.AgentActivity;
 import org.tubalabs.canai.integration.ai.activity.LiveActivity;
 import org.tubalabs.canai.integration.ai.activity.WhipReaction;
+import org.tubalabs.canai.integration.ai.codex.OfflineCodex;
 import org.tubalabs.canai.integration.ai.prompts.PromptType;
 
 class AgentRunsTest {
@@ -94,7 +99,61 @@ class AgentRunsTest {
   private RunSubmission request(UUID run, Duration budget) {
     return new RunSubmission(run, board, "CA-261220-ABC234", choice, "Plan", root.toString(),
         root.resolve(run.toString()).toString(), Access.READ_ONLY, Operation.PROMPT, budget,
-        true, Optional.empty(), Optional.empty());
+        true, Optional.empty(), Optional.empty(), false);
+  }
+
+  @Test
+  @Tag("automated-integration")
+  @EnabledOnOs(OS.WINDOWS)
+  void theSameJobLivesAcrossAnApplicationHandover() throws Exception {
+    final Path directory = root.resolve("codex");
+    final Harness adapter = OfflineCodex.fixture(directory, "job-hold");
+    final AgentRuns managed = new AgentRuns(new HarnessRegistry(List.of(adapter)),
+        new RunStore(root), request -> {
+          throw new AssertionError();
+        });
+    final AgentService owner = new AgentService(root, managed, new AgentResources(leases),
+        route, drained);
+    owner.bind("first", 1, 1);
+    final RunSubmission input = new RunSubmission(id, board, "CA-261220-ABC234",
+        new EngineChoice("codex", null, null), "offline", root.toString(), directory.toString(),
+        Access.READ_ONLY, Operation.PROMPT, Duration.ofMinutes(1), false, Optional.empty(),
+        Optional.empty(), false);
+    owner.submit("first", AgentJson.encode(input));
+    try {
+      final ProcessHandle orphan = OfflineCodex.orphan(directory);
+      final ProcessHandle codex = ProcessHandle.of(
+          Long.parseLong(Files.readString(directory.resolve("exec/ready")))).orElseThrow();
+      owner.unbind("first");
+      owner.bind("next", 2, 1);
+      owner.submit("next", AgentJson.encode(input));
+      assertThat(managed.inspect(id).state()).isEqualTo(State.ACTIVE);
+      assertThat(orphan.isAlive()).isTrue();
+      assertThat(codex.isAlive()).isTrue();
+      Files.createFile(directory.resolve("release"));
+      await().until(() -> managed.inspect(id).state() == State.SUCCEEDED);
+      assertThat(orphan.isAlive()).isFalse();
+      assertThat(codex.isAlive()).isFalse();
+    } finally {
+      managed.cancel(id);
+    }
+  }
+
+  @Test
+  void leavesWorkOpenOnlyOnExplicitYoloInvocations() {
+    final HarnessRequest ordinary = request(id, Duration.ofMinutes(1)).invocation();
+    assertThat(AgentJson.encode(request(id, Duration.ofMinutes(1))))
+        .doesNotContain("leaveWorkOpen");
+    assertThatThrownBy(() -> ordinary.toBuilder().leaveWorkOpen(true).build())
+        .isInstanceOf(IllegalArgumentException.class);
+    final HarnessRequest approved = ordinary.toBuilder().access(Access.YOLO)
+        .choice(new EngineChoice("codex", null, null)).leaveWorkOpen(true).build();
+    final CallRequest input = AgentJson.decode(AgentJson.encode(
+        CallRequest.of(approved, Duration.ofMinutes(1))), CallRequest.class);
+    assertThat(input.run().invocation().leaveWorkOpen()).isTrue();
+    assertThat(new CallSession(input, "", "", message -> "").invocation(input).leaveWorkOpen())
+        .isTrue();
+    assertThat(ordinary.leaveWorkOpen()).isFalse();
   }
 
   @Test
@@ -194,7 +253,7 @@ class AgentRunsTest {
     final String payload = AgentJson.encode(new RunSubmission(id, board, "CA-261220-ABC234",
         engine, "ticket only", root.resolve("work").toString(), root.resolve("output").toString(),
         Access.WORKSPACE_WRITE, Operation.IMPLEMENTATION, Duration.ofMinutes(1), true,
-        Optional.empty(), Optional.of(fork)));
+        Optional.empty(), Optional.of(fork), false));
     final RunSubmission input = AgentJson.decode(payload, RunSubmission.class);
     managed.submit(input);
     managed.submit(input);

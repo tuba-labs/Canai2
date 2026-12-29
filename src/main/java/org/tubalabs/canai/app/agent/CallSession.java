@@ -39,7 +39,8 @@ final class CallSession {
     return new HarnessRequest(run.engine(), run.prompt(), java.nio.file.Path.of(run.workspace()),
         java.nio.file.Path.of(run.directory()), run.access(), events::progress, input.thread(),
         run.steering() ? Optional.of(events) : Optional.empty(), Optional.empty(), run.operation())
-        .toBuilder().repositoryFork(run.repositoryFork()).conversation(input.conversation())
+        .toBuilder().repositoryFork(run.repositoryFork()).leaveWorkOpen(run.leaveWorkOpen())
+        .conversation(input.conversation())
         .media(input.mediaBytes() > 0 ? Optional.of(events) : Optional.empty()).build();
   }
 

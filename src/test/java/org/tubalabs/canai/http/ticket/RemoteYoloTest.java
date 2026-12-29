@@ -157,6 +157,7 @@ class RemoteYoloTest {
     final MvcResult editor = mvc.perform(get(detail).with(remote())).andExpect(status().isOk())
         .andExpect(content().string(containsString("Ready · authorize unrestricted execution")))
         .andReturn();
+    assertWorkOption(editor);
     final String revision = (String) editor.getModelAndView().getModel().get("childrenRevision");
     mvc.perform(post(detail + "/edit").session(session).param("version", "1")
         .param("childrenRevision", revision).with(remote()))
@@ -171,10 +172,12 @@ class RemoteYoloTest {
     assertThat(store.metadata(key).title()).isEqualTo("Edited");
     assertThat(store.metadata(key).ready()).isFalse();
     mvc.perform(post(detail + "/yolo/ready").param("ticketToken", "expired")
-        .param("version", "2").param("planning", "false").with(remote()))
+        .param("version", "2").param("planning", "false").param("leaveWorkOpen", "true")
+        .with(remote()))
         .andExpect(status().isForbidden()).andExpect(header().doesNotExist(DENIED));
     assertThat(store.metadata(key).status()).isEqualTo(TicketStatus.TODO);
-    final MockHttpServletRequestBuilder ready = ready(key, false).with(remote());
+    final MockHttpServletRequestBuilder ready = ready(key, false).param("leaveWorkOpen", "true")
+        .with(remote());
     mvc.perform(ready).andExpect(status().is3xxRedirection());
     mvc.perform(ready).andExpect(flash().attributeExists("ticketActionError"));
     assertThat(store.metadata(key).ticketSubState()).contains(TicketStatus.RUNNING.substate()
@@ -195,7 +198,10 @@ class RemoteYoloTest {
     mvc.perform(review(key, "REJECT").with(remote())).andExpect(status().is3xxRedirection());
     assertThat(store.metadata(key).status()).isEqualTo(TicketStatus.TODO);
     mvc.perform(ready(key, true).with(remote())).andExpect(status().is3xxRedirection());
-    final MockHttpServletRequestBuilder approve = review(key, "APPROVE");
+    final MockHttpServletRequestBuilder approve = review(key, "APPROVE")
+        .param("leaveWorkOpen", "true");
+    assertWorkOption(mvc.perform(get(tickets + "/" + key).with(remote()))
+        .andExpect(status().isOk()).andReturn());
     mvc.perform(ticketPost(tickets + "/" + key + "/yolo/review").header("Origin", "null")
         .param("version", "1").param("round", UUID.randomUUID().toString())
         .param("decision", "APPROVE").param("digest", "old"))
@@ -252,6 +258,16 @@ class RemoteYoloTest {
     assertThat(files.yoloArchive(key).resolve(relative)).exists();
     assertThat(workspace).isDirectory();
     assertThat(output).hasContent("A,B");
+  }
+
+  private static void assertWorkOption(MvcResult page) throws Exception {
+    final String html = page.getResponse().getContentAsString();
+    if (System.getProperty("os.name").startsWith("Windows")) {
+      assertThat(html).containsOnlyOnce("Leave work open")
+          .contains("name=\"leaveWorkOpen\" value=\"true\" autocomplete=\"off\">");
+    } else {
+      assertThat(html).doesNotContain("leaveWorkOpen");
+    }
   }
 
   private MockHttpServletRequestBuilder review(TicketId key, String decision) {

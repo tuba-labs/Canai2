@@ -2295,7 +2295,7 @@ class BoardTicketEngineTest {
       sent.add(request);
       return completed(YOLO_PLAN);
     });
-    yolo.ready(board, store, id, 1, true);
+    yolo.ready(board, store, id, 1, true, true);
     run(next(""));
     assertThat(eligible()).isEmpty();
     final TicketInputDbo first = store.input().current(id).orElseThrow();
@@ -2306,6 +2306,7 @@ class BoardTicketEngineTest {
     assertThat(sent.getLast().prompt()).contains("Use both rows", "attachments/")
         .doesNotContain("sensitive-example");
     assertThat(sent).extracting(HarnessRequest::access).containsOnly(Access.READ_ONLY);
+    assertThat(sent).noneMatch(HarnessRequest::leaveWorkOpen);
     decideYolo(store, id, MaintenanceApproval.Decision.APPROVE, "");
     final Path sheet = local.resolve("Documents/table.csv");
     final List<String> launches = new ArrayList<>();
@@ -2313,6 +2314,7 @@ class BoardTicketEngineTest {
       final HarnessRequest request = call.getArgument(0);
       sent.add(request);
       assertThat(request.access()).isEqualTo(Access.YOLO);
+      assertThat(request.leaveWorkOpen()).isTrue();
       assertThat(request.reportDirectory()).isEmpty();
       assertThat(request.prompt()).contains("Check npm", "fixture website");
       final Map<String, String> programs = Map.of("npm", "10", "viewer", "viewer.exe");
@@ -2366,7 +2368,7 @@ class BoardTicketEngineTest {
     settings.saveYolo(board, true, false);
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = computerTask(store);
-    yolo.ready(board, store, id, 1, false);
+    yolo.ready(board, store, id, 1, false, false);
     final HarnessRun active = mock(HarnessRun.class);
     when(active.completion()).thenAnswer(call -> {
       settings.saveYolo(board, false, false);
@@ -2387,7 +2389,7 @@ class BoardTicketEngineTest {
     settings.saveYolo(board, true, false);
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = computerTask(store);
-    yolo.ready(board, store, id, 1, false);
+    yolo.ready(board, store, id, 1, false, false);
     final TicketWorkCandidate queued = next("");
     settings.saveYolo(board, false, true);
     assertThat(eligible()).isEmpty();
@@ -2403,9 +2405,9 @@ class BoardTicketEngineTest {
     assertThat(eligible()).isEmpty();
     settings.saveYolo(board, true, true);
     final long version = store.metadata(id).version();
-    assertThatThrownBy(() -> yolo.ready(board, store, id, version, false))
+    assertThatThrownBy(() -> yolo.ready(board, store, id, version, false, false))
         .isInstanceOf(TicketOptimisticLockingException.class);
-    yolo.ready(board, store, id, version, true);
+    yolo.ready(board, store, id, version, true, false);
     run(next(""));
     verify(harness).start(argThat(request -> request.access() == Access.READ_ONLY
         && request.prompt().contains("Checked both rows and the viewer argument.")));
@@ -2423,7 +2425,7 @@ class BoardTicketEngineTest {
     when(failed.completion()).thenReturn(CompletableFuture.failedFuture(
         new AgentExitException(17, "YOLO_RAW_OUTPUT password=sensitive-example")));
     when(harness.start(any())).thenReturn(failed, completed(YOLO_DONE));
-    yolo.ready(board, store, id, 1, false);
+    yolo.ready(board, store, id, 1, false, true);
     run(next(""));
     final UUID failure = store.blocker(id).orElseThrow().reference();
     assertThat(store.promptResponses().find(id, failure).orElseThrow().message())
@@ -2432,9 +2434,11 @@ class BoardTicketEngineTest {
     run(next(""));
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TODO);
     verify(harness).start(any());
-    yolo.ready(board, store, id, store.metadata(id).version(), false);
+    yolo.ready(board, store, id, store.metadata(id).version(), false, false);
     run(next(""));
-    verify(harness).start(argThat(request -> request.prompt().contains("Check for partial effects")));
+    verify(harness).start(argThat(HarnessRequest::leaveWorkOpen));
+    verify(harness).start(argThat(request -> !request.leaveWorkOpen()
+        && request.prompt().contains("Check for partial effects")));
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TEST);
   }
 
@@ -2443,7 +2447,7 @@ class BoardTicketEngineTest {
     settings.saveYolo(board, true, false);
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = computerTask(store);
-    yolo.ready(board, store, id, 1, false);
+    yolo.ready(board, store, id, 1, false, false);
     yolo.clear();
     run(next(""));
     assertThat(store.metadata(id).status()).isEqualTo(TicketStatus.TODO);
@@ -2456,7 +2460,7 @@ class BoardTicketEngineTest {
     settings.saveYolo(board, true, false);
     final TicketGitRepoStorage store = tickets.forBoard(board);
     final TicketId id = computerTask(store);
-    yolo.ready(board, store, id, 1, false);
+    yolo.ready(board, store, id, 1, false, false);
     final TicketWorkCandidate queued = next("");
     final RenderedPrompt prompt = prompts.forBoard(board).render(PromptType.YOLO_EXECUTE,
         new PromptInput.Saved(id));
@@ -2479,7 +2483,7 @@ class BoardTicketEngineTest {
     assertThatThrownBy(() -> computerTask(store)).isInstanceOf(IllegalArgumentException.class);
     settings.saveYolo(board, true, false);
     final TicketId id = computerTask(store);
-    yolo.ready(board, store, id, 1, false);
+    yolo.ready(board, store, id, 1, false, false);
     final BoardBaseDbo other = secondBoard();
     final TicketGitRepoStorage copy = tickets.forBoard(other);
     final Path source = store.checkout().resolveSibling(".board-yolo/tickets").resolve(id.value());
@@ -2515,7 +2519,7 @@ class BoardTicketEngineTest {
     assertThat(review.yoloReview()).isTrue();
     final String plan = store.inputQuestions().list(id, review.id()).getFirst().question();
     yolo.decide(board, store, id, review.ticketVersion(), review.id(),
-        MaintenanceApproval.digest(plan), decision, feedback);
+        MaintenanceApproval.digest(plan), decision, feedback, true);
   }
 
   private static final String PLAN = """

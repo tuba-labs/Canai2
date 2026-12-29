@@ -22,8 +22,13 @@
       <input type="hidden" name="version" th:value="${editorVersion}">
       <input type="hidden" name="planning" th:value="${yolo.planningRequired}">
       <p class="settings-note">Save edits before marking Ready. This action uses the saved ticket.</p>
-      <button class="primary-action" type="submit"
-              th:text="${yolo.planningRequired ? 'Ready for read-only planning' : 'Ready · authorize unrestricted execution'}"></button>
+      <div class="ticket-feedback-actions">
+        <th:block th:if="${windowsJobs && !yolo.planningRequired}">
+          <label th:replace="~{layout :: leaveWorkOpen}"></label>
+        </th:block>
+        <button class="primary-action" type="submit"
+                th:text="${yolo.planningRequired ? 'Ready for read-only planning' : 'Ready · authorize unrestricted execution'}"></button>
+      </div>
     </form>
   </th:block>
   <th:block th:if="${yoloDigest != null}">
@@ -41,7 +46,7 @@
       <textarea name="feedback" rows="2"></textarea>
     </label>
     <button th:replace="~{layout :: explicitDecision}"></button>
-    <div th:replace="~{layout :: planActions('Approve unrestricted execution', ${enabled})}"></div>
+    <div th:replace="~{layout :: planActions('Approve unrestricted execution', ${enabled}, ${windowsJobs})}"></div>
   </form>
 </section>
 <div th:fragment="acceptance" class="ticket-feedback-item">

@@ -22,7 +22,8 @@ record CallRequest(RunSubmission run, Optional<HarnessThread> thread, UUID conve
     final RunSubmission run = new RunSubmission(id, "", "", request.choice(), request.prompt(),
         request.workspace().toAbsolutePath().toString(),
         request.runDirectory().toAbsolutePath().toString(), request.access(), request.operation(),
-        timeout, request.responseText().isPresent(), Optional.empty(), request.repositoryFork());
+        timeout, request.responseText().isPresent(), Optional.empty(), request.repositoryFork(),
+        request.leaveWorkOpen());
     final Optional<Setup> options = request.interactiveMcp()
         ? Optional.of(CodexInteraction.setup(request.interactiveCommands())) : Optional.empty();
     // Older agents read the two flags and ignore the optional settings.

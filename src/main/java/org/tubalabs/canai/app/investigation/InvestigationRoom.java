@@ -212,8 +212,9 @@ public final class InvestigationRoom {
         List.of(), Optional.empty(), Optional.empty()));
   }
 
-  public synchronized void administer(String revision, boolean planning, String text,
-      List<TicketAttachmentUpload> uploads, Optional<EngineChoice> initialEngine) throws IOException {
+  public synchronized void administer(String revision, boolean planning, boolean leaveWorkOpen,
+      String text, List<TicketAttachmentUpload> uploads, Optional<EngineChoice> initialEngine)
+      throws IOException {
     requireYolo();
     yolo.check(board, planning);
     final Optional<EngineChoice> choice;
@@ -232,7 +233,7 @@ public final class InvestigationRoom {
     }
     start(Operation.INVESTIGATION, revision, new InvestigationMessage(
         planning ? Kind.PLAN : Kind.EXECUTE, text, uploads, choice, Optional.empty()),
-        Optional.empty());
+        Optional.empty(), !planning && leaveWorkOpen);
   }
 
   public enum Decision {
@@ -240,7 +241,7 @@ public final class InvestigationRoom {
   }
 
   public synchronized void review(String revision, String digest, Decision decision,
-      String feedback) throws IOException {
+      String feedback, boolean leaveWorkOpen) throws IOException {
     requireYolo();
     final Conversation chat = check(revision);
     final String plan = chat.plan().orElseThrow(() ->
@@ -264,7 +265,8 @@ public final class InvestigationRoom {
     start(Operation.INVESTIGATION, revision, new InvestigationMessage(
         approve ? Kind.EXECUTE : Kind.PLAN,
         approve ? "Approved this plan for one attempt." : feedback, List.of(),
-        Optional.empty(), Optional.empty()), approve ? Optional.of(plan) : Optional.empty());
+        Optional.empty(), Optional.empty()), approve ? Optional.of(plan) : Optional.empty(),
+        approve && leaveWorkOpen);
   }
 
   private void requireYolo() {
@@ -275,11 +277,11 @@ public final class InvestigationRoom {
 
   private void start(Operation operation, String revision, InvestigationMessage message)
       throws IOException {
-    start(operation, revision, message, Optional.empty());
+    start(operation, revision, message, Optional.empty(), false);
   }
 
   private synchronized void start(Operation operation, String revision,
-      InvestigationMessage message, Optional<String> approved)
+      InvestigationMessage message, Optional<String> approved, boolean leaveWorkOpen)
       throws IOException {
     final String text = message.text();
     if (message.kind().yolo() && !store.local()) {
@@ -296,7 +298,7 @@ public final class InvestigationRoom {
         current = prepare(revision, input, operation == Operation.RETRY);
       }
       final Optional<YoloInvestigation.Attempt> authorization = message.kind().yolo()
-          ? Optional.of(new YoloInvestigation.Attempt(attempt, approved))
+          ? Optional.of(new YoloInvestigation.Attempt(attempt, approved, leaveWorkOpen))
           : Optional.empty();
       worker = Thread.ofVirtual().start(() -> {
         try (permit) {

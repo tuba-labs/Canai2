@@ -1,6 +1,7 @@
 package org.tubalabs.canai.app.agent;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Optional;
@@ -18,7 +19,8 @@ public record RunSubmission(
     @NonNull String workspace, @NonNull String directory,
     @NonNull HarnessRequest.Access access, @NonNull HarnessRequest.Operation operation,
     @NonNull Duration timeout, boolean steering, @NonNull Optional<McpGrant> mcp,
-    @NonNull Optional<RepositoryFork> repositoryFork) {
+    @NonNull Optional<RepositoryFork> repositoryFork,
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean leaveWorkOpen) {
 
   /** The application grants permissions and pins the registration for this run. */
   @JsonIgnoreProperties(ignoreUnknown = true)
@@ -29,6 +31,7 @@ public record RunSubmission(
   HarnessRequest invocation() {
     return new HarnessRequest(engine, prompt, Path.of(workspace),
         Path.of(directory), access, update -> {}, Optional.empty(), Optional.empty(),
-        Optional.empty(), operation).toBuilder().repositoryFork(repositoryFork).build();
+        Optional.empty(), operation).toBuilder().repositoryFork(repositoryFork)
+        .leaveWorkOpen(leaveWorkOpen).build();
   }
 }

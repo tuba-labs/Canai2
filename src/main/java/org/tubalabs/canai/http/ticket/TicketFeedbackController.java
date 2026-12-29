@@ -63,22 +63,25 @@ class TicketFeedbackController {
   @PostMapping("/yolo/ready")
   String readyYolo(@PathVariable String id, @PathVariable String ticketId,
       @RequestParam long version, @RequestParam boolean planning,
+      @RequestParam(defaultValue = "false") boolean leaveWorkOpen,
       @RequestParam(defaultValue = "") String ticketToken,
       HttpSession session, RedirectAttributes redirect) throws IOException {
     final BoardBaseDbo board = requireYolo(id, session, ticketToken);
     return change(id, ticketId, "", "YOLO ticket queued.", redirect,
-        (store, key) -> yolo.ready(board, store, key, version, planning));
+        (store, key) -> yolo.ready(board, store, key, version, planning, leaveWorkOpen));
   }
 
   @PostMapping("/yolo/review")
   String reviewYolo(@PathVariable String id, @PathVariable String ticketId,
+      @RequestParam(defaultValue = "false") boolean leaveWorkOpen,
       @RequestParam long version, @RequestParam UUID round, @RequestParam String digest,
       @RequestParam Decision decision, @RequestParam(defaultValue = "") String feedback,
       @RequestParam(defaultValue = "") String ticketToken,
       HttpSession session, RedirectAttributes redirect) throws IOException {
     final BoardBaseDbo board = requireYolo(id, session, ticketToken);
     return change(id, ticketId, "", "YOLO decision saved.", redirect,
-        (store, key) -> yolo.decide(board, store, key, version, round, digest, decision, feedback));
+        (store, key) -> yolo.decide(board, store, key, version, round, digest, decision, feedback,
+            leaveWorkOpen));
   }
 
   @PostMapping("/yolo/accept")

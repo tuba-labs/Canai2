@@ -13,13 +13,13 @@ public final class FixtureCodex {
   private FixtureCodex() {
   }
 
-  static Path javaExecutable() {
+  public static Path javaExecutable() {
     final String executable = System.getProperty("os.name").startsWith("Windows")
         ? "java.exe" : "java";
     return Path.of(System.getProperty("java.home"), "bin", executable);
   }
 
-  static ProcessBuilder command(String mode, Path response) {
+  public static ProcessBuilder command(String mode, Path response) {
     final URI location = URI.create(FixtureCodex.class.getProtectionDomain().getCodeSource()
         .getLocation().toString());
     return new ProcessBuilder(javaExecutable().toString(), "-cp", Path.of(location).toString(),
@@ -28,6 +28,15 @@ public final class FixtureCodex {
 
   public static void main(String[] args) throws IOException, InterruptedException {
     final String mode = args[0];
+    if (mode.equals("arguments")) {
+      Files.writeString(Path.of("inherited"), System.getenv("FIXTURE_VALUE"));
+      Files.write(Path.of(args[1]), java.util.Arrays.asList(args).subList(2, args.length));
+      return;
+    }
+    if (mode.startsWith("job-")) {
+      JobFixture.run(mode, Path.of(args[1]));
+      return;
+    }
     if (mode.startsWith("server")) {
       new FixtureServer(Path.of(args[1])).run(mode);
       return;

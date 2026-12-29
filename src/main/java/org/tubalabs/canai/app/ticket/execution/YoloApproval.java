@@ -37,7 +37,10 @@ public class YoloApproval {
   private record Key(TicketGitRepoStorage store, TicketId id) {
   }
 
-  private record Permit(TicketDbo queued, Optional<String> plan) {
+  record Permit(TicketDbo queued, Optional<String> plan, boolean leaveWorkOpen) {
+    String scope() {
+      return plan.orElse("Authorized for one attempt without a plan.");
+    }
   }
 
   @EventListener(OwnershipAcquired.class)
@@ -46,7 +49,7 @@ public class YoloApproval {
   }
 
   public void ready(BoardBaseDbo board, TicketGitRepoStorage store, TicketId id, long version,
-      boolean planning) {
+      boolean planning, boolean leaveWorkOpen) {
     store.readConsistently(id, () -> {
       final TicketDbo ticket = require(store, id, version);
       final YoloSettingsDbo policy = enabled(board);
@@ -57,14 +60,14 @@ public class YoloApproval {
           .status(TicketStatus.RUNNING).ready(true)
           .ticketSubState(Optional.of(planning ? STEPS.YOLO_PLAN : STEPS.YOLO_EXECUTE)).build());
       if (!planning) {
-        permits.put(new Key(store, id), new Permit(queued, Optional.empty()));
+        permits.put(new Key(store, id), new Permit(queued, Optional.empty(), leaveWorkOpen));
       }
       return queued;
     });
   }
 
   public void decide(BoardBaseDbo board, TicketGitRepoStorage store, TicketId id, long version,
-      UUID round, String digest, Decision decision, String feedback) {
+      UUID round, String digest, Decision decision, String feedback, boolean leaveWorkOpen) {
     store.readConsistently(id, () -> {
       final TicketDbo ticket = require(store, id, version);
       final TicketInputDbo review = store.input().current(id)
@@ -95,7 +98,7 @@ public class YoloApproval {
           : "\n" + RepairEvidence.safe(feedback.strip()));
       final TicketDbo queued = store.decideYolo(next, round, answer);
       if (approve) {
-        permits.put(new Key(store, id), new Permit(queued, Optional.of(text)));
+        permits.put(new Key(store, id), new Permit(queued, Optional.of(text), leaveWorkOpen));
       }
       return queued;
     });
@@ -110,14 +113,14 @@ public class YoloApproval {
         .orElseThrow(YoloApproval::changed);
   }
 
-  Optional<String> consume(TicketExecution execution, TicketDbo ticket) throws IOException {
+  Optional<Permit> consume(TicketExecution execution, TicketDbo ticket) throws IOException {
     final YoloSettingsDbo policy = enabled(execution.board());
     final Permit permit = permits.remove(new Key(execution.store(), ticket.id()));
     if (permit == null || !permit.queued().equals(ticket)
         || policy.planningRequired() && permit.plan().isEmpty()) {
       return Optional.empty();
     }
-    return Optional.of(permit.plan().orElse("Authorized for one attempt without a plan."));
+    return Optional.of(permit);
   }
 
   static TicketDbo unready(TicketDbo ticket) {

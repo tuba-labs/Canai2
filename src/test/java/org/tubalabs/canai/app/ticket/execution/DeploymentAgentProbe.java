@@ -96,7 +96,8 @@ record DeploymentAgentProbe(Path root) implements ApplicationListener<Applicatio
       run = client.submit(new RunSubmission(exchange, board.id(), "CA-261220-ABC234",
           new EngineChoice("codex", null, null), "Offline handover", root.toString(),
           root.resolve("offline-run").toString(), Access.WORKSPACE_WRITE,
-          Operation.PROMPT, Duration.ofMinutes(9), false, Optional.of(grant), Optional.empty()));
+          Operation.PROMPT, Duration.ofMinutes(9), false, Optional.of(grant), Optional.empty(),
+          false));
     }
     final HarnessResult result = run.collect();
     // The recorded run must span the handover, even when the new owner starts quickly.

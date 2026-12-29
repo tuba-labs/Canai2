@@ -20,10 +20,11 @@ import org.tubalabs.canai.integration.ai.preparation.PreparationTimer;
 
 record TicketExecution(BoardBaseDbo board, TicketGitRepoStorage store, TicketLeaseDbo lease,
                        Optional<AgentClient> service, Optional<Result> recovered,
-                       @With TicketPreparation preparation) {
+                       @With TicketPreparation preparation, @With boolean leaveWorkOpen) {
   TicketExecution(BoardBaseDbo board, TicketGitRepoStorage store, TicketLeaseDbo lease,
       Optional<AgentClient> service, Optional<Result> recovered) {
-    this(board, store, lease, service, recovered, new TicketPreparation(new PreparationTimer()));
+    this(board, store, lease, service, recovered, new TicketPreparation(new PreparationTimer()),
+        false);
   }
 
   PreparationTimer timer() {

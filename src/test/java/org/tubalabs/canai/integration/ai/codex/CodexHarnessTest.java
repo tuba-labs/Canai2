@@ -42,6 +42,16 @@ class CodexHarnessTest {
   Path directory;
 
   @Test
+  void otherPlatformsUseTheOriginalBuilderWithoutWindowsJobs() throws IOException {
+    final ProcessBuilder command = mock(ProcessBuilder.class);
+    final Process launched = mock(Process.class);
+    when(command.start()).thenReturn(launched);
+    final CodexLauncher launcher = CodexLauncher.forPlatform(false);
+    assertThat(launcher.start(command, false)).isSameAs(launched);
+    assertThat(launcher.start(command, true)).isSameAs(launched);
+  }
+
+  @Test
   void writesLiveLogsAndCompletesWithResponseAndUsage() throws Exception {
     final CompletableFuture<HarnessProgress> update = new CompletableFuture<>();
     final HarnessRequest base = request();

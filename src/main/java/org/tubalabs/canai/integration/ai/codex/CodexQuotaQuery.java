@@ -22,10 +22,12 @@ import org.tubalabs.canai.integration.ai.quota.HarnessQuota;
 @RequiredArgsConstructor
 final class CodexQuotaQuery {
   private final ObjectMapper json;
+  private final CodexLauncher launcher;
 
   List<HarnessQuota> read(ProcessBuilder command) {
     try {
-      final Process child = command.redirectError(ProcessBuilder.Redirect.DISCARD).start();
+      final Process child = launcher.start(command.redirectError(ProcessBuilder.Redirect.DISCARD),
+          false);
       try (final BufferedReader in = child.inputReader(StandardCharsets.UTF_8);
            final BufferedWriter out = child.outputWriter(StandardCharsets.UTF_8)) {
         try {

@@ -116,6 +116,7 @@ function updateActions() {
   const send = byId("send");
   send.hidden = busy && !liveChat();
   disableFor(send, lock || (send.hidden && unavailable));
+  mode.busy(send.hidden, send.disabled);
   if (liveChat()) text.placeholder = "Add context or ask about the work in progress\u2026";
   expertise.inert = sending || liveChat();
   const suggest = byId("suggest");

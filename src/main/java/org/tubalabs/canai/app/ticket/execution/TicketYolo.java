@@ -24,22 +24,26 @@ class TicketYolo {
   void run(TicketExecution execution, TicketDbo ticket) throws IOException {
     final boolean plan = ticket.ticketSubState().orElseThrow()
         == TicketStatus.RUNNING.substate().YOLO_PLAN;
-    final Optional<String> scope = plan ? Optional.of("Read-only planning and human review.")
+    final Optional<YoloApproval.Permit> permit = plan ? Optional.empty()
         : approvals.consume(execution, ticket);
-    if (scope.isEmpty()) {
+    if (!plan && permit.isEmpty()) {
       // Restart, interrupted invocation, retry or follow-up. Never replay a computer operation.
       execution.owned(() -> execution.store().tickets().saveTicket(YoloApproval.unready(ticket)));
       return;
     }
     final Path workspace = execution.store().yoloWorkspace(ticket.id());
-    final PromptWork work = PromptWork.builder().reason(scope)
+    final String scope = permit.map(YoloApproval.Permit::scope)
+        .orElse("Read-only planning and human review.");
+    final PromptWork work = PromptWork.builder().reason(Optional.of(scope))
         .progress(history.progress(execution, ticket).or(() -> history.previousExecution(execution)))
         .boardCheckout(Optional.of(execution.store().checkout().toString())).build();
     final Invocation invocation = plan
         ? new Invocation(PromptType.YOLO_PLAN, work, ticket.suggestedDesignEngine(), workspace)
         : new Invocation(PromptType.YOLO_EXECUTE, work, ticket.suggestedImplementationEngine(),
             workspace);
-    attempts.obtain(execution, ticket, invocation).ifPresent(result -> finish(execution, result));
+    final TicketExecution attempt = execution.withLeaveWorkOpen(
+        permit.filter(YoloApproval.Permit::leaveWorkOpen).isPresent());
+    attempts.obtain(attempt, ticket, invocation).ifPresent(result -> finish(execution, result));
   }
 
   void finish(TicketExecution execution, Result result) {

@@ -230,6 +230,8 @@ public class TicketHarnessRunner {
             .orElse(() -> {})) {
           final HarnessRequest ordinary = prepare.get();
           invocation = ordinary.toBuilder().timer(worker.map(TicketExecution::timer))
+              .leaveWorkOpen(access == Access.YOLO && worker.filter(TicketExecution::leaveWorkOpen)
+                  .isPresent())
               .responseText(conversation.filter(value -> managed.isEmpty())
                   .map(TicketConversation::channel))
               .repositoryFork(ordinary.operation() == HarnessRequest.Operation.IMPLEMENTATION
