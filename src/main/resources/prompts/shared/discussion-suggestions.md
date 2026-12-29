@@ -1,5 +1,5 @@
-Optionally propose knowledge changes for human review. Use the arrays for multiple
-suggestions or targeted edits. For a single new entry you can instead use saveRequest.
+Optionally propose knowledge changes for human review. Use the arrays for updates,
+removals or multiple suggestions. Use saveRequest only for a single new entry.
 ${productProposalCriteria}
 
 Lessons (LESSON) are advisory.

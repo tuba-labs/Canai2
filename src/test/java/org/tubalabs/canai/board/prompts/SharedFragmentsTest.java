@@ -156,6 +156,47 @@ class SharedFragmentsTest extends BoardPromptFixture {
   }
 
   @Test
+  void directsRemovalsToVerifiedEntriesOnFirstAndResumedTurns() throws IOException {
+    final TicketDbo ticket = create();
+    store.tickets().saveTicket(ticket.toBuilder().aiTests(true).build());
+    final PromptInput.Saved input = new PromptInput.Saved(ticket.id());
+    final PromptInput.Investigation chat = new PromptInput.Investigation("test", "a".repeat(40),
+        Optional.empty(), List.of(), "Retire the weekly digest rule.");
+    final List<RenderedPrompt> turns = List.of(
+        prompts.render(PromptType.IMPLEMENTATION, input),
+        prompts.render(PromptType.IMPLEMENTATION_RESUME, input),
+        prompts.discussion(chat, ChatTools.BOARD, false, false, Optional.empty()),
+        prompts.discussion(chat, ChatTools.BOARD, true, false, Optional.empty()));
+    for (final RenderedPrompt turn : turns) {
+      assertThat(turn.text().replaceAll("\\s+", " ")).as(turn.type().name())
+          .contains("verify the entry's kind, UUID and full text",
+              "Without a verified match, omit the removal",
+              "Never put removal requests in new or replacement entries",
+              "use `update`", "Use `remove` only when the entire entry is obsolete",
+              "`proposedProductKnowledge` for Products", "`lessons` for Lessons");
+      if (turn.type() == PromptType.INVESTIGATION) {
+        assertThat(turn.text()).contains("Use saveRequest only for a single new entry");
+      }
+    }
+  }
+
+  @Test
+  void discoveryOmitsRemovalRequestsAndRegularReviewsCanTargetObsoleteEntries()
+      throws IOException {
+    final RenderedPrompt regular = prompts.render(PromptType.DREAMING,
+        new PromptInput.Dream("Clean up"));
+    final RenderedPrompt deep = prompts.render(PromptType.DREAMING,
+        new PromptInput.Dream("Discovery", true));
+    final RenderedPrompt products = prompts.render(PromptType.PRODUCT_DISCOVERY,
+        new PromptInput.Discovery("Reports"));
+    assertThat(regular.text()).contains("REMOVE only a wholly obsolete entry");
+    for (final RenderedPrompt turn : List.of(deep, products)) {
+      assertThat(turn.text()).contains("Keep removal requests out of entry text")
+          .doesNotContain("REMOVE only", "operation:\"remove\"");
+    }
+  }
+
+  @Test
   void resumedDiscussionsReloadOnlyApplicableInstructions() throws IOException {
     final PromptInput.Investigation chat = new PromptInput.Investigation("test", "a".repeat(40),
         Optional.empty(), List.of(), "Continue");
