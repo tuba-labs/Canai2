@@ -94,8 +94,11 @@
             <div class="settings-control">
               <label class="settings-label" for="quick-title">Title</label>
               <input id="quick-title" name="title" type="text" required autofocus pattern=".*\S.*"
-                     th:maxlength="${titleMaxLength}" autocomplete="off" data-paste-files
-                     aria-describedby="quick-paste-help">
+                     autocomplete="off" data-paste-files aria-describedby="quick-title-help quick-paste-help">
+              <p class="settings-note" id="quick-title-help">
+                For longer entries, the first [[${quickTitleLength}]] characters become the title
+                and the full text goes in Description.
+              </p>
               <p class="settings-note" id="quick-paste-help">
                 Paste images or files here to attach them.
               </p>

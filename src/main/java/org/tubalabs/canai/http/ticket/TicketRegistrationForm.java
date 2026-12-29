@@ -22,6 +22,7 @@ import org.tubalabs.canai.board.ticket.subtask.SubtaskList;
 import org.tubalabs.canai.http.ticket.TicketRegistrationPage.Choices;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
+import org.tubalabs.canai.tools.MetadataText;
 
 @Builder(toBuilder = true)
 record TicketRegistrationForm(
@@ -66,7 +67,19 @@ record TicketRegistrationForm(
         choices.defaults().orElseGet(() -> BoardSettingsDbo.builder().build()));
   }
 
-  static TicketRegistrationForm newTicket(String title, String type, BoardSettingsDbo defaults) {
+  static TicketRegistrationForm quick(String text, String type, BoardSettingsDbo defaults) {
+    final TicketRegistrationForm form = newTicket(text, type, defaults);
+    // Leave invalid lines intact so title validation also catches errors past the cutoff.
+    if (text.codePointCount(0, text.length()) <= TicketFields.QUICK_TITLE_LENGTH
+        || !MetadataText.singleLine(text)) {
+      return form;
+    }
+    final int end = text.offsetByCodePoints(0, TicketFields.QUICK_TITLE_LENGTH);
+    return form.toBuilder().title(text.substring(0, end)).description(text).build();
+  }
+
+  private static TicketRegistrationForm newTicket(String title, String type,
+      BoardSettingsDbo defaults) {
     return new TicketRegistrationForm(title, "", "", TicketPriority.MEDIUM.name(), "",
         Boolean.toString(defaults.markReadyByDefault()),
         Boolean.toString(defaults.skipDesignByDefault()),

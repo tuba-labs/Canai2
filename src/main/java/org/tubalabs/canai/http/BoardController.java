@@ -229,7 +229,7 @@ class BoardController {
     model.addAttribute("quickYolo", overview.quickYolo());
     model.addAttribute("quickReady", preferences.map(BoardSettingsDbo::markReadyByDefault)
         .orElse(false));
-    model.addAttribute("titleMaxLength", TicketFields.TITLE_MAX_LENGTH);
+    model.addAttribute("quickTitleLength", TicketFields.QUICK_TITLE_LENGTH);
     model.addAttribute("runningPlacement", preferences.flatMap(BoardSettingsDbo::runningPlacement)
         .orElse(RunningPlacement.SWIMLANE));
     model.addAttribute("testingBranch", preferences.flatMap(BoardSettingsDbo::testingBranch)

@@ -316,8 +316,7 @@ class TicketRegistrationController {
       return quickError(HttpStatus.CONFLICT,
           "This shortcut is no longer available. Refresh the board.");
     }
-    final TicketRegistrationForm form =
-        TicketRegistrationForm.newTicket(title, ticketType, defaults);
+    final TicketRegistrationForm form = TicketRegistrationForm.quick(title, ticketType, defaults);
     final BindingResult binding = new BeanPropertyBindingResult(form, "form");
     final Optional<TicketDraft> draft = form.draft(binding, harnesses,
         defaults.suggestedDesignEngine(), defaults.suggestedImplementationEngine(), "", false);
@@ -331,6 +330,11 @@ class TicketRegistrationController {
     }
     final TicketRegistrationChildren children = new TicketRegistrationChildren(List.of(),
         TicketRegistrationChildren.uploads(attachments, null), Set.of());
+    if (children.hasMissingReferences(form.description())) {
+      return FormError.fragment(HttpStatus.BAD_REQUEST,
+          "Remove the attachment references or use Create Ticket to attach the files.")
+          .addObject("field", "title");
+    }
     return registerDirectly(board, draft.get(), List.of(), children, user, redirect);
   }
 

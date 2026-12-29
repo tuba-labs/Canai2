@@ -11,6 +11,7 @@ import org.tubalabs.canai.tools.MetadataText;
 
 public final class TicketFields {
   public static final int TITLE_MAX_LENGTH = 512;
+  public static final int QUICK_TITLE_LENGTH = 80;
 
   private TicketFields() {
   }
