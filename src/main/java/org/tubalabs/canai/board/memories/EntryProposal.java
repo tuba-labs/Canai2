@@ -32,6 +32,10 @@ public record EntryProposal(String filename, Optional<UUID> chatExchange,
     return original.map(AuditEntry::revision).orElse("");
   }
 
+  public boolean productReplacement() {
+    return change instanceof KnowledgeChange.Update && original.orElseThrow().product();
+  }
+
   public String operation() {
     return switch (change) {
       case Remove ignored -> "remove";

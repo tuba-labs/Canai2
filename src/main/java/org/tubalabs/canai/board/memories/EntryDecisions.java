@@ -10,6 +10,7 @@ import org.tubalabs.canai.board.knowledge.audit.AuditEntry;
 import org.tubalabs.canai.board.memories.EntryDecision.Action;
 import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Decision;
 import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Outcome;
+import org.tubalabs.canai.board.memories.MemorySuggestionDbo.Publication;
 import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 
 /** Acquire the ticket checkpoint before the catalog monitor, as in Knowledge Audit. */
@@ -86,7 +87,16 @@ record EntryDecisions(RepositoryMemoryService products, LessonService lessons,
   }
 
   private void finish(MemorySuggestionDbo item, Outcome outcome) throws IOException {
-    save(item.toBuilder().decision(Optional.of(new Decision(outcome, Instant.now()))).build());
+    final Decision decision = new Decision(outcome, Instant.now());
+    final EntryProposal entry = (EntryProposal) item.proposal();
+    if (outcome == Outcome.ACCEPTED && entry.productReplacement()) {
+      final MemoryDbo result = products.find(item.entryId()).orElseThrow();
+      final Publication publication = new Publication(entry.revision(), result, false);
+      save(item.toBuilder().decision(Optional.of(decision))
+          .publication(Optional.of(publication)).build());
+    } else {
+      save(item.toBuilder().decision(Optional.of(decision)).build());
+    }
   }
 
   private void save(MemorySuggestionDbo item) throws IOException {

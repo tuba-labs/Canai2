@@ -35,6 +35,8 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -61,6 +63,7 @@ import org.tubalabs.canai.app.settings.BoardSettingsManager;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.categories.CategoryReview;
+import org.tubalabs.canai.board.knowledge.KnowledgeChange;
 import org.tubalabs.canai.board.knowledge.KnowledgeOrigin;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
 import org.tubalabs.canai.board.knowledge.LessonDbo;
@@ -211,7 +214,7 @@ class MemoryControllerTest {
         .andExpect(content().json("[{\"applied\":false}]"));
     final String update = """
         [{"id":"%s","action":"ACCEPT","revision":"%s",
-          "edit":{"mode":"MERGE","body":"Reviewed","category":"Navigation"}}]
+          "edit":{"mode":"MERGE","body":"Reviewed\\n\\nSecond line.","category":"Navigation"}}]
         """.formatted(ids.getFirst(), saved.revision());
     settings.knowledgeEnabled(board, false);
     final String disabled = mvc.perform(get(path)).andExpect(status().isOk())
@@ -227,9 +230,79 @@ class MemoryControllerTest {
     mvc.perform(post(path + "/apply").session(session).header("X-Canai-Token", token)
         .contentType("application/json").content(update)).andExpect(status().isOk());
     final MemoryDbo changed = catalog.find(saved.entryId()).orElseThrow();
-    assertThat(changed.memory()).isEqualTo("Reviewed");
+    assertThat(changed.memory()).isEqualTo("Reviewed\n\nSecond line.");
     assertThat(changed.category()).containsExactly("Navigation");
     assertThat(reviews.history()).hasSize(3);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"REPLACE", "LESSON"})
+  void reviewsInvestigationReplacementsInProposed(String action, @Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    final boolean lesson = action.equals("LESSON");
+    final BoardBaseDbo board = register(boards, lesson ? "map-advice" : "replacement");
+    final MemoryService catalog = knowledge.forBoard(board);
+    final MemoryDbo saved = catalog.createProduct("Map zoom", List.of("Maps"),
+        "Reset zoom whenever the map closes.");
+    final MemorySuggestionService reviews = knowledge.suggestionsForBoard(board);
+    final UUID exchange = UUID.randomUUID();
+    final KnowledgeChange.Update update = new KnowledgeChange.Update(saved.entryId(),
+        "Remember zoom", "Keep the last zoom level.", "Maps", List.of(), List.of());
+    reviews.propose(exchange, reviews.snapshot().revisions(), List.of(update), List.of());
+    final UUID id = reviews.pendingChat(exchange).getFirst().id();
+    final String path = "/r/" + board.id() + "/knowledge";
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    final String html = mvc.perform(get(path + "/proposals").session(session))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(html).contains("data-operation=\"replace\"", "value=\"" + exchange + "\"",
+        "value=\"" + saved.revision() + "\"", "data-knowledge-preview", "Use in result")
+        .containsSubsequence(saved.memory(), update.content(), ">Result</label>", "name=\"body\"",
+            update.content(), "Accept as Lesson", "Replace entry");
+    final String decision = path + "/proposals/" + id + "/decision";
+    final String reviewed = "Remember zoom for each map.\n\n  Reset it on request.\n";
+    settings.knowledgeEnabled(board, false);
+    final String disabled = mvc.perform(get(path + "/proposals")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(disabled).containsPattern("<fieldset class=\"read-only-knowledge\"[^>]*disabled")
+        .doesNotContain("Accept as Lesson", "id=\"apply-decisions\"");
+    mvc.perform(post(decision).session(session).header("X-Canai-Token", token)
+        .param("action", action).param("revision", saved.revision())
+        .param("exchange", exchange.toString()).param("body", reviewed))
+        .andExpect(status().isConflict());
+    settings.knowledgeEnabled(board, true);
+    for (final String blank : List.of("", " \n ")) {
+      mvc.perform(post(decision).session(session).header("X-Canai-Token", token)
+          .param("action", action).param("revision", saved.revision())
+          .param("exchange", exchange.toString()).param("body", blank))
+          .andExpect(content().json("{\"applied\":false}"));
+    }
+    final MemoryDbo newer = saved.toBuilder().memory("Always reset the zoom.").build();
+    catalog.saveMemory(newer);
+    mvc.perform(post(decision).session(session).header("X-Canai-Token", token)
+        .param("action", action).param("revision", saved.revision())
+        .param("exchange", exchange.toString()).param("body", reviewed))
+        .andExpect(content().json("{\"applied\":false}"));
+    assertThat(catalog.getMemories()).containsExactly(newer);
+    assertThat(knowledge.lessonsForBoard(board).display()).isEmpty();
+    assertThat(reviews.history()).isEmpty();
+    catalog.saveMemory(saved);
+    mvc.perform(post(decision).session(session).header("X-Canai-Token", token)
+        .param("action", action).param("revision", saved.revision())
+        .param("exchange", exchange.toString()).param("body", reviewed.replace("\n", "\r\n")))
+        .andExpect(content().json("{\"applied\":true}"));
+    catalog.refresh();
+    assertThat(catalog.find(saved.entryId()).orElseThrow().memory())
+        .isEqualTo(lesson ? saved.memory() : reviewed);
+    assertThat(knowledge.lessonsForBoard(board).display()).extracting(LessonDbo::content)
+        .isEqualTo(lesson ? List.of(reviewed) : List.of());
+    catalog.saveMemory(newer);
+    catalog.refresh();
+    final String history = mvc.perform(get(path + "/history")).andExpect(status().isOk())
+        .andReturn().getResponse().getContentAsString();
+    assertThat(history).containsSubsequence(saved.memory(), update.content(),
+        lesson ? "Accepted Lesson" : "Accepted text", reviewed);
   }
 
   @Test

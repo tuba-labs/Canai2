@@ -56,9 +56,16 @@ public record MemorySuggestionDbo(
     if (proposal instanceof EntryProposal entry) {
       if (entry.original().isPresent() && (!entry.original().get().id().equals(entryId)
           || entry.original().get().product() == lesson)
-          || entry.chatExchange().isPresent() == ticket.isPresent()
-          || publication.isPresent() && !asLesson) {
+          || entry.chatExchange().isPresent() == ticket.isPresent()) {
         throw new IllegalArgumentException("Invalid review identity.");
+      }
+      if (publication.isPresent() && !asLesson) {
+        final Publication saved = publication.orElseThrow();
+        if (!entry.productReplacement() || !saved.result().entryId().equals(entryId)
+            || !saved.revision().equals(entry.revision())
+            || decision.filter(value -> value.outcome() == Outcome.ACCEPTED).isEmpty()) {
+          throw new IllegalArgumentException("Invalid Product replacement result.");
+        }
       }
     } else if (lesson && (!(proposal instanceof MemoryProposal.Create) || ticket.isPresent())) {
       throw new IllegalArgumentException("Expected a new Lesson from an investigation.");

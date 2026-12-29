@@ -53,18 +53,22 @@ export function bindKnowledgeText(editor, mutate) {
 
   const mode = editor.form.elements.mode;
   if (mode) {
-    const appended = scope.querySelector("[data-knowledge-appended]").textContent;
-    const proposed = scope.querySelector("[data-knowledge-proposed]").textContent;
-    let previous = mode.value;
-    let draft = previous === "MERGE" ? editor.value : appended;
-    editor.readOnly = previous !== "MERGE";
+    const presets = {
+      APPEND: scope.querySelector("[data-knowledge-appended]").textContent,
+      REPLACE: scope.querySelector("[data-knowledge-proposed]").textContent
+    };
+    let draft = mode.value === "MERGE" ? editor.value : presets.APPEND;
+
+    editor.addEventListener("input", () => {
+      // A mode switch also refreshes the preview. Only edits promote a preset to a merge.
+      if (editor.value === presets[mode.value]) return;
+      if (mode.value !== "MERGE") mode.value = "MERGE";
+      draft = editor.value;
+    });
 
     function switchMode(reset) {
-      if (reset) draft = mode.value === "MERGE" ? editor.value : appended;
-      else if (previous === "MERGE") draft = editor.value;
-      editor.value = {APPEND: appended, REPLACE: proposed, MERGE: draft}[mode.value];
-      editor.readOnly = mode.value !== "MERGE";
-      previous = mode.value;
+      if (reset) draft = mode.value === "MERGE" ? editor.value : presets.APPEND;
+      editor.value = presets[mode.value] ?? draft;
       editor.dispatchEvent(new Event("input", { bubbles: true }));
     }
     const group = scope.querySelector("[data-knowledge-choice]");
@@ -82,10 +86,10 @@ export function bindKnowledgeText(editor, mutate) {
   editor.addEventListener("input", showPreview);
   showPreview();
   const rewrite = scope.querySelector("[data-rewrite-url]");
-  if (rewrite) enableFactRewrite(rewrite, editor, mode, factLimit, mutate);
+  if (rewrite) enableFactRewrite(rewrite, editor, factLimit, mutate);
 }
 
-function enableFactRewrite(panel, editor, mode, factLimit, mutate) {
+function enableFactRewrite(panel, editor, factLimit, mutate) {
   const button = panel.querySelector("[data-rewrite-fact]");
   const status = panel.querySelector("[data-fact-status]");
   const suggestion = panel.querySelector("[data-fact-suggestion]");
@@ -145,10 +149,6 @@ function enableFactRewrite(panel, editor, mode, factLimit, mutate) {
   });
 
   panel.querySelector("[data-use-fact]").addEventListener("click", () => {
-    if (mode && mode.value !== "MERGE") {
-      mode.value = "MERGE";
-      editor.form.querySelector("[data-knowledge-choice]").dispatchEvent(new Event("change"));
-    }
     editor.value = text.textContent;
     editor.dispatchEvent(new Event("input", {bubbles: true}));
     editor.focus();

@@ -38,6 +38,7 @@ function review(mutate, initialMode = "REPLACE") {
   if (summary) summary.defaultValue = summary.value = "Saved label";
   fields.set("textarea[name=summary]", summary);
   const editor = field("body");
+  editor.readOnly = false;
   editor.form = field("form");
   editor.form.elements = { mode, forceFact: mode ? undefined : field("forceFact") };
   editor.closest = () => field("scope");
@@ -103,11 +104,12 @@ test("manual merge starts with both texts and remembers edits across mode change
     mode.dispatchEvent(new Event("change"));
   }
   assert.equal(editor.value, "Second");
-  assert.ok(editor.readOnly);
+  assert.equal(editor.readOnly, false);
   select("MERGE");
   assert.equal(editor.value, "First\n\nSecond");
   assert.equal(editor.readOnly, false);
   editor.value = "My draft";
+  editor.dispatchEvent(new Event("input"));
   select("APPEND");
   assert.equal(editor.value, "First\n\nSecond");
   select("REPLACE");
@@ -118,7 +120,7 @@ test("manual merge starts with both texts and remembers edits across mode change
 
 test("a suggested fact stays separate until applied to the editable merge result", async () => {
   const { editor, mode, button, field } = review(async () => Response.json({fact: "📝abc"}), "APPEND");
-  assert.ok(editor.readOnly);
+  assert.equal(editor.readOnly, false);
   assert.ok(field("[data-knowledge-fact]").hidden);
   assert.equal(button.disabled, false);
   await button.click();

@@ -1,6 +1,7 @@
 import { disableFor } from "./button-state.js";
 import { mutate } from "./restart.js";
 import { openDialog } from "./dialogs.js";
+import { showFieldError } from "./field-errors.js";
 import { bindKnowledgeText } from "./knowledge-text.js";
 import { rewriteSelection } from "./proposal-rewrite.js";
 import { attachmentId } from "./ticket-attachments.js";
@@ -138,24 +139,31 @@ function bindQueue(queue) {
     };
     row.element.querySelector(".proposal-edit").onclick = event => {
       editProposal(find("#proposal-detail"), event.currentTarget, row, decisions.get(row),
-        decision => stage([[row, decision]]), (action, revision, trigger) =>
-          decideIndividually(row, action, revision, trigger));
+        decision => stage([[row, decision]]), (action, trigger) =>
+          decideIndividually(row, action, trigger));
     };
   }
 
-  async function decideIndividually(row, action, revision, trigger) {
+  async function decideIndividually(row, action, trigger) {
+    const { revision, exchange, body } = trigger.form.elements;
+    const data = new URLSearchParams({ action, revision: revision.value });
+    if (body && action !== "REJECT") {
+      data.set("exchange", exchange.value);
+      data.set("body", body.value);
+    }
     let result;
     try {
       const response = await mutate(base + "/" + row.id + "/decision", {
         method: "POST", trigger, progress: "Saving decision…",
         headers: { "X-Canai-Token": token },
-        body: new URLSearchParams({ action, revision })
+        body: data
       });
       if (response.ok) result = await response.json();
     } catch {
       // An interrupted write may already have succeeded.
     }
     if (result?.applied && result.id === row.id) {
+      trigger.closest("dialog").close();
       rows.splice(rows.indexOf(row), 1);
       row.element.remove();
       refreshCounts();
@@ -165,8 +173,14 @@ function bindQueue(queue) {
       notice.tabIndex = -1;
       notice.focus();
     } else {
-      row.element.querySelector(".proposal-error").textContent =
-        result?.error || "Could not confirm this decision. Check History before retrying.";
+      const message = result?.error || "Could not confirm this decision. Check History before retrying.";
+      row.element.querySelector(".proposal-error").textContent = message;
+      if (body && action !== "REJECT") {
+        showFieldError(body, message);
+        body.focus();
+      } else {
+        trigger.closest("dialog").close();
+      }
     }
   }
 
@@ -338,7 +352,7 @@ function editProposal(dialog, opener, row, decision, stage, decide) {
     : decision?.action === "LESSON" ? "Staged as a Lesson. Apply decisions to save it."
     : "Decisions are staged until you apply them.";
   const { mode, body, category } = form.elements;
-  const currentEdit = () => ({ mode: mode?.value || "NEW", body: body?.value || "",
+  const currentEdit = () => ({ mode: mode?.value || (row.individual ? "REPLACE" : "NEW"), body: body?.value || "",
     category: category?.value || undefined });
   const isRewrite = () => !!body && ((decision?.rewrite && decision.edit.body === body.value)
     || (body.value && fields.querySelector("[data-fact-text]")?.textContent === body.value));
@@ -368,22 +382,20 @@ function editProposal(dialog, opener, row, decision, stage, decide) {
     if (fields.disabled || !event.submitter || event.submitter.hidden) return;
     const reject = event.submitter.classList.contains("review-reject");
     const lesson = event.submitter.value === "LESSON";
+    if (!reject && body && !body.value.trim()) {
+      body.setCustomValidity("Enter the resulting entry text.");
+      body.oninput = () => body.setCustomValidity("");
+      body.reportValidity();
+      return;
+    }
     if (row.individual) {
       const action = reject ? "REJECT" : lesson ? "LESSON" : form.dataset.operation.toUpperCase();
-      const revision = form.elements.revision.value;
-      dialog.close();
-      decide(action, revision, opener);
+      decide(action, event.submitter);
       return;
     }
     if (reject) {
       stage({ action: "REJECT" });
     } else {
-      if (body && !body.value.trim()) {
-        body.setCustomValidity("Enter the resulting entry text.");
-        body.oninput = () => body.setCustomValidity("");
-        body.reportValidity();
-        return;
-      }
       stage({ action: lesson ? "LESSON" : "ACCEPT", edit: currentEdit(), rewrite: isRewrite() });
     }
     dialog.close();

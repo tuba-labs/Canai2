@@ -26,6 +26,17 @@ class ProposalContextTest {
   }
 
   @Test
+  void comparesTheUnsavedProductResultWithBothSources() throws Exception {
+    final KnowledgeChange.Update update = new KnowledgeChange.Update(id, "Sizing",
+        "Fit the window.", "Layout", List.of(), List.of());
+    final ProposalContext draft = new ProposalContext(MemoryReview.Mode.REPLACE,
+        "Keep all edges visible.\r\n\r\nScale to fit.", false, false, "");
+    assertThat(snapshot(update, Role.PRODUCT, draft)).containsSubsequence("Product knowledge",
+        "Saved entry", "Check the edges.", "Original proposal", update.content(),
+        "Edited draft (manual edit)", "Layout", "Keep all edges visible.\n\nScale to fit.");
+  }
+
+  @Test
   void separatesLessonRemovalFromTheSavedText() throws Exception {
     assertThat(snapshot(new KnowledgeChange.Remove(id, "Scaling changed.", "No canvas.",
         "Renderer tests."))).containsSubsequence("Saved entry", "Check the edges.",
@@ -34,14 +45,19 @@ class ProposalContextTest {
   }
 
   private String snapshot(KnowledgeChange change) throws Exception {
-    final AuditEntry saved = new AuditEntry(id, Role.LESSON, "Maps", "Scaling",
+    return snapshot(change, Role.LESSON, new ProposalContext(null, "", false, false, ""));
+  }
+
+  private String snapshot(KnowledgeChange change, Role role, ProposalContext context)
+      throws Exception {
+    final AuditEntry saved = new AuditEntry(id, role, "Maps", "Scaling",
         "Check the edges.", "revision", false);
     final EntryProposal entry = new EntryProposal("map.md", Optional.of(UUID.randomUUID()),
         Optional.of(saved), change, false);
     final MemorySuggestionDbo item = new MemorySuggestionDbo(UUID.randomUUID(), 1,
         Optional.empty(), entry, Optional.empty(), Optional.empty(), Optional.empty(),
-        Optional.empty(), id, true, Optional.empty());
+        Optional.empty(), id, role == Role.LESSON, Optional.empty());
     final MemoryReview review = new MemoryReview(item, Optional.empty(), CategoryAliases.NONE);
-    return ProposalContext.read(new ProposalContext(null, "", false, false, "").snapshot(review));
+    return ProposalContext.read(context.snapshot(review));
   }
 }
