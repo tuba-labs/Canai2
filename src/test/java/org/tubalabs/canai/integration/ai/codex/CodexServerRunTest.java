@@ -58,7 +58,10 @@ class CodexServerRunTest {
   private static final UUID THREAD = UUID.fromString(FixtureServer.THREAD);
   private final ObjectMapper json = new ObjectMapper();
   private final CodexCli cli = mock(CodexCli.class);
-  private final CodexHarness harness = new CodexHarness(cli, json, mock(CodexModelCatalog.class));
+  private ProcessBuilder scripted;
+  private final CodexHarness harness = new CodexHarness(cli, json, mock(CodexModelCatalog.class),
+      (command, leave) -> command == scripted ? command.start()
+          : CodexLauncher.system().start(command, leave));
   private final List<String> deltas = new CopyOnWriteArrayList<>();
   private final List<String> progress = new CopyOnWriteArrayList<>();
   @TempDir
@@ -159,6 +162,7 @@ class CodexServerRunTest {
     when(child.onExit()).thenReturn(CompletableFuture.completedFuture(child));
     final ProcessBuilder server = mock(ProcessBuilder.class, RETURNS_SELF);
     when(server.command()).thenReturn(List.of("fixture"));
+    scripted = server;
     when(server.start()).thenReturn(child);
     return server;
   }

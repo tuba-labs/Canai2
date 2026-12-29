@@ -32,6 +32,7 @@ import org.tubalabs.canai.board.ticket.testablegoal.TicketGoalEdit;
 import org.tubalabs.canai.http.FormToken;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
+import org.tubalabs.canai.integration.ai.codex.CodexHarness;
 
 @Component
 @RequiredArgsConstructor
@@ -93,6 +94,7 @@ class TicketRegistrationPage {
         .addObject("board", board)
         .addObject("form", form)
         .addObject("yoloExecution", "YOLO".equals(form.ticketType()))
+        .addObject("windowsJobs", CodexHarness.usesWindowsJobs())
         .addObject("discoveryKey", java.util.UUID.randomUUID())
         .addObject("ticketToken", FormToken.forSession(session))
         .addObject("titleMaxLength", TicketFields.TITLE_MAX_LENGTH)

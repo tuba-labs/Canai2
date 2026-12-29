@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.integration.ai.AgentException;
 import org.tubalabs.canai.integration.ai.EngineChoice;
@@ -35,7 +36,17 @@ public class CodexHarness implements Harness {
   private final CodexCli cli;
   private final ObjectMapper json;
   private final CodexModelCatalog models;
+  private final CodexLauncher launcher;
   private volatile Binary withoutCompaction;
+
+  @Autowired
+  CodexHarness(CodexCli cli, ObjectMapper json, CodexModelCatalog models) {
+    this(cli, json, models, CodexLauncher.system());
+  }
+
+  public static boolean usesWindowsJobs() {
+    return CodexExecutable.WINDOWS;
+  }
 
   @Override
   public boolean supportsTextOnly() {
@@ -113,7 +124,7 @@ public class CodexHarness implements Harness {
 
   @Override
   public List<HarnessQuota> remainingQuota() {
-    return new CodexQuotaQuery(json).read(cli.appServer());
+    return new CodexQuotaQuery(json, launcher).read(cli.appServer());
   }
 
   @Override
@@ -128,14 +139,14 @@ public class CodexHarness implements Harness {
 
   @Override
   public Optional<RepositoryBaseline> warm(EngineChoice choice, String map) {
-    return new CodexRepository(cli, json, models.home()).warm(choice, map)
+    return new CodexRepository(cli, json, models.home(), launcher).warm(choice, map)
         .filter(parent -> models.window(parent.model()) >= contextWindow(choice));
   }
 
   @Override
   public HarnessRun start(HarnessRequest original) throws AgentException {
     final HarnessRequest request = original.repositoryFork().isEmpty() ? original
-        : new CodexRepository(cli, json, models.home()).prepare(original);
+        : new CodexRepository(cli, json, models.home(), launcher).prepare(original);
     if (request.access() == Access.REPOSITORY_CLEANUP) {
       throw new AgentException("The Codex adapter does not support repository cleanup.");
     }
@@ -181,9 +192,9 @@ public class CodexHarness implements Harness {
           .map(value -> cli.appServer(request.mcp(), value.options()))
           .orElseGet(() -> request.mcp().map(cli::appServer).orElseGet(cli::appServer));
       final Binary binary = Binary.of(server);
-      final Process process = server.directory(request.workspace().toFile())
+      server.directory(request.workspace().toFile())
           .redirectError(request.interactiveMcp() ? ProcessBuilder.Redirect.DISCARD
-              : ProcessBuilder.Redirect.to(files.stderr().toFile())).start();
+              : ProcessBuilder.Redirect.to(files.stderr().toFile()));
       final Optional<CodexMedia> media = request.media()
           .map(sink -> new CodexMedia(models.home(), sink, files.prompt()));
       final CodexTurnUsage usage = new CodexTurnUsage(inherited.isPresent());
@@ -197,8 +208,14 @@ public class CodexHarness implements Harness {
         }
         return launch(request, files, inherited);
       };
-      return new CodexServerRun(process, files, json, request, timing, telemetry, media, usage,
-          fallback);
+      final Process process = launcher.start(server, false);
+      try {
+        return new CodexServerRun(process, files, json, request, timing, telemetry, media, usage,
+            fallback);
+      } catch (final RuntimeException failure) {
+        process.destroyForcibly();
+        throw failure;
+      }
     } catch (final IOException | RuntimeException e) {
       telemetry.ifPresent(CodexTelemetry::close);
       throw e;
@@ -214,11 +231,16 @@ public class CodexHarness implements Harness {
     final Optional<CodexTelemetry> telemetry = CodexTelemetry.open(json, timing);
     try {
       final List<String> options = telemetry.map(CodexTelemetry::options).orElseGet(List::of);
-      final Process process = cli.process(request, files.response(), options)
+      final ProcessBuilder command = cli.process(request, files.response(), options)
           .redirectInput(files.prompt().toFile())
-          .redirectError(files.stderr().toFile())
-          .start();
-      return new CodexRun(process, files, json, timing, telemetry, request, usage);
+          .redirectError(files.stderr().toFile());
+      final Process process = launcher.start(command, request.leaveWorkOpen());
+      try {
+        return new CodexRun(process, files, json, timing, telemetry, request, usage);
+      } catch (final RuntimeException failure) {
+        process.destroyForcibly();
+        throw failure;
+      }
     } catch (final IOException | RuntimeException e) {
       telemetry.ifPresent(CodexTelemetry::close);
       throw e;

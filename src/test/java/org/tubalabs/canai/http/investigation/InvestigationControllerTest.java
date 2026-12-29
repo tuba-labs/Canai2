@@ -1087,6 +1087,8 @@ class InvestigationControllerTest {
     settings.saveYolo(board, true, false);
     final String page = body(mvc.perform(get(draft).header("Host", LOCAL)).andReturn());
     assertThat(page).contains("id=\"yolo-mode\"", "data-yolo=\"false\"");
+    assertThat(page.contains("Leave work open"))
+        .isEqualTo(System.getProperty("os.name").startsWith("Windows"));
     mvc.perform(task("new", true, "stale")).andExpect(status().isConflict());
     when(harness.enabled()).thenReturn(false);
     mvc.perform(task("new", false, "invalid engine")).andExpect(status().isBadRequest());
@@ -1097,10 +1099,12 @@ class InvestigationControllerTest {
         "text/plain", new byte[]{42});
     mvc.perform(multipart(path + "/messages").file(file).session(session).header("Host", LOCAL)
         .header("X-Canai-Token", token).param("revision", "new").param("yolo", "true")
-        .param("planning", "false").param("text", "Check local example")
+        .param("planning", "false").param("leaveWorkOpen", "true")
+        .param("text", "Check local example")
         .param("model", "chat").param("effort", "LOW").with(remote()))
         .andExpect(status().isAccepted());
     final Pending first = standalone(HarnessRequest.Access.YOLO);
+    assertThat(first.request().leaveWorkOpen()).isTrue();
     mvc.perform(steer(room.read().revision(), UUID.randomUUID(), "change plan"))
         .andExpect(status().isConflict());
     first.request().progress().accept(new HarnessProgress(OptionalInt.of(33), "Inspecting"));
@@ -1148,6 +1152,7 @@ class InvestigationControllerTest {
     mvc.perform(task(saved.revision(), false, "Inspect it").with(remote()))
         .andExpect(status().isAccepted());
     final Pending second = standalone(HarnessRequest.Access.YOLO);
+    assertThat(second.request().leaveWorkOpen()).isFalse();
     assertThat(second.request().workspace()).isEqualTo(first.request().workspace());
     assertThat(second.request().runDirectory()).isNotEqualTo(first.request().runDirectory());
     assertThat(second.request().choice()).isEqualTo(first.request().choice());
@@ -1197,9 +1202,11 @@ class InvestigationControllerTest {
     administration(manager, settings, true);
     assertThat(body(mvc.perform(get(path + "?draft=true").with(remote())).andReturn()))
         .contains("id=\"yolo-mode\"");
-    mvc.perform(task("new", true, "Check uptime").with(remote())).andExpect(status().isAccepted());
-    standalone(HarnessRequest.Access.READ_ONLY)
-        .complete("{\"answer\":\"Inspect uptime.\"}", thread);
+    mvc.perform(task("new", true, "Check uptime").param("leaveWorkOpen", "true").with(remote()))
+        .andExpect(status().isAccepted());
+    final Pending planning = standalone(HarnessRequest.Access.READ_ONLY);
+    assertThat(planning.request().leaveWorkOpen()).isFalse();
+    planning.complete("{\"answer\":\"Inspect uptime.\"}", thread);
     final Conversation plan = finished();
     mvc.perform(local("draft", plan.revision()).with(remote())).andExpect(status().isConflict());
     mvc.perform(task(plan.revision(), true, "Reply").param("interview", "REPLY").with(remote()))
@@ -1212,8 +1219,11 @@ class InvestigationControllerTest {
       feed.getRequest().getAsyncContext().complete();
     }
     verify(harness).start(any());
-    mvc.perform(decision(plan, "APPROVE").with(remote())).andExpect(status().isAccepted());
-    standalone(HarnessRequest.Access.YOLO).complete(ANSWER, thread);
+    mvc.perform(decision(plan, "APPROVE").param("leaveWorkOpen", "true").with(remote()))
+        .andExpect(status().isAccepted());
+    final Pending approved = standalone(HarnessRequest.Access.YOLO);
+    assertThat(approved.request().leaveWorkOpen()).isTrue();
+    approved.complete(ANSWER, thread);
     finished();
     mvc.perform(decision(plan, "APPROVE").with(remote())).andExpect(status().isConflict());
     mvc.perform(get(path + "/snapshot").with(remote())).andExpect(jsonPath("$.yolo").value(true));
@@ -1225,7 +1235,7 @@ class InvestigationControllerTest {
       @Autowired BoardSettingsManager settings) throws Exception {
     administration(manager, settings, false);
     synchronized (settings) {
-      room.administer("new", false, "Check the service", List.of(), Optional.empty());
+      room.administer("new", false, true, "Check the service", List.of(), Optional.empty());
       settings.saveYolo(board, false, false);
     }
     final Conversation failed = finished();

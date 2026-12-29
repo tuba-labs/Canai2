@@ -10,7 +10,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 final class CodexExecutable {
-  private static final boolean WINDOWS = System.getProperty("os.name").startsWith("Windows");
+  static final boolean WINDOWS = System.getProperty("os.name").startsWith("Windows");
 
   private CodexExecutable() {
   }

@@ -68,6 +68,7 @@ class YoloInvestigation {
   static final class Attempt {
     private final UUID exchange;
     private final Optional<String> approved;
+    private final boolean leaveWorkOpen;
     private final AtomicBoolean consumed = new AtomicBoolean();
   }
 
@@ -94,7 +95,8 @@ class YoloInvestigation {
             EvidenceText.safe(report.message()))), Optional.empty(), Optional.empty(),
         Optional.empty(),
         plan ? Operation.YOLO_PLAN : Operation.PROMPT)
-        .toBuilder().conversation(turn.investigationId()).build();
+        .toBuilder().conversation(turn.investigationId()).leaveWorkOpen(permit.leaveWorkOpen)
+        .build();
     store.exchanges().prepare(turn, Optional.empty(), Optional.empty(), choice, prompt);
     final HarnessRun run;
     if (plan) {

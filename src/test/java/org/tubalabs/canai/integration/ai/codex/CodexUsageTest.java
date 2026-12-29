@@ -213,7 +213,8 @@ class CodexUsageTest {
       return process;
     });
     final CodexModelCatalog models = new CodexModelCatalog(json, home.toString(), "");
-    final HarnessRun run = new CodexHarness(cli, json, models).start(request);
+    final HarnessRun run = new CodexHarness(cli, json, models, CodexLauncher.forPlatform(false))
+        .start(request);
     final HarnessResult result = HarnessRun.await(run, Duration.ofSeconds(5));
     assertThat(result.response()).isEqualTo("answer");
     assertThat(result.threadId()).contains(id);

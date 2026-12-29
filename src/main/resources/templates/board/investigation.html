@@ -192,6 +192,9 @@
         <button type="button" id="stop" class="secondary-action" hidden>Stop</button>
         <button id="attach" type="button" class="secondary-action">Attach files</button>
         <button type="button" class="secondary-action" id="previous-question" hidden>Back</button>
+        <template id="leave-work-open" th:if="${windowsJobs && yolo.enabled && (draft || chat.yolo)}">
+          <label th:replace="~{layout :: leaveWorkOpen}"></label>
+        </template>
         <button id="send" class="primary-action">Send</button>
       </div>
     </div>

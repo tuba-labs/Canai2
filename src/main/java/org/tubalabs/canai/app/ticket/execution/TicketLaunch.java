@@ -46,6 +46,6 @@ final class TicketLaunch {
     return new RunSubmission(request.id(), board.id(), request.ticketId().value(),
         invocation.choice(), invocation.prompt(), invocation.workspace().toAbsolutePath().toString(),
         invocation.runDirectory().toAbsolutePath().toString(), access, operation, timeout, steering,
-        grant, invocation.repositoryFork());
+        grant, invocation.repositoryFork(), invocation.leaveWorkOpen());
   }
 }

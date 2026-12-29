@@ -27,7 +27,8 @@ public record HarnessRequest(
     Optional<RepositoryFork> repositoryFork,
     Optional<HarnessMedia> media,
     UUID conversation,
-    Continuation continuation) {
+    Continuation continuation,
+    boolean leaveWorkOpen) {
   /** Opaque application state for a caller that can attach to an existing invocation. */
   public record Continuation(@NonNull UUID id, @NonNull String data, boolean attach) {
   }
@@ -37,7 +38,7 @@ public record HarnessRequest(
       Optional<ResponseText> responseText, Optional<McpConnection> mcp, Operation operation) {
     this(choice, prompt, workspace, runDirectory, access, progress, thread, responseText, mcp,
         operation, Optional.empty(), new RunCounters(), Optional.empty(), Optional.empty(), null,
-        null);
+        null, false);
   }
 
   public HarnessRequest {
@@ -52,6 +53,9 @@ public record HarnessRequest(
     timer = timer == null ? Optional.empty() : timer;
     if (operation == Operation.YOLO_PLAN && (access != Access.READ_ONLY || thread.isPresent())) {
       throw new IllegalArgumentException("YOLO planning requires a fresh read-only invocation.");
+    }
+    if (leaveWorkOpen && access != Access.YOLO) {
+      throw new IllegalArgumentException("Only YOLO execution can leave work open.");
     }
     if (access == Access.YOLO && (!"codex".equals(choice.harness())
         || operation != Operation.PROMPT || thread.isPresent() || mcp.isPresent())) {

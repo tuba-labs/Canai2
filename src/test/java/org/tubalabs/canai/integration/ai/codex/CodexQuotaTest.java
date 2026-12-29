@@ -55,7 +55,7 @@ class CodexQuotaTest {
     final ProcessBuilder command = mock(ProcessBuilder.class);
     when(command.redirectError(ProcessBuilder.Redirect.DISCARD)).thenReturn(command);
     when(command.start()).thenReturn(child);
-    final CodexQuotaQuery query = new CodexQuotaQuery(json);
+    final CodexQuotaQuery query = new CodexQuotaQuery(json, CodexLauncher.forPlatform(false));
     final QuotaAccount account = new QuotaAccount(Optional.of("ChatGPT Plus"), Optional.empty());
     assertThat(query.read(command)).containsExactly(
         new HarnessQuota.Percent("5h", BigDecimal.valueOf(73), Optional.empty(), account),

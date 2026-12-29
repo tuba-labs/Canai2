@@ -35,6 +35,7 @@ import org.tubalabs.canai.integration.ai.RepositoryFork;
 import org.tubalabs.canai.integration.ai.TokenUsage;
 
 class CodexRepositoryTest {
+  private final CodexLauncher scripted = CodexLauncher.forPlatform(false);
   private final ObjectMapper json = new ObjectMapper();
   private final CodexCli cli = mock(CodexCli.class);
   private final EngineChoice choice = new EngineChoice("codex", new AIModel("model"), null);
@@ -49,7 +50,7 @@ class CodexRepositoryTest {
     final ProcessBuilder warm = session(root, null, "map");
     final ProcessBuilder fork = session(child, root, "changes");
     when(cli.appServer(any(), anyList())).thenReturn(warm, fork);
-    final RepositoryBaseline baseline = new CodexRepository(cli, json, home)
+    final RepositoryBaseline baseline = new CodexRepository(cli, json, home, scripted)
         .create(home, choice, Optional.empty(), "map");
     final Path logs = Files.createDirectory(home.resolve("logs"));
     final HarnessRequest request = new HarnessRequest(choice, "task", home, logs).toBuilder()
@@ -61,7 +62,7 @@ class CodexRepositoryTest {
         .thenReturn(FixtureCodex.command("complete", response));
     Files.createFile(logs.resolve("release"));
     final CodexModelCatalog models = new CodexModelCatalog(json, home.toString(), "");
-    final HarnessResult answer = HarnessRun.await(new CodexHarness(cli, json, models)
+    final HarnessResult answer = HarnessRun.await(new CodexHarness(cli, json, models, scripted)
         .start(request), Duration.ofSeconds(5));
     assertThat(answer.usage()).contains(new TokenUsage(9, OptionalLong.of(4), 2));
     assertThat(requests.toString()).doesNotContain("turn/start", "task");
@@ -69,7 +70,7 @@ class CodexRepositoryTest {
 
   @Test
   void separateChildrenReceiveOnlyUpdatesBeforeTaskSubmission() throws Exception {
-    final CodexRepository repository = new CodexRepository(cli, json, home);
+    final CodexRepository repository = new CodexRepository(cli, json, home, scripted);
     final UUID root = UUID.randomUUID();
     final UUID first = UUID.randomUUID();
     final UUID second = UUID.randomUUID();

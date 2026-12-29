@@ -190,11 +190,11 @@ final class CodexServerRun implements HarnessRun {
   private void awaitExit() {
     try {
       if (!process.waitFor(1500, TimeUnit.MILLISECONDS)) {
-        CodexRun.stopProcessTree(process.toHandle());
+        CodexRun.stop(process);
       }
     } catch (final InterruptedException e) {
       Thread.currentThread().interrupt();
-      CodexRun.stopProcessTree(process.toHandle());
+      CodexRun.stop(process);
     } finally {
       process.onExit().join();
     }

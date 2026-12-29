@@ -21,8 +21,10 @@ import org.tubalabs.canai.integration.ai.activity.LiveActivity;
 import org.tubalabs.canai.integration.ai.activity.RunMeasurement;
 import org.tubalabs.canai.integration.ai.codex.timing.CodexTelemetry;
 import org.tubalabs.canai.integration.ai.codex.timing.CodexTiming;
+import org.tubalabs.canai.integration.ai.codex.windows.WindowsProcess;
 
 final class CodexRun implements HarnessRun {
+  private final Process process;
   private final ProcessHandle child;
   private final CodexProgress progress;
   private final CompletionStage<HarnessResult> completion;
@@ -33,6 +35,7 @@ final class CodexRun implements HarnessRun {
   CodexRun(Process process, CodexRunFiles files, ObjectMapper json, CodexTiming timing,
       Optional<CodexTelemetry> telemetry, HarnessRequest request, CodexUsage usage) {
     this.timing = timing;
+    this.process = process;
     child = process.toHandle();
     progress = new CodexProgress(request.progress());
     final CodexOutput output = new CodexOutput(json, timing, progress, request.counters(), usage);
@@ -91,7 +94,7 @@ final class CodexRun implements HarnessRun {
   @Override
   public synchronized void cancel() {
     if (stopping == null && child.isAlive()) {
-      stopping = CompletableFuture.runAsync(() -> stopProcessTree(child),
+      stopping = CompletableFuture.runAsync(() -> stop(process),
           Thread::startVirtualThread);
     }
   }
@@ -117,7 +120,12 @@ final class CodexRun implements HarnessRun {
     }
   }
 
-  static void stopProcessTree(ProcessHandle child) {
+  static void stop(Process process) {
+    if (process instanceof WindowsProcess) {
+      process.destroyForcibly();
+      return;
+    }
+    final ProcessHandle child = process.toHandle();
     try {
       try {
         final List<ProcessHandle> descendants = child.descendants().toList();

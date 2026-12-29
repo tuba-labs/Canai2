@@ -235,12 +235,20 @@
 </header>
 <!-- The first submit button is the implicit Enter target. Require an explicit decision. -->
 <button th:fragment="explicitDecision" type="submit" hidden disabled></button>
-<div th:fragment="planActions(approval, enabled)" class="ticket-feedback-actions">
+<label th:fragment="leaveWorkOpen" class="settings-toggle"
+       title="Keep applications open after this execution succeeds. Stopping still closes them.">
+  <input type="checkbox" name="leaveWorkOpen" value="true" autocomplete="off">
+  Leave work open
+</label>
+<div th:fragment="planActions(approval, enabled, offerLeaveOpen)" class="ticket-feedback-actions">
   <button type="submit" class="secondary-action review-reject" name="decision"
           value="REJECT" formnovalidate>Reject</button>
   <button type="submit" class="secondary-action" name="decision" value="REQUEST_CHANGES"
           formnovalidate th:title="${!enabled ? 'Enable YOLO on this board to continue.' : null}"
           th:disabled="${!enabled}">Request changes</button>
+  <th:block th:if="${enabled && offerLeaveOpen}">
+    <label th:replace="~{layout :: leaveWorkOpen}"></label>
+  </th:block>
   <button type="submit" class="primary-action" name="decision" value="APPROVE"
           th:title="${!enabled ? 'Enable YOLO on this board to continue.' : null}"
           th:disabled="${!enabled}" th:text="${approval}"></button>

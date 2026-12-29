@@ -62,6 +62,25 @@ branch in the registration’s separate `.board-logs` repository. It has no
 remote. Sharing board history never publishes this branch. Protect the local
 archive and run directories as sensitive data.
 
+## Application cleanup on Windows
+
+On Windows, Canai automatically closes applications and background processes
+started in each Codex job across all boards, including tickets and investigations.
+Keep any normal shutdown steps in your scripts. Once Codex exits, Canai asks
+remaining application windows to close and allows up to 1.5 seconds for the job
+to empty. Windows then terminates the remaining members, even if their parent
+has already exited. Save work before the run ends.
+
+Only processes in that job are covered. Independently opened applications and
+other runs are separate. Work opened in an existing application instance or
+launched through an independent service may fall outside the job.
+
+To keep applications running after a successful YOLO execution, select
+**Leave work open** next to **Approve unrestricted execution**. With planning
+off, select it next to **Ready** on the saved ticket or **Send and run** in
+the investigation. The box starts unchecked for every attempt, including
+retries. Stopping the run, a timeout or a Codex crash still triggers cleanup.
+
 ## Run a task in an investigation
 
 Choose Codex as the board’s investigation engine. Start a new investigation

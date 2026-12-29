@@ -22,7 +22,7 @@ import org.tubalabs.canai.integration.ai.RepositoryBaseline;
 import org.tubalabs.canai.integration.ai.RepositoryFork;
 
 @Slf4j
-record CodexRepository(CodexCli cli, ObjectMapper json, Path home) {
+record CodexRepository(CodexCli cli, ObjectMapper json, Path home, CodexLauncher launcher) {
   Optional<RepositoryBaseline> warm(EngineChoice choice, String map) {
     try {
       CodexTextOnly.checkHome(home);
@@ -66,13 +66,13 @@ record CodexRepository(CodexCli cli, ObjectMapper json, Path home) {
         "-c", "project_doc_max_bytes=0", "-c", "skills.include_instructions=false",
         "-c", "mcp_servers={}", "--disable", "hooks", "--disable", "memories",
         "--disable", "plugins", "--disable", "apps"));
-    final Process process = builder.directory(cwd.toFile())
-        .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+    final Process process = launcher.start(builder.directory(cwd.toFile())
+        .redirectError(ProcessBuilder.Redirect.DISCARD), false);
     final JsonNode result;
     final Thread deadline = Thread.startVirtualThread(() -> {
       try {
         if (!process.waitFor(8, TimeUnit.SECONDS)) {
-          CodexRun.stopProcessTree(process.toHandle());
+          CodexRun.stop(process);
         }
       } catch (final InterruptedException stopped) {
         Thread.currentThread().interrupt();
@@ -90,7 +90,7 @@ record CodexRepository(CodexCli cli, ObjectMapper json, Path home) {
     } finally {
       deadline.interrupt();
       if (process.isAlive()) {
-        CodexRun.stopProcessTree(process.toHandle());
+        CodexRun.stop(process);
       }
     }
     final JsonNode thread = result.get("thread");

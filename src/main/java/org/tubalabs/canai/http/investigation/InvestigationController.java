@@ -93,6 +93,7 @@ import org.tubalabs.canai.http.statistics.SelectionReport;
 import org.tubalabs.canai.http.ticket.TicketRegistrationChildren;
 import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.HarnessRegistry;
+import org.tubalabs.canai.integration.ai.codex.CodexHarness;
 
 @Controller
 @RequestMapping("/r/{id}/investigations")
@@ -282,6 +283,7 @@ class InvestigationController {
     final YoloSettingsDbo policy = yoloPolicy(board);
     return new ModelAndView("board/investigation")
         .addObject("yolo", policy)
+        .addObject("windowsJobs", CodexHarness.usesWindowsJobs())
         .addObject("draft", unsaved)
         .addObject("openingQuestion", unsaved && sequential ? SubtaskList.QUESTION : null)
         .addObject("canAddContext", unsaved && (source == null || !tickets.forBoard(board)
@@ -408,6 +410,7 @@ class InvestigationController {
       @RequestParam Optional<String> ticket,
       @RequestParam Optional<UUID> dreamRun, @RequestParam Optional<UUID> dreamReview,
       @RequestParam(defaultValue = "false") boolean yolo,
+      @RequestParam(defaultValue = "false") boolean leaveWorkOpen,
       @RequestParam(required = false) Boolean planning,
       @RequestParam(required = false) List<String> categories,
       @RequestParam(required = false) String model, @RequestParam(required = false) String effort,
@@ -437,7 +440,7 @@ class InvestigationController {
       }
       final InvestigationRoom room = "new".equals(revision)
           ? investigations.room(board, key, true) : access.room(board, key);
-      room.administer(revision, planning, text,
+      room.administer(revision, planning, leaveWorkOpen, text,
           TicketRegistrationChildren.uploads(attachments, attachmentIds), selected);
       return;
     }
@@ -476,8 +479,9 @@ class InvestigationController {
   @ResponseStatus(HttpStatus.ACCEPTED)
   void review(@ModelAttribute("board") BoardBaseDbo board, @PathVariable UUID key,
       @RequestParam String revision, @RequestParam String digest, @RequestParam Decision decision,
-      @RequestParam(defaultValue = "") String feedback) throws IOException {
-    access.room(board, key).review(revision, digest, decision, feedback);
+      @RequestParam(defaultValue = "") String feedback,
+      @RequestParam(defaultValue = "false") boolean leaveWorkOpen) throws IOException {
+    access.room(board, key).review(revision, digest, decision, feedback, leaveWorkOpen);
   }
 
   @PostMapping("/{key}/end-interview")

@@ -331,6 +331,16 @@ partial changes before explicitly requesting a retry. The service keeps the rese
 as a duplicate-prevention receipt after acknowledgement and removes the retained reply.
 Keep the local execution logs private.
 
+## Windows process ownership
+
+Each Codex launch uses a dedicated Windows job assigned at process creation.
+This needs Windows 10 or Windows Server 2016 or later. If Windows cannot
+create the process in its job, the launch fails. The long-lived agent owns
+the job through application handovers. Stopping that agent unexpectedly
+closes its jobs immediately. In standalone mode the launching application
+owns them. On upgrade, restart the agent after its runs drain to pick up the
+new launcher. See [application cleanup and YOLO](remote-yolo.md#application-cleanup-on-windows).
+
 ## Windows measurement
 
 Use Node.js 22 or newer and Chrome or Edge. A cached Caddy archive in
