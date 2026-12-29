@@ -35,54 +35,44 @@ function snapshot() {
     querySelectorAll: selector => selector === "[data-views]" ? [waiting, iteration, run, coding, manual] : [],
     querySelector: selector => selector === "[name=stat-filter]:checked" ? selected
         : filters.find(filter => "#" + filter.id === selector) ?? {},
-    closest: () => null,
-    contains: () => false,
-    addEventListener(name, listener) { this[name] = listener; },
-    replaceWith(next) { this.replaced = next; }
+    addEventListener(name, listener) { this[name] = listener; }
   };
 }
 
-test("refresh preserves both expansion choices and nested execution details", async t => {
-  const old = snapshot();
-  const next = snapshot();
-  globalThis.document = {getElementById: () => old};
-  globalThis.location = {pathname: "/ticket"};
-  globalThis.window = {getSelection: () => ({isCollapsed: true})};
-  globalThis.DOMParser = class {
-    parseFromString() { return {getElementById: () => next}; }
-  };
-  t.mock.method(globalThis, "fetch", async () => ({ok: true, text: async () => ""}));
-  t.mock.method(globalThis, "setInterval", () => {});
-  let refresh;
-  t.mock.method(globalThis, "setTimeout", callback => { refresh = callback; });
+test("filters and nested details use the page snapshot without ticking or polling", async t => {
+  const section = snapshot();
+  globalThis.document = {getElementById: id => id === "ticket-statistics" ? section : null};
+  t.after(() => { delete globalThis.document; });
+  const interval = t.mock.method(globalThis, "setInterval", () => {});
+  const timeout = t.mock.method(globalThis, "setTimeout", () => {});
+  const fetch = t.mock.method(globalThis, "fetch", async () => {});
   await import("../../main/resources/static/ticket-statistics.js");
-  assert.equal(old.run.hidden, true);
-  old.click({target: old.iteration.buttons[0]});
-  old.click({target: old.run.buttons[0]});
-  old.click({target: old.run.buttons[1]});
-  assert.equal(old.manual.hidden, false);
-  assert.equal(old.waiting.hidden, false);
-  old.querySelector("#stat-without").checked = true;
-  old.change();
-  assert.equal(old.waiting.hidden, false);
-  assert.equal(old.manual.hidden, true);
-  assert.equal(old.coding.hidden, false);
-  old.querySelector("#stat-implementation").checked = true;
-  old.change();
-  assert.equal(old.waiting.hidden, true);
-  assert.equal(old.manual.hidden, true);
-  await refresh();
-  assert.equal(old.replaced, next);
-  assert.equal(next.querySelector("[name=stat-filter]:checked").value, "implementation");
-  assert.equal(next.waiting.hidden, true);
-  assert.equal(next.manual.hidden, true);
-  assert.equal(next.coding.hidden, false);
-  assert.equal(next.run.nextElementSibling.hidden, false);
-  next.querySelector("#stat-all").checked = true;
-  next.change();
-  assert.equal(next.waiting.hidden, false);
-  assert.equal(next.manual.hidden, false);
-  next.click({target: next.iteration.buttons[0]});
-  assert.equal(next.coding.hidden, true);
-  assert.equal(next.run.nextElementSibling.hidden, true);
+  const {iteration, run, coding, manual, waiting} = section;
+  assert.equal(run.hidden, true);
+  section.click({target: iteration.buttons[0]});
+  section.click({target: run.buttons[0]});
+  section.click({target: run.buttons[1]});
+  assert.equal(manual.hidden, false);
+  assert.equal(waiting.hidden, false);
+  section.querySelector("#stat-without").checked = true;
+  section.change();
+  assert.equal(waiting.hidden, false);
+  assert.equal(manual.hidden, true);
+  assert.equal(coding.hidden, false);
+  section.querySelector("#stat-implementation").checked = true;
+  section.change();
+  assert.equal(waiting.hidden, true);
+  assert.equal(manual.hidden, true);
+  assert.equal(coding.hidden, false);
+  assert.equal(run.nextElementSibling.hidden, false);
+  section.querySelector("#stat-all").checked = true;
+  section.change();
+  assert.equal(waiting.hidden, false);
+  assert.equal(manual.hidden, false);
+  section.click({target: iteration.buttons[0]});
+  assert.equal(coding.hidden, true);
+  assert.equal(run.nextElementSibling.hidden, true);
+  assert.equal(interval.mock.callCount(), 0);
+  assert.equal(timeout.mock.callCount(), 0);
+  assert.equal(fetch.mock.callCount(), 0);
 });

@@ -1,39 +1,7 @@
 import {statisticsReport} from "./statistics-report.js";
-import { displayRead } from "./board-updates.js";
 
-let section = document.getElementById("ticket-statistics");
+const section = document.getElementById("ticket-statistics");
 const expanded = new Map();
-let sampled = performance.now();
-
-function duration(ms) {
-  if (!ms) return "0s";
-  if (ms < 1000) return ms + "ms";
-  if (ms < 10000 && ms % 1000) return (Math.round(ms / 100) / 10).toFixed(1) + "s";
-  const seconds = Math.round(ms / 1000);
-  const minutes = Math.floor(seconds / 60);
-  return (minutes >= 60 ? Math.floor(minutes / 60) + "h " : "")
-      + (minutes ? minutes % 60 + "m " : "") + seconds % 60 + "s";
-}
-
-function tick() {
-  const delta = Math.floor(performance.now() - sampled);
-  const total = Number(section.dataset.elapsed) + delta;
-  for (const time of section.querySelectorAll("[data-elapsed-time]")) {
-    time.textContent = duration(total);
-  }
-  const active = section.querySelector("[data-active]");
-  if (active.dataset.ticking === "true") active.textContent = duration(Number(active.dataset.active) + delta);
-  for (const row of section.querySelectorAll("[data-ms]")) {
-    const running = row.dataset.running === "true";
-    const ms = Number(row.dataset.ms) + (running ? delta : 0);
-    if (running) row.querySelector(".stat-time").textContent = duration(ms);
-    const percent = total ? ms * 100 / total : 0;
-    const share = row.querySelector(".stat-share");
-    if (share.textContent === "N/A") continue;
-    share.textContent = percent > 0 && percent < 1 ? "<1%" : Math.round(percent) + "%";
-    share.style.setProperty("--share", percent + "%");
-  }
-}
 
 function display() {
   const filter = section.querySelector("[name=stat-filter]:checked").value;
@@ -76,8 +44,7 @@ async function copyReport() {
   }
 }
 
-function initialize() {
-  sampled = performance.now();
+if (section) {
   display();
   section.addEventListener("change", display);
   section.addEventListener("click", event => {
@@ -88,49 +55,4 @@ function initialize() {
     expanded.set(key, button.getAttribute("aria-expanded") !== "true");
     display();
   });
-}
-
-async function refresh() {
-  if (section.dataset.live !== "true") return;
-  try {
-    if (document.hidden || section.closest("[hidden]") || !window.getSelection().isCollapsed) return;
-    const response = await displayRead(location.pathname, 8000);
-    if (!response) return;
-    const page = new DOMParser().parseFromString(await response.text(), "text/html");
-    const updated = page.getElementById(section.id);
-    if (!updated || !window.getSelection().isCollapsed) return;
-    if (document.activeElement?.id === "stat-report") return;
-    const filter = section.querySelector("[name=stat-filter]:checked");
-    updated.querySelector("#" + filter.id).checked = true;
-    const focus = section.contains(document.activeElement) ? document.activeElement : null;
-    const scroll = section.querySelector(".stat-scroll").scrollLeft;
-    const attempts = section.querySelectorAll(".preparation");
-    updated.querySelectorAll(".preparation").forEach((item, index) => {
-      item.open = attempts[index]?.open ?? false;
-    });
-    section.replaceWith(updated);
-    section = updated;
-    initialize();
-    section.querySelector(".stat-scroll").scrollLeft = scroll;
-    if (focus?.id) {
-      section.querySelector("#" + focus.id)?.focus({preventScroll: true});
-    } else if (focus?.closest("tr")) {
-      const key = focus.closest("tr").dataset.key;
-      section.querySelector('[data-key="' + key + '"]:not([hidden]) .' + focus.className)?.focus({preventScroll: true});
-    }
-  } catch {
-    // Keep the last snapshot during a network interruption.
-  } finally {
-    if (section.dataset.live === "true") setTimeout(refresh, 15000);
-  }
-}
-
-if (section) {
-  initialize();
-  if (section.dataset.live === "true") {
-    setInterval(() => {
-      if (!document.hidden && section.dataset.live === "true") tick();
-    }, 1000);
-    setTimeout(refresh, 15000);
-  }
 }
