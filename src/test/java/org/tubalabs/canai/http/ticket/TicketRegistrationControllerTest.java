@@ -2468,8 +2468,8 @@ class TicketRegistrationControllerTest {
             Map.of(Preparation.Phase.INVOCATION, 2345L, Preparation.Phase.FETCH, 0L))));
     all.refresh(board);
     final String after = statistics(mvc, "/r/activities/tickets/" + id);
-    assertThat(before).contains("data-active=\"725000\"");
-    assertThat(after).contains("data-active=\"725000\"");
+    assertThat(before).contains("<dt>Active</dt><dd>12m 5s</dd>");
+    assertThat(after).contains("<dt>Active</dt><dd>12m 5s</dd>");
     assertThat(after).contains("2345 ms", "Git fetch", "0 ms", "Unavailable");
     assertThat(after)
         .doesNotContain("Only running", "stat-column", "<select", "data-views=\"running")
@@ -2599,7 +2599,8 @@ class TicketRegistrationControllerTest {
     mvc.perform(get(detail)).andExpect(status().isOk())
         .andExpect(content().string(containsString("Ticket statistics")))
         .andExpect(content().string(containsString("Waiting in To do")))
-        .andExpect(content().string(containsString("stat-spinner")))
+        .andExpect(content().string(containsString("Statistics reflect the ticket at page load.")))
+        .andExpect(content().string(containsString("<small>In progress</small>")))
         .andExpect(content().string(not(containsString("Agent time"))));
     final TicketDbo running = store.tickets().saveTicket(ticket.toBuilder()
         .status(TicketStatus.RUNNING).ready(false)

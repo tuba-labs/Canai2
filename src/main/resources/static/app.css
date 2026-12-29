@@ -3902,6 +3902,7 @@ a.ticket-git-link code { color: inherit; }
   padding-left: calc(var(--depth) * 1.25rem);
 }
 .stat-label > span:first-child { margin-left: 1.25rem; }
+.stat-label small { color: var(--muted); font-weight: 400; }
 .stat-label button {
   display: inline-flex;
   align-items: center;
@@ -3931,16 +3932,6 @@ a.ticket-git-link code { color: inherit; }
   padding-inline: .35rem;
   background: linear-gradient(to right, color-mix(in srgb, var(--focus-ring) 18%, transparent) var(--share), transparent var(--share));
 }
-.stat-spinner {
-  width: .95rem;
-  height: .95rem;
-  border: .15rem solid var(--control-line);
-  border-top-color: var(--green);
-  border-radius: 50%;
-  animation: stat-spin 1s linear infinite;
-}
-@keyframes stat-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .stat-spinner { animation: none; } }
 .timing-share {
   display: grid;
   grid-template-columns: minmax(3rem, 1fr) 7rem 3.3rem;

@@ -22,7 +22,7 @@ import org.tubalabs.canai.board.ticket.history.WorkflowHistory;
 import org.tubalabs.canai.http.ticket.statistics.StatisticsHierarchy.Row;
 
 public record TicketStatistics(List<Row> rows, Row total, long active, String status,
-                               boolean live, boolean ticking, String hint) {
+                               boolean open, String hint) {
   public StatisticsTable table() {
     return StatisticsTable.from(rows, total);
   }
@@ -37,17 +37,16 @@ public record TicketStatistics(List<Row> rows, Row total, long active, String st
     public TicketStatistics summarize(List<TicketRunEstimate> estimates) {
       final List<WorkflowWindow> windows = WorkflowWindow.from(ticket.metadata(), events, changes,
           workflow);
-      final boolean live = ticket.status() != TicketStatus.DONE;
-      final long end = live ? millis(now) : ticket.completed().map(StatisticsRun::millis)
+      final boolean open = ticket.status() != TicketStatus.DONE;
+      final long end = open ? millis(now) : ticket.completed().map(StatisticsRun::millis)
           .orElse(windows.getLast().start());
-      final ElapsedLedger ledger = ElapsedLedger.measure(windows, runs(estimates), end, live);
+      final ElapsedLedger ledger = ElapsedLedger.measure(windows, runs(estimates), end, open);
       final List<Row> rows = ledger.rows();
       final WorkflowWindow current = windows.getLast();
       final boolean untracked = events.isEmpty() && changes.isEmpty()
           && ticket.status() != TicketStatus.TODO;
       return new TicketStatistics(rows.subList(0, rows.size() - 1), rows.getLast(),
-          untracked ? -1 : ledger.active(), status(current), live, live && current.active(),
-          hint());
+          untracked ? -1 : ledger.active(), status(current), open, hint());
     }
 
     private String status(WorkflowWindow current) {
@@ -66,7 +65,7 @@ public record TicketStatistics(List<Row> rows, Row total, long active, String st
           .flatMap(event -> workflow.firstTest().map(test -> millis(test) - millis(event.at())))
           .filter(ms -> ms >= 0).map(ms -> " Time from Ready to Ready for RC " + duration(ms) + ".")
           .orElse(events.isEmpty() ? " Detailed timing may be incomplete." : "");
-      return "Creation through completion or now. Each interval counts once." + first;
+      return "Creation through completion or page load. Each interval counts once." + first;
     }
 
     private Deque<StatisticsRun> runs(List<TicketRunEstimate> estimates) {
