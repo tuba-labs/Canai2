@@ -1,0 +1,16 @@
+id: "442419a5-8052-3e02-8fd6-6f976448284d"
+sequence: 135
+ticket: "CA-261229-EB2S7B"
+proposal: !<create>
+  filename: "a233434f-4e29-3a5d-b01b-ce249afb6f80.md"
+  categories:
+  - "Maintenance and YOLO"
+  content: "Windows YOLO tickets and investigations offer Leave work open alongside\
+    \ execution authorization. It starts unchecked for every attempt, including retries."
+origin:
+  ticketId: "CA-261229-EB2S7B"
+  exchange: "de394f08-39c5-40fc-a667-a018481f54af"
+  source: "8847ae7817b82a522dfd64496d63005de7fd01d0"
+summary: "Windows YOLO cleanup exceptions apply to one execution"
+entryId: "6515ba3c-f261-3f1e-b8e1-eb3052aa9dc4"
+lesson: false
