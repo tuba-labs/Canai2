@@ -7,6 +7,18 @@ class Audio extends EventTarget {
   currentTime = 10;
   notes = [];
   async resume() { this.state = "running"; }
+  async decodeAudioData(bytes) {
+    this.bytes = [...new Uint8Array(bytes)];
+    return { duration: this.duration ?? 1 };
+  }
+  createBufferSource() {
+    this.source = {
+      connect() {},
+      disconnect: () => { this.disconnected = true; },
+      start: time => { this.start = time; }
+    };
+    return this.source;
+  }
   createGain() {
     return {
       gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} },
@@ -24,6 +36,43 @@ class Audio extends EventTarget {
     return this.oscillator;
   }
 }
+
+test("the deployment MP3 is decoded before playback and held until audio finishes", async t => {
+  const audio = new Audio();
+  const player = soundPlayer(function () { return audio; });
+  const request = t.mock.method(globalThis, "fetch", async url => {
+    assert.ok(url.pathname.endsWith("/deploy-now.mp3"));
+    return new Response(Uint8Array.of(1, 2, 3));
+  });
+  const clip = await player.prepare("deploy_now");
+  assert.deepEqual(audio.bytes, [1, 2, 3]);
+  assert.equal(audio.start, undefined);
+  let finished = false;
+  const playback = player.play("deploy_now", clip).then(() => { finished = true; });
+  await Promise.resolve();
+  assert.equal(audio.source.buffer, clip);
+  assert.equal(finished, false);
+  audio.source.onended();
+  await playback;
+  assert.equal(finished, true);
+  assert.equal(await player.prepare("deploy_now"), clip);
+  assert.equal(request.mock.callCount(), 1);
+});
+
+test("custom audio uses local bytes, rejects long clips and disconnects on interruption", async () => {
+  const audio = new Audio();
+  const player = soundPlayer(function () { return audio; });
+  const custom = { name: "mine.wav", audio: "BwI=" };
+  const clip = await player.prepare(custom);
+  assert.deepEqual(audio.bytes, [7, 2]);
+  const result = player.play(custom, clip);
+  audio.state = "suspended";
+  audio.dispatchEvent(new Event("statechange"));
+  await assert.rejects(result);
+  assert.equal(audio.disconnected, true);
+  audio.duration = 5.1;
+  await assert.rejects(player.prepare(custom), /5 seconds/);
+});
 
 test("short distinct patterns finish on the audio clock", async () => {
   const patterns = new Set();

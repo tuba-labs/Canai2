@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { notificationSounds } from "../../main/resources/static/notification-sounds.js";
+import { boardPreferences } from "../../main/resources/static/sound-preferences.js";
 import { boardNotifications, conversationNotifications } from "../../main/resources/static/notification-events.js";
 
 const answer = "investigation_answer";
 const input = "ticket_goes_need_input";
 const manual = "ticket_goes_manual_test";
+const deploy = "deploy_now";
 const event = ["board", answer, "chat", "turn"];
 const history = "canai.sounds.history";
 
@@ -103,7 +105,7 @@ test("off by default, enable previews locally, changes sync and survive reloads"
   assert.deepEqual(played, [answer]);
   assert.deepEqual(records(), []);
   assert.equal(other.ui.current.enabled, true);
-  for (const type of [answer, input, manual]) {
+  for (const type of [answer, input, manual, deploy]) {
     await other.change(type, false);
     assert.equal(first.ui.current[type], false);
     await tab().notify("board", type, "item", "id");
@@ -117,6 +119,50 @@ test("off by default, enable previews locally, changes sync and survive reloads"
   await other.change("enabled", false);
   assert.equal(next.ui.current.enabled, false);
   assert.equal(tab().ui.current.enabled, false);
+});
+
+test("board overrides preserve event identities and respect both browser and board mutes", async () => {
+  const { tab, enable, played, storage, records } = profile();
+  const prefix = boardPreferences("board");
+  storage.setItem(prefix + deploy, input);
+  const first = tab();
+  const second = tab();
+  const completion = ["board", deploy, "deployment", "id"];
+  await first.notify(...completion);
+  assert.deepEqual(played, []);
+  await enable();
+  await Promise.all([first.notify(...completion), second.notify(...completion)]);
+  await tab().notify("other", deploy, "deployment", "id");
+  assert.deepEqual(played, [input, deploy]);
+  assert.equal(records()[0].id, JSON.stringify(completion));
+  await second.change(deploy, false);
+  await first.notify("board", deploy, "deployment", "another");
+  storage.setItem(prefix + input, "off");
+  await second.notify("board", input, "ticket", "1");
+  storage.setItem(prefix + "muted", "true");
+  await first.notify(...event);
+  await second.notify("board", manual, "ticket", "2");
+  assert.deepEqual(played, [input, deploy]);
+  assert.equal(first.ui.current.enabled, true);
+  storage.setItem(prefix + "muted", "false");
+  const custom = { name: "chime.mp3", audio: "AQI=" };
+  storage.setItem(prefix + answer, JSON.stringify(custom));
+  await tab().notify(...event);
+  await first.notify("other", answer, "chat", "turn");
+  assert.deepEqual(played, [input, deploy, custom, answer]);
+});
+
+test("muting or replacing a board clip during preparation leaves the old sound unplayed", async () => {
+  const { tab, enable, played, storage, records } = profile();
+  await enable();
+  const key = boardPreferences("board") + answer;
+  for (const replacement of ["off", manual, JSON.stringify({ name: "new", audio: "Ag==" })]) {
+    storage.setItem(key, JSON.stringify({ name: "old", audio: "AQ==" }));
+    const first = tab({ prepare: async () => storage.setItem(key, replacement) });
+    await first.notify(...event);
+  }
+  assert.deepEqual(played, []);
+  assert.deepEqual(records(), []);
 });
 
 test("a delayed board delivery in a restricted tab skips audio setup", async () => {

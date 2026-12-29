@@ -71,7 +71,7 @@ final class DeploymentSchedule implements RestartCheckpoint {
   private synchronized void check(DeploymentInterval interval) {
     // A cancelled callback can still be awaiting this monitor after disable and re-enable.
     if (current.filter(active -> active == interval).isPresent()) {
-      launcher.board().ifPresent(deployment::requestManaged);
+      launcher.board().ifPresent(id -> deployment.requestManaged(id, false));
     }
   }
 

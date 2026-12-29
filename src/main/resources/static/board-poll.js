@@ -8,7 +8,7 @@ import { setupTicketSelection } from "./board-selection.js";
 import { setupTicketFilter } from "./board-filter.js";
 import { setupTicketTooltips, removeTicketTooltip } from "./board-tooltip.js";
 import { investigationColumn } from "./investigation-visibility.js";
-import { boardNotifications } from "./notification-events.js";
+import { boardNotifications, deploymentNotifications } from "./notification-events.js";
 import { setupSounds } from "./notification-sounds.js";
 import { watchView } from "./live-view.js";
 import {
@@ -24,7 +24,9 @@ const applyTicketFilter = setupTicketFilter(board, setupTicketSelection(board));
 setupBoardActions(board, mutate);
 const column = investigationColumn(board);
 column.render(board);
-const notifyChanges = boardNotifications(board, setupSounds());
+const notify = setupSounds();
+const notifyChanges = boardNotifications(board, notify);
+const deployments = deploymentNotifications(board, notify);
 const warning = document.getElementById("board-poll-warning");
 const warningMessage = warning.textContent.trim();
 const relativeTime = new Intl.RelativeTimeFormat("en");
@@ -53,6 +55,7 @@ board.addEventListener("click", async event => {
     });
     if (!response.ok) throw new Error();
     const result = await response.json();
+    deployments.requested(result);
     status.textContent = result.message;
     progress.hidden = !result.running;
     button.disabled = !result.available;
@@ -169,6 +172,7 @@ async function updateBoard(html, current, sourceInstance, explicit = false) {
   column.render(next);
   announceActivity(board, next);
   notifyChanges(next);
+  deployments.update(next);
   board.querySelector("#ticket-load-error")?.remove();
   for (const selector of regions) {
     const current = board.querySelector(selector);

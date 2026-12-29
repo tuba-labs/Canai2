@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.deployment.BoardDeployment.Result;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.runtime.CanaiRuntimeDirectory;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
@@ -105,7 +106,7 @@ class BoardDeploymentTest {
     assertThat(runner.run(board, plan, clock, DeploymentTrigger.MANUAL)).isEmpty();
     verifyNoInteractions(git, command);
     assertThat(runner.run(board, manual, clock, DeploymentTrigger.MANUAL))
-        .contains("Deployed test (aaaaaaaaaa.) at 2026-12-01 10:00:00 UTC");
+        .contains(new Result("Deployed test (aaaaaaaaaa.) at 2026-12-01 10:00:00 UTC", true));
     runner.run(board, manual, clock, DeploymentTrigger.MANUAL);
     tip = later;
     runner.run(board, manual, clock, DeploymentTrigger.MANUAL);
@@ -125,7 +126,7 @@ class BoardDeploymentTest {
     runner.run(board, combined, clock, DeploymentTrigger.merged("test", first));
     assertThat(saved().revision().commit()).isEqualTo(first);
     assertThat(runner.run(board, combined, clock, DeploymentTrigger.MANUAL))
-        .contains("No new tickets merged since the last deployment.");
+        .contains(new Result("No new tickets merged since the last deployment.", true));
     runner.run(board, combined, clock, DeploymentTrigger.CRON);
     verify(command, times(2)).run(eq(board), any(), any(), any(), any());
     tip = later;
@@ -144,7 +145,8 @@ class BoardDeploymentTest {
       now = now.plusSeconds(600);
       return null;
     }).when(command).run(eq(board), eq(plan), eq(pinned), any(), any());
-    assertThat(check()).contains("Deployed test (aaaaaaaaaa.) at 2026-12-01 10:10:00 UTC");
+    assertThat(check())
+        .contains(new Result("Deployed test (aaaaaaaaaa.) at 2026-12-01 10:10:00 UTC", true));
     assertThat(receipts().deployment(board, "test"))
         .contains(new DeploymentSuccessDbo(pinned, "2026-12-01T10:10:00Z"));
     assertThat(receipts().deployment(board, "other")).isEmpty();
@@ -170,7 +172,7 @@ class BoardDeploymentTest {
     verify(command).run(eq(board), any(), any(), any(), any());
     doThrow(new DeploymentFailure("Deployment exited with status 17.")).doNothing()
         .when(command).run(eq(board), any(), any(), any(), any());
-    check();
+    assertThat(check().orElseThrow().successful()).isFalse();
     assertThat(saved()).isEqualTo(baseline);
     final DeploymentProblemDbo problem = logs.latestFailure(board).orElseThrow();
     assertThat(problem.reason()).contains("17");
@@ -189,7 +191,7 @@ class BoardDeploymentTest {
     return new ManualTestHookSuccesses(boards, yaml, event -> {});
   }
 
-  private Optional<String> check() {
+  private Optional<Result> check() {
     return new BoardDeployment(boards, createHookSettings(boards), settings, git, checkout,
         receipts(), command, logs).run(board, plan, clock, DeploymentTrigger.CRON);
   }

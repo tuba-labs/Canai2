@@ -2052,7 +2052,7 @@ class BoardSettingsControllerTest {
     final UUID id = UUID.randomUUID();
     final MvcResult page = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
     assertThat(page.getResponse().getContentAsString()).contains("<h1>Notifications</h1>")
-        .doesNotContain("publishBlog", "Blog publishing is off");
+        .doesNotContain("publishBlog", "Blog publishing is off", "board-sounds");
     assertDestinationSaves(page.getResponse().getContentAsString(), "Save destination");
     mvc.perform(post(path).param("destination", id.toString()).param("choice", "SAVE"))
         .andExpect(status().isForbidden());
@@ -2077,6 +2077,10 @@ class BoardSettingsControllerTest {
     final String html = mvc.perform(get(boardPath).param("edit", id.toString()))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     assertDestinationSaves(html, "Save board override");
+    assertThat(html).contains("id=\"board-sounds\"", "data-board=\"team\"", "id=\"mute-board\"",
+        "id=\"investigation_answer\"", "id=\"ticket_goes_need_input\"",
+        "id=\"ticket_goes_manual_test\"", "id=\"deploy_now\"", "src=\"/board-sounds.js\"")
+        .doesNotContain("id=\"whip\"");
     assertThat(html).contains("Public news", "Inherited app default",
             "Send test", "Blog publishing is off.", "Private alerts still work.")
         .doesNotContain("hidden-route", "hidden-credential", "name=\"action\"");
