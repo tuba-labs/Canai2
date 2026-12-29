@@ -7,6 +7,21 @@ proposal: !<create>
   - "Notifications"
   content: "Send the first Matrix notification for a blog article as one complete\
     \ message containing the public report and article link."
+publication:
+  revision: ""
+  result:
+    memoryId: "a661452e-530b-34cf-8bd2-0aa57180de3c.md"
+    isFact: true
+    category:
+    - "Notifications"
+    memorySummary: "Keep the initial Matrix blog announcement in one message."
+    memory: "Send the first Matrix notification for a blog article as one complete\
+      \ message containing the public report and article link."
+    entryId: "d80d08df-967a-3ebd-99a0-37b3bfdc1063"
+    forceFact: false
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-29T22:57:49.900666200Z"
 origin:
   ticketId: "CA-261227-HB5SY9"
   exchange: "194a67ce-b725-47f0-998f-36fac64dc76d"

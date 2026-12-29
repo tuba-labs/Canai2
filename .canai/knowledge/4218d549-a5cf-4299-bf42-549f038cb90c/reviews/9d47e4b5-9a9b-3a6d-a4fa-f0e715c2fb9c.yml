@@ -7,6 +7,21 @@ proposal: !<create>
   - "Notifications"
   content: "The whip sound stays the same across all boards. Per-board notification\
     \ sound overrides and muting leave it unchanged."
+publication:
+  revision: ""
+  result:
+    memoryId: "6be54114-3509-3864-ac00-ef17e6acd6ad.md"
+    isFact: true
+    category:
+    - "Notifications"
+    memorySummary: "Keep whip playback independent of board notification preferences."
+    memory: "The whip sound stays the same across all boards. Per-board notification\
+      \ sound overrides and muting leave it unchanged."
+    entryId: "0bf15d47-876d-3b3b-be85-d219ea2cab58"
+    forceFact: false
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-29T22:57:49.922716200Z"
 origin:
   ticketId: "CA-261229-JRLFPK"
   exchange: "4218d549-a5cf-4299-bf42-549f038cb90c"

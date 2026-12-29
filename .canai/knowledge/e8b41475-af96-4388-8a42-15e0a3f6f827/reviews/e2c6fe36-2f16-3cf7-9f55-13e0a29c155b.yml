@@ -7,6 +7,21 @@ proposal: !<create>
   - "Investigations and interviews"
   content: "Anyone with board access, including remote users, can allow or decline\
     \ a single shell command in investigation chat. The first valid decision wins."
+publication:
+  revision: ""
+  result:
+    memoryId: "22439287-cc73-3a37-ab43-7518da32fe4b.md"
+    isFact: true
+    category:
+    - "Investigations and interviews"
+    memorySummary: "Remote board users can decide one-time investigation commands."
+    memory: "Anyone with board access, including remote users, can allow or decline\
+      \ a single shell command in investigation chat. The first valid decision wins."
+    entryId: "3689ceaf-a237-316b-b746-bcc361e168c5"
+    forceFact: false
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-29T22:57:49.821913700Z"
 origin:
   ticketId: "CA-261227-A7NWVZ"
   exchange: "e8b41475-af96-4388-8a42-15e0a3f6f827"

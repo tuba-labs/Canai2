@@ -6,6 +6,20 @@ proposal: !<create>
   categories:
   - "Knowledge and skills"
   content: "In Knowledge, a fact’s summary is read-only."
+publication:
+  revision: ""
+  result:
+    memoryId: "3179cd4f-483e-36ce-abc3-d9ff13160690.md"
+    isFact: true
+    category:
+    - "Knowledge and skills"
+    memorySummary: "Keep fact summaries read-only in Knowledge."
+    memory: "In Knowledge, a fact’s summary is read-only."
+    entryId: "22b03140-3de0-3413-b689-c698aa23f782"
+    forceFact: false
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-29T22:57:49.859974Z"
 origin:
   ticketId: "CA-261227-7C32W7"
   exchange: "8c67961d-abb6-4737-9bc3-277e57c21890"

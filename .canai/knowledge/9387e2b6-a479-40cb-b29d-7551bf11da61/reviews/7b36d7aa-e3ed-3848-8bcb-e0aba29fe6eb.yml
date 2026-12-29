@@ -7,6 +7,21 @@ proposal: !<create>
   - "Workflow"
   content: "When Quick register text exceeds 80 characters, use the first 80 as the\
     \ title and copy the entire entry into the ticket body."
+publication:
+  revision: ""
+  result:
+    memoryId: "e54dde13-a23b-333a-9ec6-206511645aca.md"
+    isFact: true
+    category:
+    - "Workflow"
+    memorySummary: "Preserve long Quick register entries in the ticket body"
+    memory: "When Quick register text exceeds 80 characters, use the first 80 as the\
+      \ title and copy the entire entry into the ticket body."
+    entryId: "1c0881a0-b28e-32c0-b339-04ab196b7a25"
+    forceFact: false
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-29T22:57:49.981872200Z"
 origin:
   ticketId: "CA-261229-554GLB"
   exchange: "9387e2b6-a479-40cb-b29d-7551bf11da61"

@@ -7,6 +7,21 @@ proposal: !<create>
   - "Workflow"
   content: "Each board can independently choose to run at most one implementation\
     \ at a time."
+publication:
+  revision: ""
+  result:
+    memoryId: "8a11032b-12c9-3dd7-bd70-6683f0b65428.md"
+    isFact: true
+    category:
+    - "Workflow"
+    memorySummary: "Per-board implementation concurrency"
+    memory: "Each board can independently choose to run at most one implementation\
+      \ at a time."
+    entryId: "a9198481-fd1e-362c-909e-657e9fd40eb3"
+    forceFact: false
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-29T22:57:49.962297400Z"
 origin:
   ticketId: "CA-261227-7A5D47"
   exchange: "2ccde28a-df95-4264-ae3e-b2ddc770f7eb"

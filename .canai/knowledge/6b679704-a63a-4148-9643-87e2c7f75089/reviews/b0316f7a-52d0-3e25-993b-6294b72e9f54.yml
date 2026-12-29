@@ -7,6 +7,21 @@ proposal: !<create>
   - "Usage and timing"
   content: "Calculate ticket statistics as of page load. Keep the figures unchanged\
     \ while viewing the ticket and refresh them when the page is reloaded."
+publication:
+  revision: ""
+  result:
+    memoryId: "ff177d25-1dfe-3e3d-a19d-eb5264cfcfb8.md"
+    isFact: true
+    category:
+    - "Usage and timing"
+    memorySummary: "Keep ticket statistics fixed while the ticket page is open."
+    memory: "Calculate ticket statistics as of page load. Keep the figures unchanged\
+      \ while viewing the ticket and refresh them when the page is reloaded."
+    entryId: "3ac8e19f-70f7-3bc8-bb8e-d201a1f1ea86"
+    forceFact: false
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-29T22:57:49.943268300Z"
 origin:
   ticketId: "CA-261229-9FUTZE"
   exchange: "6b679704-a63a-4148-9643-87e2c7f75089"

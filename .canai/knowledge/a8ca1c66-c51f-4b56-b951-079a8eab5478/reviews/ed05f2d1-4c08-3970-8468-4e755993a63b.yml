@@ -8,6 +8,22 @@ proposal: !<create>
   content: "Shorten summaries includes approved Product knowledge and Lessons. Entries\
     \ with Force fact enabled are excluded from generation and application in every\
     \ scope."
+publication:
+  revision: ""
+  result:
+    memoryId: "84e66049-6204-37a4-a6f2-14bf6ed2c520.md"
+    isFact: true
+    category:
+    - "Knowledge and skills"
+    memorySummary: "Eligibility for shortening Knowledge summaries"
+    memory: "Shorten summaries includes approved Product knowledge and Lessons. Entries\
+      \ with Force fact enabled are excluded from generation and application in every\
+      \ scope."
+    entryId: "e3a14f71-9716-3a0c-bd1f-e4457db23967"
+    forceFact: false
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-29T22:57:49.840940800Z"
 origin:
   ticketId: "CA-261227-W7LHSM"
   exchange: "a8ca1c66-c51f-4b56-b951-079a8eab5478"

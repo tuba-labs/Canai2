@@ -7,6 +7,22 @@ proposal: !<create>
   - "Maintenance and YOLO"
   content: "Windows YOLO tickets and investigations offer Leave work open alongside\
     \ execution authorization. It starts unchecked for every attempt, including retries."
+publication:
+  revision: ""
+  result:
+    memoryId: "a233434f-4e29-3a5d-b01b-ce249afb6f80.md"
+    isFact: true
+    category:
+    - "Maintenance and YOLO"
+    memorySummary: "Windows YOLO cleanup exceptions apply to one execution"
+    memory: "Windows YOLO tickets and investigations offer Leave work open alongside\
+      \ execution authorization. It starts unchecked for every attempt, including\
+      \ retries."
+    entryId: "6515ba3c-f261-3f1e-b8e1-eb3052aa9dc4"
+    forceFact: false
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-29T22:57:49.878605600Z"
 origin:
   ticketId: "CA-261229-EB2S7B"
   exchange: "de394f08-39c5-40fc-a667-a018481f54af"
