@@ -14,6 +14,7 @@
     <div th:replace="~{fragments/board-settings-nav :: navigation('notifications')}"></div>
     <div class="settings-pane" data-settings-panel="notifications">
       <th:block th:if="${board != null}">
+        <section th:replace="~{fragments/sounds :: board}"></section>
         <section th:replace="~{fragments/publishing :: blog}"></section>
       </th:block>
       <p class="board-form-error" role="alert"

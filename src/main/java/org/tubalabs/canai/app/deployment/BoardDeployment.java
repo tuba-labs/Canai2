@@ -41,7 +41,10 @@ final class BoardDeployment {
   private final DeploymentCommand command;
   private final DeploymentLogs logs;
 
-  Optional<String> run(BoardBaseDbo board, DeploymentSettingsDbo plan, Clock clock,
+  record Result(String message, boolean successful) {
+  }
+
+  Optional<Result> run(BoardBaseDbo board, DeploymentSettingsDbo plan, Clock clock,
       DeploymentTrigger trigger) {
     Optional<Path> output = Optional.empty();
     try {
@@ -66,7 +69,8 @@ final class BoardDeployment {
       if (trigger.onlyNew(plan)) {
         final Optional<DeploymentSuccessDbo> previous = successes.deployment(board, branch);
         if (previous.isPresent() && !changed(source, previous.orElseThrow().revision(), tip)) {
-          return trigger.manual() ? Optional.of("No new tickets merged since the last deployment.")
+          return trigger.manual()
+              ? Optional.of(new Result("No new tickets merged since the last deployment.", true))
               : Optional.empty();
         }
       }
@@ -79,8 +83,8 @@ final class BoardDeployment {
         command.run(board, plan, revision, build.path(), file);
         final Instant completedAt = clock.instant();
         successes.deployed(board, new DeploymentSuccessDbo(revision, completedAt.toString()));
-        return Optional.of("Deployed " + branch + " (" + tip.substring(0, 10) + ".) at "
-            + TIME.format(completedAt));
+        return Optional.of(new Result("Deployed " + branch + " (" + tip.substring(0, 10)
+            + ".) at " + TIME.format(completedAt), true));
       }
     } catch (final InterruptedException e) {
       logs.failed(board, clock.instant(), "Deployment interrupted.", output);
@@ -91,7 +95,7 @@ final class BoardDeployment {
       logs.failed(board, clock.instant(), reason, output);
       log.warn("Deployment failed for {}. {}", board.id(), reason, e);
     }
-    return Optional.of("Deployment failed. See Problems for details.");
+    return Optional.of(new Result("Deployment failed. See Problems for details.", false));
   }
 
   private boolean changed(Path source, ManualTestHookSuccessDbo previous, String tip) {

@@ -1,10 +1,58 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { boardNotifications, conversationNotifications } from "../../main/resources/static/notification-events.js";
+import {
+  boardNotifications, conversationNotifications, deploymentNotifications
+} from "../../main/resources/static/notification-events.js";
 
 const answer = "investigation_answer";
 const input = "ticket_goes_need_input";
 const manual = "ticket_goes_manual_test";
+
+function deployment(dataset) {
+  return {
+    dataset: { boardId: "a" },
+    querySelector: selector => selector === ".lanes" || { dataset }
+  };
+}
+
+test("Deploy now is silent on load, then announces distinct completions even between polls", () => {
+  const events = [];
+  const first = deployment({ manualCompletion: "first" });
+  const { update, requested } = deploymentNotifications(first, (...event) => events.push(event));
+  requested({ running: true });
+  update(first);
+  update(deployment({}));
+  update(first);
+  assert.deepEqual(events, []);
+  update(deployment({ manualCompletion: "second" }));
+  update(deployment({ manualCompletion: "second" }));
+  update(deployment({ manualCompletion: "third" }));
+  assert.deepEqual(events, [["a", "deploy_now", "deployment", "second"],
+    ["a", "deploy_now", "deployment", "third"]]);
+});
+
+test("a managed replacement needs a manual request and a confirmed new owner", () => {
+  const events = [];
+  const old = deployment({ confirmedOwner: "old" });
+  const next = deployment({ confirmedOwner: "next" });
+  const notify = (...event) => events.push(event);
+  const first = deploymentNotifications(old, notify);
+  const second = deploymentNotifications(deployment({ replacingOwner: "old" }), notify);
+  const scheduled = deploymentNotifications(old, notify);
+  scheduled.update(deployment({}));
+  scheduled.update(next);
+  scheduled.requested({ running: true, managedOwner: "next" });
+  scheduled.update(next);
+  scheduled.update(deployment({ confirmedOwner: "unrelated" }));
+  first.requested({ running: true, managedOwner: "old" });
+  first.update(deployment({}));
+  assert.deepEqual(events, []);
+  for (const tab of [first, second]) {
+    tab.update(next);
+    tab.update(next);
+  }
+  assert.deepEqual(events, Array(2).fill(["a", "deploy_now", "deployment", "next"]));
+});
 
 function board({ tickets = [], chats = [], archived = [], error, missing } = {}) {
   return {

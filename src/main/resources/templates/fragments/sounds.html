@@ -9,26 +9,59 @@
       <input type="checkbox" name="enabled" aria-describedby="sounds-note">
     </label>
     <p class="settings-note" id="sounds-note">
-      Applies to all boards in this browser. Enabling sounds plays a preview in this tab.
+      These defaults apply to all boards in this browser. Enabling sounds plays a preview.
       Keep a board open for ticket alerts, or an investigation open for its answers.
+      <a th:href="@{/r/{id}/settings/notifications#board-sounds(id=${board.id})}">Customize sounds for this board</a>
     </p>
   </fieldset>
   <fieldset aria-label="Events">
-    <div th:replace="~{fragments/sounds :: event('investigation_answer', 'Investigation answer')}"></div>
-    <div th:replace="~{fragments/sounds :: event('ticket_goes_need_input', 'Needs input')}"></div>
-    <div th:replace="~{fragments/sounds :: event('ticket_goes_manual_test', 'Ready for RC')}"></div>
+    <th:block th:replace="~{fragments/sounds :: events(false)}"></th:block>
   </fieldset>
   <p class="settings-note field-error" role="status"></p>
   <form method="dialog">
     <button class="secondary-action">Done</button>
   </form>
 </dialog>
+<section th:fragment="board" class="settings-group" id="board-sounds"
+         aria-labelledby="board-sounds-heading" th:data-board="${board.id}">
+  <h2 id="board-sounds-heading">Notification sounds</h2>
+  <p data-search-description class="settings-note">
+    Changes save automatically for this board in this browser. Choose a tone or use an MP3 or WAV
+    up to 5 seconds and 256 KiB. Select Default to restore the original sound.
+  </p>
+  <div class="settings-row">
+    <span class="settings-label">Board notifications</span>
+    <div class="settings-control">
+      <label class="settings-toggle">
+        <input type="checkbox" id="mute-board" autocomplete="off"> Mute all notification sounds
+      </label>
+      <p class="settings-note" id="sound-scope" role="status"></p>
+    </div>
+  </div>
+  <th:block th:replace="~{fragments/sounds :: events(true)}"></th:block>
+  <script type="module" th:src="@{/board-sounds.js}"></script>
+</section>
+<th:block th:fragment="events(customize)">
+  <div th:replace="~{fragments/sounds :: event('investigation_answer', 'Investigation answer')}"></div>
+  <div th:replace="~{fragments/sounds :: event('ticket_goes_need_input', 'Needs input')}"></div>
+  <div th:replace="~{fragments/sounds :: event('ticket_goes_manual_test', 'Ready for RC')}"></div>
+  <div th:replace="~{fragments/sounds :: event('deploy_now', 'Deploy now finished')}"></div>
+</th:block>
 <div th:fragment="event(type, label)" class="settings-row">
   <label class="settings-label" th:for="${type}" th:text="${label}"></label>
-  <span class="sound-controls">
+  <span class="sound-controls" th:unless="${customize}">
     <input type="checkbox" th:id="${type}" th:name="${type}">
     <button type="button" th:attr="data-preview=${type},aria-label=|Preview ${label}|">Preview</button>
   </span>
+  <div class="settings-control board-sound" th:if="${customize}">
+    <select autocomplete="off" th:id="${type}" aria-describedby="sound-scope"></select>
+    <button type="button" class="secondary-action" data-preview
+            th:aria-label="|Preview ${label}|">Preview</button>
+    <button type="button" class="secondary-action" data-choose
+            th:aria-label="|Choose a sound file for ${label}|">Choose file…</button>
+    <input type="file" accept=".mp3,.wav" hidden th:aria-label="|Sound file for ${label}|">
+    <p class="settings-note" hidden></p>
+  </div>
 </div>
 </body>
 </html>

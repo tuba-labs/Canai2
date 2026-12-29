@@ -2,7 +2,9 @@ package org.tubalabs.canai.app.deployment;
 
 import java.io.IOException;
 import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.With;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
@@ -61,8 +63,9 @@ public class TestDeployment {
       if (commit.isEmpty() || !launcher.installed()) {
         return Optional.of(UNAVAILABLE);
       }
-      return last.or(() -> Optional.of(new Status(true,
-          "Deployed " + commit.orElseThrow().substring(0, 10) + ".")));
+      final Status current = last.orElseGet(() -> new Status(true,
+          "Deployed " + commit.orElseThrow().substring(0, 10) + "."));
+      return Optional.of(current.withManagedOwner(Optional.of(admission.status().instance())));
     } catch (final IOException e) {
       return Optional.of(UNAVAILABLE);
     }
@@ -92,14 +95,14 @@ public class TestDeployment {
         final Status current = application.orElseThrow();
         return current.available() ? applications.deploy(board) : current;
       }
-      return requestManaged(id);
+      return requestManaged(id, true);
     } catch (final IOException e) {
       log.warn("Cannot read deployment settings for {}", id, e);
       return new Status(true, "Could not read board settings.");
     }
   }
 
-  synchronized Status requestManaged(String id) {
+  synchronized Status requestManaged(String id, boolean manual) {
     if (launcher.board().filter(id::equals).isEmpty()) {
       return UNAVAILABLE;
     }
@@ -120,9 +123,11 @@ public class TestDeployment {
           .orElse(UNAVAILABLE).available()) {
         return UNAVAILABLE;
       }
-      last = Optional.of(BUSY);
-      launcher.start().whenComplete(this::finished);
-      return Status.inProgress("Deployment requested. Checking the testing branch…");
+      final Status pending = manual
+          ? BUSY.withManagedOwner(Optional.of(admission.status().instance())) : BUSY;
+      last = Optional.of(pending);
+      launcher.start().whenComplete((exit, failure) -> finished(exit, failure, manual));
+      return pending.withMessage("Deployment requested. Checking the testing branch…");
     } catch (final IOException | RuntimeException e) {
       log.warn("Could not start test deployment", e);
       last = Optional.of(FAILED);
@@ -130,22 +135,28 @@ public class TestDeployment {
     }
   }
 
-  private synchronized void finished(Integer exit, Throwable failure) {
+  private synchronized void finished(Integer exit, Throwable failure, boolean manual) {
     // A successful replacement reports its own confirmed revision from running.json.
     last = Optional.of(failure != null ? FAILED : switch (exit) {
-      case 0 -> new Status(true, "Application is up to date.");
+      case 0 -> BUSY.finished("Application is up to date.", manual);
       case 2 -> new Status(true, "Another deployment was already underway.");
       default -> FAILED;
     });
   }
 
-  public record Status(boolean available, boolean running, String message) {
+  public record Status(boolean available, boolean running, @With String message,
+                       @With Optional<UUID> manualCompletion, @With Optional<UUID> managedOwner) {
     Status(boolean available, String message) {
-      this(available, false, message);
+      this(available, false, message, Optional.empty(), Optional.empty());
     }
 
     static Status inProgress(String message) {
-      return new Status(false, true, message);
+      return new Status(false, true, message, Optional.empty(), Optional.empty());
+    }
+
+    Status finished(String text, boolean notify) {
+      return new Status(true, false, text, notify ? Optional.of(UUID.randomUUID())
+          : manualCompletion, Optional.empty());
     }
   }
 }

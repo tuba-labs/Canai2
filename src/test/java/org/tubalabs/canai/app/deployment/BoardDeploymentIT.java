@@ -100,8 +100,11 @@ class BoardDeploymentIT {
       final DeploymentSettingsDbo manual = plan.toBuilder().mode(Mode.OFF).build();
       hooks.save(board, new BoardHookSettingsDbo(Map.of(), manual));
       final Clock clock = Clock.fixed(Instant.parse("2026-12-01T10:15:42.123Z"), ZoneOffset.UTC);
-      assertThat(deploy.run(board, manual, clock, DeploymentTrigger.MANUAL))
-          .contains("Deployed test (" + latest.substring(0, 10) + ".) at 2026-12-01 10:15:42 UTC");
+      final BoardDeployment.Result result =
+          deploy.run(board, manual, clock, DeploymentTrigger.MANUAL).orElseThrow();
+      assertThat(result.successful()).isTrue();
+      assertThat(result.message()).isEqualTo(
+          "Deployed test (" + latest.substring(0, 10) + ".) at 2026-12-01 10:15:42 UTC");
       try (final Stream<Path> outputs = Files.list(runtime.runs().resolve("demo/deployments"))) {
         assertThat(outputs.toList()).hasSize(3);
       }

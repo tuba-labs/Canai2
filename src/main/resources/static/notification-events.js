@@ -18,6 +18,34 @@ export function conversationNotifications(board, chat, notify, answerCount) {
   };
 }
 
+// A managed Deploy now can replace Canai before the launcher returns. Wait for
+// the new owner to confirm its running revision, even across a reconnect.
+export function deploymentNotifications(board, notify) {
+  let replacing;
+  let initial = true;
+  const observed = new Set();
+  function update(root) {
+    if (!root.querySelector(".lanes")) return;
+    const status = root.querySelector("#deployment-status")?.dataset;
+    const { manualCompletion, replacingOwner, confirmedOwner } = status ?? {};
+    const handover = replacing && confirmedOwner && replacing !== confirmedOwner;
+    const completion = handover ? confirmedOwner : manualCompletion;
+    if (replacingOwner || confirmedOwner) replacing = replacingOwner;
+    if (completion && !observed.has(completion)) {
+      observed.add(completion);
+      if (!initial) notify(board.dataset.boardId, "deploy_now", "deployment", completion);
+    }
+    initial = false;
+  }
+  update(board);
+  return {
+    update,
+    requested(result) {
+      if (result.running && result.managedOwner) replacing = result.managedOwner;
+    }
+  };
+}
+
 export function boardNotifications(board, notify) {
   const id = board.dataset.boardId;
   const counts = new Map();

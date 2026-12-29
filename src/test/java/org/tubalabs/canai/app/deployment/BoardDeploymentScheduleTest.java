@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Queue;
+import java.util.UUID;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.deployment.BoardDeployment.Result;
 import org.tubalabs.canai.app.restart.RestartAdmission;
 import org.tubalabs.canai.app.settings.BoardDeploymentChanged;
 import org.tubalabs.canai.app.settings.BoardHookSettings;
@@ -99,7 +101,7 @@ class BoardDeploymentScheduleTest {
     final DeploymentLauncher launcher = mock(DeploymentLauncher.class);
     final TestDeployment action = new TestDeployment(schedule, launcher, boards, settings, admission);
     when(deployment.run(board, manual, clock, DeploymentTrigger.MANUAL))
-        .thenReturn(Optional.of("Deployed qa."));
+        .thenReturn(Optional.of(new Result("Deployed qa.", true)));
     schedule.open();
     assertThat(callbacks).isEmpty();
     assertThat(action.display(board, Optional.empty()).orElseThrow().available()).isFalse();
@@ -120,6 +122,35 @@ class BoardDeploymentScheduleTest {
     assertThat(schedule.display(board, branch)).isEmpty();
     assertThat(schedule.deploy(board).available()).isFalse();
     assertThat(work).isEmpty();
+  }
+
+  @Test
+  void onlySuccessfulManualChecksAdvanceTheCompletionEvenOnTheSameRevision() {
+    final Optional<String> branch = Optional.of("qa");
+    final Result completed = new Result("Same revision", true);
+    when(deployment.run(board, interval, clock, DeploymentTrigger.MANUAL))
+        .thenReturn(Optional.of(completed))
+        .thenReturn(Optional.of(new Result("Failed", false)))
+        .thenReturn(Optional.of(completed));
+    when(deployment.run(board, interval, clock, DeploymentTrigger.CRON))
+        .thenReturn(Optional.of(completed));
+    schedule.open();
+    assertThat(schedule.deploy(board).manualCompletion()).isEmpty();
+    assertThat(schedule.display(board, branch).orElseThrow().manualCompletion()).isEmpty();
+    work.remove().run();
+    final UUID first = schedule.display(board, branch).orElseThrow().manualCompletion()
+        .orElseThrow();
+    minute();
+    assertThat(schedule.display(board, branch).orElseThrow().manualCompletion()).contains(first);
+    work.remove().run();
+    assertThat(schedule.display(board, branch).orElseThrow().manualCompletion()).contains(first);
+    schedule.deploy(board);
+    work.remove().run();
+    assertThat(schedule.display(board, branch).orElseThrow().manualCompletion()).contains(first);
+    schedule.deploy(board);
+    work.remove().run();
+    assertThat(schedule.display(board, branch).orElseThrow().manualCompletion().orElseThrow())
+        .isNotEqualTo(first);
   }
 
   @Test

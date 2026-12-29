@@ -171,6 +171,9 @@
       </details>
     </div>
     <span id="deployment-status" role="status" th:if="${deployment != null}"
+          th:attr="data-manual-completion=${deployment.manualCompletion.orElse(null)},
+                   data-replacing-owner=${deployment.running ? deployment.managedOwner.orElse(null) : null},
+                   data-confirmed-owner=${deployment.running ? null : deployment.managedOwner.orElse(null)}"
           th:text="${deployment.message}"></span>
   </div>
   <p class="empty" th:if="${#lists.isEmpty(tickets)}">No tickets</p>

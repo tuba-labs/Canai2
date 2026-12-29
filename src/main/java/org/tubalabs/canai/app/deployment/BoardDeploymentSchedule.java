@@ -22,6 +22,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
 import org.tubalabs.canai.app.board.registration.BoardBaseService;
+import org.tubalabs.canai.app.deployment.BoardDeployment.Result;
 import org.tubalabs.canai.app.deployment.TestDeployment.Status;
 import org.tubalabs.canai.app.restart.AdmissionOpened;
 import org.tubalabs.canai.app.restart.RestartAdmission;
@@ -46,7 +47,7 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
   private final Map<String, Check> checks = new HashMap<>();
   private final Map<String, Instant> busyUntil = new HashMap<>();
   private final Map<BoardBaseDbo, DeploymentSettingsDbo> commands = new HashMap<>();
-  private final Map<BoardBaseDbo, String> messages = new HashMap<>();
+  private final Map<BoardBaseDbo, Status> results = new HashMap<>();
   private final Map<BoardBaseDbo, String> shortcuts = new HashMap<>();
   private final Set<BoardBaseDbo> hiddenActions = new HashSet<>();
   private final Map<BoardBaseDbo, DeploymentTrigger> pendingMerges = new HashMap<>();
@@ -98,9 +99,9 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
       }
       if (settings.command().isEmpty()) {
         commands.remove(board);
-        messages.remove(board);
+        results.remove(board);
       } else if (!settings.equals(commands.put(board, settings))) {
-        messages.remove(board);
+        results.remove(board);
       }
       if (current != null && current.cadence().settings().equals(settings)) {
         return;
@@ -159,8 +160,10 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
   }
 
   synchronized Optional<Status> display(BoardBaseDbo board, Optional<String> branch) {
+    final Status latest = results.getOrDefault(board, new Status(true, ""));
     if (busy(board.id())) {
-      return Optional.of(Status.inProgress("Deployment in progress."));
+      return Optional.of(Status.inProgress("Deployment in progress.")
+          .withManualCompletion(latest.manualCompletion()));
     }
     if (!commands.containsKey(board)) {
       return Optional.empty();
@@ -168,7 +171,7 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
     if (branch.isEmpty()) {
       return Optional.of(new Status(false, "Set a testing branch in General."));
     }
-    return Optional.of(new Status(true, messages.getOrDefault(board, "")));
+    return Optional.of(latest);
   }
 
   synchronized Status deploy(BoardBaseDbo board) {
@@ -201,17 +204,17 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
     try {
       workers.execute(() -> {
         try (permit) {
-          Optional<String> message = Optional.empty();
+          Optional<Result> result = Optional.empty();
           try {
-            message = deployment.run(board, plan, clock, trigger);
+            result = deployment.run(board, plan, clock, trigger);
           } finally {
-            finished(board, plan, message);
+            finished(board, plan, trigger, result);
           }
         }
       });
       return Status.inProgress("Deployment in progress.");
     } catch (final RuntimeException e) {
-      finished(board, plan, Optional.empty());
+      finished(board, plan, trigger, Optional.empty());
       permit.close();
       log.warn("Cannot submit deployment for {}", id, e);
       return new Status(true, "Could not start deployment.");
@@ -219,11 +222,14 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
   }
 
   private synchronized void finished(BoardBaseDbo board, DeploymentSettingsDbo plan,
-      Optional<String> message) {
+      DeploymentTrigger trigger, Optional<Result> result) {
     busyUntil.put(board.id(), clock.instant());
     final DeploymentTrigger pending = pendingMerges.remove(board);
-    if (plan.equals(commands.get(board))) {
-      message.ifPresent(text -> messages.put(board, text));
+    if (plan.equals(commands.get(board)) && result.isPresent()) {
+      final Result outcome = result.orElseThrow();
+      final Status previous = results.getOrDefault(board, new Status(true, ""));
+      results.put(board, previous.finished(outcome.message(),
+          trigger.manual() && outcome.successful()));
     }
     if (pending != null) {
       merged(board, pending);
@@ -238,7 +244,7 @@ final class BoardDeploymentSchedule implements RestartCheckpoint {
     busyUntil.clear();
     commands.clear();
     pendingMerges.clear();
-    messages.clear();
+    results.clear();
     hiddenActions.clear();
     shortcuts.clear();
   }

@@ -3299,6 +3299,19 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
   border-top: 1px solid var(--line);
 }
 .notification-settings .settings-control { width: min(100%, 34rem); }
+.board-sound {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: .35rem .5rem;
+  align-items: center;
+}
+.board-sound select { min-width: 0; text-overflow: ellipsis; }
+.board-sound .settings-note { grid-column: 1 / -1; margin: 0; }
+.board-sound button:disabled { opacity: .6; cursor: default; }
+@media (max-width: 60rem) {
+  .board-sound { grid-template-columns: auto minmax(0, 1fr); justify-items: start; }
+  .board-sound select { grid-column: 1 / -1; }
+}
 .notification-settings .board-heading h2 { margin: 0; }
 .notification-settings .settings-group .board-heading { margin-bottom: .25rem; }
 .notification-settings .settings-group > .settings-note { margin-bottom: .4rem; }

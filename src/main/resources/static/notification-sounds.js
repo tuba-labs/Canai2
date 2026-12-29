@@ -1,20 +1,14 @@
 import { disableFor } from "./button-state.js";
 import { soundPlayer } from "./notification-audio.js";
+import { notificationTone, preferences, settings, tones } from "./sound-preferences.js";
 
-const preferences = "canai.sounds.preference.";
 const historyKey = "canai.sounds.history";
 const limit = 512;
-const types = ["investigation_answer", "ticket_goes_need_input", "ticket_goes_manual_test"];
+const types = Object.keys(tones);
 const unavailable = "Sounds unavailable. Allow browser storage and Web Locks on this site.";
 const blocked = "Could not play audio in this tab. Allow audio and try Preview.";
 
 class PlaybackError extends Error {}
-
-function settings(storage) {
-  const result = { enabled: storage.getItem(preferences + "enabled") === "true" };
-  for (const type of types) result[type] = storage.getItem(preferences + type) !== "false";
-  return result;
-}
 
 function historyEntries(storage) {
   const entries = JSON.parse(storage.getItem(historyKey) ?? "[]");
@@ -78,8 +72,8 @@ export function notificationSounds(browser, player, render) {
   async function preview(type) {
     if (!storage) return;
     try {
-      await player.prepare();
-      await player.play(type);
+      const buffer = await player.prepare(type);
+      await player.play(type, buffer);
       warning = "";
     } catch {
       warning = blocked;
@@ -104,23 +98,24 @@ export function notificationSounds(browser, player, render) {
   async function notify(board, type, subject, reference) {
     if (!storage) return;
     try {
-      const current = settings(storage);
-      if (!current.enabled || !current[type]) return;
+      const sound = notificationTone(storage, board, type);
+      if (!sound) return;
       const id = JSON.stringify([board, type, subject, reference]);
       // A late board refresh can skip audio setup entirely. The locked check
       // still decides who may play, including when a reservation is in flight.
       if (alreadyPlayed(storage, id)) return;
       // A blocked tab must not hold up another tab capable of playing audio.
+      let buffer;
       try {
-        await player.prepare();
+        buffer = await player.prepare(sound);
       } catch (cause) {
         if (alreadyPlayed(storage, id)) return;
         throw new PlaybackError(blocked, { cause });
       }
       const played = await locks.request(historyKey, () => {
-        const latest = settings(storage);
-        if (!latest.enabled || !latest[type]) return;
-        return playOnce(storage, id, () => player.play(type));
+        const latest = notificationTone(storage, board, type);
+        if (!latest || (latest !== sound && (!sound.audio || latest.audio !== sound.audio))) return;
+        return playOnce(storage, id, () => player.play(sound, buffer));
       });
       if (played && warning) {
         warning = "";

@@ -8,53 +8,93 @@ const chimes = {
 
 export function soundPlayer(AudioContext) {
   let context;
+  let deployment;
 
-  async function prepare() {
+  function audioContext() {
     if (!context || context.state === "closed") context = new AudioContext();
-    if (context.state === "running") return;
-    // Autoplay restrictions can leave resume() pending until a future gesture.
-    // Never schedule a sound on a suspended context.
+    return context;
+  }
+
+  async function decode(bytes) {
+    const clip = await audioContext().decodeAudioData(bytes);
+    if (!clip.duration || clip.duration > 5) throw new Error("Choose a clip up to 5 seconds.");
+    return clip;
+  }
+
+  async function load(sound, signal) {
+    if (sound === "deploy_now") {
+      if (!deployment) {
+        const response = await fetch(new URL("deploy-now.mp3", import.meta.url), { signal });
+        if (!response.ok) throw new Error("Deployment sound unavailable");
+        deployment = await decode(await response.arrayBuffer());
+      }
+      return deployment;
+    }
+    if (sound?.audio) {
+      const bytes = Uint8Array.from(atob(sound.audio), character => character.charCodeAt(0));
+      return decode(bytes.buffer);
+    }
+  }
+
+  async function prepare(sound) {
+    const audio = audioContext();
+    // Resume during the gesture. Bound both autoplay permission and decoding
+    // before competing with other tabs for the playback lock.
+    const controller = new AbortController();
     let timeout;
     try {
-      await Promise.race([context.resume(), new Promise((_, reject) => {
-        timeout = setTimeout(reject, 1500);
-      })]);
+      const ready = audio.state === "running" ? undefined : audio.resume();
+      const [, buffer] = await Promise.race([
+        Promise.all([ready, load(sound, controller.signal)]),
+        new Promise((_, reject) => {
+          timeout = setTimeout(() => { controller.abort(); reject(); }, 1500);
+        })
+      ]);
+      return buffer;
     } finally {
       clearTimeout(timeout);
     }
   }
 
-  function play(type) {
+  function chime(audio, notes, start) {
+    const oscillator = audio.createOscillator();
+    const volume = audio.createGain();
+    oscillator.connect(volume).connect(audio.destination);
+    notes.forEach((frequency, index) => {
+      const time = start + index * .15;
+      oscillator.frequency.setValueAtTime(frequency, time);
+      volume.gain.setValueAtTime(0, time);
+      volume.gain.linearRampToValueAtTime(.12, time + .008);
+      volume.gain.exponentialRampToValueAtTime(.0001, time + .14);
+    });
+    return oscillator;
+  }
+
+  function play(type, buffer) {
     return new Promise((resolve, reject) => {
       if (context.state !== "running") return reject();
       const audio = context;
-      const oscillator = audio.createOscillator();
-      const volume = audio.createGain();
-      oscillator.connect(volume).connect(audio.destination);
       const start = audio.currentTime;
-      const notes = chimes[type];
-      notes.forEach((frequency, index) => {
-        const time = start + index * .15;
-        oscillator.frequency.setValueAtTime(frequency, time);
-        volume.gain.setValueAtTime(0, time);
-        volume.gain.linearRampToValueAtTime(.12, time + .008);
-        volume.gain.exponentialRampToValueAtTime(.0001, time + .14);
-      });
+      const source = buffer ? audio.createBufferSource() : chime(audio, chimes[type], start);
+      if (buffer) {
+        source.buffer = buffer;
+        source.connect(audio.destination);
+      }
       function interrupted() {
         if (audio.state === "running") return;
-        oscillator.disconnect();
+        source.disconnect();
         audio.removeEventListener("statechange", interrupted);
         reject();
       }
-      oscillator.onended = () => {
+      source.onended = () => {
         audio.removeEventListener("statechange", interrupted);
         resolve();
       };
-      oscillator.start(start);
-      oscillator.stop(start + notes.length * .15);
+      source.start(start);
+      if (!buffer) source.stop(start + chimes[type].length * .15);
       audio.addEventListener("statechange", interrupted);
     });
   }
 
-  return { prepare, play };
+  return { prepare, play, decode };
 }
