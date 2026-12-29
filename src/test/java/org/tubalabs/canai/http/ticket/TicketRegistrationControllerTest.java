@@ -68,7 +68,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.validation.BeanPropertyBindingResult;
 import org.tubalabs.canai.app.board.activity.BoardActivity;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
@@ -176,7 +175,6 @@ import org.tubalabs.canai.http.markdown.MarkdownRenderer;
 import org.tubalabs.canai.integration.ai.AIEffort;
 import org.tubalabs.canai.integration.ai.AIModel;
 import org.tubalabs.canai.integration.ai.EngineChoice;
-import org.tubalabs.canai.integration.ai.HarnessRegistry;
 import org.tubalabs.canai.integration.ai.RunTiming;
 import org.tubalabs.canai.integration.ai.TokenCost;
 import org.tubalabs.canai.integration.ai.TokenUsage;
@@ -361,8 +359,7 @@ class TicketRegistrationControllerTest {
   @Test
   void quickRegistrationUsesOnlyTypeTitleAndBoardDefaults(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
-      @Autowired BoardSettingsManager settings, @Autowired HarnessRegistry harnesses)
-      throws Exception {
+      @Autowired BoardSettingsManager settings) throws Exception {
     registerBoard("quick", "Quick", true);
     final BoardBaseDbo board = boards.find("quick").orElseThrow();
     final String home = "/r/quick/";
@@ -379,21 +376,15 @@ class TicketRegistrationControllerTest {
         .andExpect(status().isOk()).andReturn();
     assertThat(page.getResponse().getContentAsString()).containsSubsequence("To do actions",
         "Create Ticket", "id=\"quick-register\"", "tickets/quick", "name=\"ticketType\"",
-        "value=\"MAINTENANCE\">Maintenance</option>", "name=\"title\"")
+        "value=\"MAINTENANCE\">Maintenance</option>", "name=\"title\"", "first 80 characters")
+        .doesNotContainPattern("id=\"quick-title\"[^>]*maxlength")
         .doesNotContain("value=\"YOLO\"");
     mvc.perform(post(path).param("title", "Title").param("ticketType", "IMPLEMENTATION"))
         .andExpect(status().isForbidden());
-    mvc.perform(withToken(post(path), page).param("title", " ")
-        .param("ticketType", "IMPLEMENTATION")).andExpect(status().isBadRequest())
-        .andExpect(content().string(containsString("Enter a title on one line.")));
-    final BoardSettingsDbo defaults = settings.loadTicketDefaults(board);
-    for (final String title : List.of("One\nTwo", "A".repeat(513))) {
-      final TicketRegistrationForm form = TicketRegistrationForm.newTicket(title,
-          "IMPLEMENTATION", defaults);
-      final BeanPropertyBindingResult errors = new BeanPropertyBindingResult(form, "form");
-      assertThat(form.draft(errors, harnesses, defaults.suggestedDesignEngine(),
-          defaults.suggestedImplementationEngine(), "", false)).isEmpty();
-      assertThat(errors.hasFieldErrors("title")).isTrue();
+    for (final String title : List.of(" ", "One\nTwo", "A".repeat(80) + "\nTwo")) {
+      mvc.perform(withToken(post(path), page).param("title", title)
+          .param("ticketType", "IMPLEMENTATION")).andExpect(status().isBadRequest())
+          .andExpect(content().string(containsString("Enter a title on one line.")));
     }
     mvc.perform(withToken(post(path), page).param("title", "Title")
         .param("ticketType", "RELEASE_CANDIDATE")).andExpect(status().isBadRequest());
@@ -419,6 +410,32 @@ class TicketRegistrationControllerTest {
     mvc.perform(withToken(post(path), page).param("title", "Stale")
         .param("ticketType", "IMPLEMENTATION")).andExpect(status().isConflict());
     assertThat(store.tickets().listActive()).hasSize(1);
+  }
+
+  @Test
+  void quickRegistrationCopiesOnlyLongEntriesToTheDescription(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager all,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    registerBoard("brief", "Brief", true);
+    final BoardBaseDbo board = boards.find("brief").orElseThrow();
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().quickRegister(true).build());
+    final TicketService tickets = all.forBoard(board).tickets();
+    final String path = "/r/brief/tickets/quick";
+    final String title = "A".repeat(79) + "🚀";
+    for (final String text : List.of(title, title + "!", title + " more detail".repeat(40) + " ")) {
+      final MvcResult saved = mvc.perform(withToken(multipart(path))
+          .param("title", text).param("ticketType", "IMPLEMENTATION")
+          .param("description", "Ignored")).andExpect(redirectedUrl("/r/brief/")).andReturn();
+      final TicketId id = new TicketId((String) saved.getFlashMap().get("registeredTicketId"));
+      final TicketDbo ticket = tickets.find(id).orElseThrow();
+      assertThat(ticket.title()).isEqualTo(title);
+      assertThat(ticket.text()).isEqualTo(text.equals(title) ? "" : text);
+    }
+    mvc.perform(withToken(post(path)).param("ticketType", "IMPLEMENTATION")
+        .param("title", title + " ${attachment:" + UUID.randomUUID() + "}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("data-error-for=\"title\"")));
+    assertThat(tickets.listActive()).hasSize(3);
   }
 
   @Test
@@ -5730,6 +5747,9 @@ class TicketRegistrationControllerTest {
       @Autowired MockMvc mvc, @Autowired BoardBaseService boards, @Autowired BoardTicketManager all)
       throws Exception {
     registerBoard("validation", "Validation", true);
+    mvc.perform(submit("validation").param("title", "A".repeat(513)).param("priority", "MEDIUM"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("id=\"ticket-title-error\"")));
     mvc.perform(withToken(multipart("/r/validation/tickets")
             .file(new MockMultipartFile("attachments", "retry.txt", null, new byte[]{1})))
             .param("title", "Two\nlines").param("priority", "INVALID").param("ready", "true")
