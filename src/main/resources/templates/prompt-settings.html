@@ -175,8 +175,8 @@
             <p data-search-description class="settings-note" th:if="${review.type.name() == 'TICKET_REWRITE'}">
               Each request supplies the allowed harness, model and effort combinations.
             </p>
-            <p data-search-description class="settings-note" th:if="${review.type.name() == 'FACT_REWRITE'}">
-              Each request limits the fact to the maximum length in Board settings.
+            <p data-search-description class="settings-note" th:if="${review.type.name() == 'FACT_REWRITE' or review.type.name() == 'FACT_SPLIT'}">
+              Each request limits each fact to the maximum length in Board settings.
             </p>
             <p data-search-description class="settings-note" th:if="${review.type.name() == 'TICKET_CLASSIFICATION'}">
               Each request includes the available category names in its schema. An empty list is valid.

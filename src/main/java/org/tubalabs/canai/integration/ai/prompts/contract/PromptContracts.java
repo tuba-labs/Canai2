@@ -255,6 +255,29 @@ public final class PromptContracts {
     return limited(ReplyKind.FACT, "fact", maximum);
   }
 
+  public ResponseContract forSplit(int maximum) {
+    final ObjectNode schema = schemas.get(ReplyKind.FACT_SPLIT).json().deepCopy();
+    schema.withObject("/properties/facts/items").put("maxLength", maximum);
+    return contract(ReplyKind.FACT_SPLIT, schema);
+  }
+
+  public ResponseContract withSplit(ResponseContract chat, int maximum, List<UUID> targets) {
+    final ObjectNode schema = chat.definition();
+    final ObjectNode split = forSplit(maximum).definition();
+    split.remove("$schema");
+    split.withObject("/properties/facts").remove("anyOf");
+    split.withObject("/properties/facts").put("minItems", 2);
+    split.withArray("required").add("proposal");
+    final ArrayNode choices = split.withObject("/properties/proposal").putArray("enum");
+    targets.forEach(id -> choices.add(id.toString()));
+    schema.withObject("/properties").set("split", split);
+    for (final String field : List.of("saveRequest", "proposedProductKnowledge", "lessons")) {
+      schema.withArray("allOf").addObject().putObject("not").putArray("required")
+          .add("split").add(field);
+    }
+    return new ResponseContract(ReplyKind.INVESTIGATION_CHAT, "proposal-discussion-v1", schema);
+  }
+
   public ResponseContract forSummary(int maximum) {
     return limited(ReplyKind.SUMMARY, "summary", maximum);
   }

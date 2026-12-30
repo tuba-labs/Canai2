@@ -518,6 +518,59 @@ class MemoryControllerTest {
   }
 
   @Test
+  void stagesFactDraftsWithoutApprovalThenRecordsAnExplicitDecision(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
+      @Autowired BoardSettingsManager settings) throws Exception {
+    when(startup.ready()).thenReturn(true);
+    final BoardBaseDbo board = register(boards, "splitting");
+    settings.saveBoardSettings(board, BoardSettingsDbo.builder().maxFactCharacters(Optional.of(12))
+        .suggestedDesignEngine(Optional.of(new EngineChoice("codex", null, null))).build());
+    final MemoryService catalog = knowledge.forBoard(board);
+    final MemoryDbo saved = catalog.createProduct("Alerts", List.of("UI"), "Send a digest.");
+    final MemorySuggestionService reviews = knowledge.suggestionsForBoard(board);
+    final String body = "Pin alerts and sort by date.";
+    final UUID id = reviews.submit(new MemoryProposal.Update(saved.memoryId(), List.of(),
+        List.of(), body), Optional.empty());
+    final String queue = "/r/splitting/knowledge/proposals";
+    final String url = queue + "/" + id;
+    final MockHttpSession session = new MockHttpSession();
+    final String token = FormToken.forSession(session);
+    mvc.perform(get(queue).session(session)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-product-id=\"" + id + "\"")))
+        .andExpect(content().string(containsString("data-fact-limit=\"12\"")));
+    final String reply = "{\"facts\":[\"Pin alerts.\",\"Sort by day.\"]}";
+    doReturn(true).when(harness).enabled();
+    doReturn(answer(reply)).when(harness).start(any());
+    mvc.perform(post(url + "/split-drafts").session(session).param("token", token)
+        .param("body", body).param("revision", saved.revision())).andExpect(status().isOk())
+        .andExpect(content().json(reply));
+    final ArgumentCaptor<HarnessRequest> request = ArgumentCaptor.forClass(HarnessRequest.class);
+    verify(harness).start(request.capture());
+    assertThat(request.getValue().access()).isEqualTo(HarnessRequest.Access.READ_ONLY);
+    assertThat(request.getValue().prompt()).contains("fact-split-v1", "maxLength=12", body);
+    final String split = """
+        {"action":"SPLIT_DELETE","revision":"%s","confirmDelete":true,
+        "facts":["Pin alerts.","Sort by day."]}
+        """.formatted(saved.revision());
+    mvc.perform(post(url + "/resolve").session(session).header("X-Canai-Token", "wrong")
+        .contentType("application/json").content(split)).andExpect(status().isForbidden());
+    mvc.perform(post(url + "/resolve").session(session).header("X-Canai-Token", token)
+        .contentType("application/json").content(split.replace("true", "false")))
+        .andExpect(content().json("{\"applied\":false}"));
+    assertThat(reviews.pending()).hasSize(1);
+    assertThat(catalog.getMemories()).containsExactly(saved);
+    mvc.perform(post(url + "/resolve").session(session).header("X-Canai-Token", token)
+        .contentType("application/json").content(split)).andExpect(status().isOk())
+        .andExpect(content().json("{\"applied\":true}"));
+    assertThat(catalog.getMemories()).isEmpty();
+    assertThat(reviews.pending()).hasSize(2);
+    mvc.perform(get("/r/splitting/knowledge/history").session(session)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("Existing knowledge deleted")))
+        .andExpect(content().string(containsString(saved.memory())))
+        .andExpect(content().string(containsString(body)));
+  }
+
+  @Test
   void rewritesOnlyPendingResultsWithoutPublishingOrReplacingEdits(@Autowired MockMvc mvc,
       @Autowired BoardBaseService boards, @Autowired BoardMemoryManager knowledge,
       @Autowired BoardSettingsManager settings, @Autowired BoardPromptManager prompts)

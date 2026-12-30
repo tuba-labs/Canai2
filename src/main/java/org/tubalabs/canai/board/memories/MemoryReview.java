@@ -13,6 +13,19 @@ public record MemoryReview(MemorySuggestionDbo suggestion, Optional<MemoryDbo> s
     return suggestion.proposal() instanceof EntryProposal;
   }
 
+  public boolean canSplit() {
+    if (!suggestion.pendingProductWrite() || missingTarget()) {
+      return false;
+    }
+    if (suggestion.proposal() instanceof EntryProposal entry) {
+      return !entry.confirmed() && entry.revision().equals(revision())
+          && saved.map(MemoryDbo::entryId).equals(entry.original().map(item -> item.id()));
+    }
+    // Legacy submissions identify their target only by filename.
+    return suggestion.origin().isEmpty() || saved.isEmpty()
+        || saved.orElseThrow().entryId().equals(suggestion.entryId());
+  }
+
   public String revision() {
     return saved.map(MemoryDbo::revision).orElse("");
   }

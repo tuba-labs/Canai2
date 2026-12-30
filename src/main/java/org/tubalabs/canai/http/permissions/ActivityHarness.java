@@ -13,7 +13,8 @@ record ActivityHarness(PromptType type, BoardSettingsDbo settings) {
   Optional<EngineChoice> suggested() {
     return switch (type) {
       case TICKET_CLASSIFICATION -> settings.suggestedClassificationEngine();
-      case TICKET_REWRITE, FACT_REWRITE, CATEGORY_DISCOVERY, DESIGN, YOLO_PLAN, MAINTENANCE_PLAN,
+      case TICKET_REWRITE, FACT_REWRITE, FACT_SPLIT, CATEGORY_DISCOVERY, DESIGN, YOLO_PLAN,
+          MAINTENANCE_PLAN,
           ADVICE, INSTRUCTION_DRAFT, SUMMARY_REWRITE -> settings.suggestedDesignEngine();
       case INVESTIGATION_INTERVIEW -> settings.suggestedInvestigationInterviewEngine()
           .or(settings::suggestedInvestigationEngine);

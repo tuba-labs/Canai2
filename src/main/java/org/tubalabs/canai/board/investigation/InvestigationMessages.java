@@ -72,7 +72,7 @@ final class InvestigationMessages {
     final UUID id = chat.header().id();
     final TurnDbo turn = new TurnDbo(id, UUID.randomUUID(), chat.turns().size() + 1, message.kind(),
         Instant.now(), message.initialEngine(), message.interview(), message.order(),
-        message.results());
+        message.results(), Optional.empty());
     final Path parent = files.turn(turn).getParent();
     files.createDirectories(parent);
     final Path staging = Files.createTempDirectory(parent, ".message-");
@@ -97,7 +97,8 @@ final class InvestigationMessages {
     final Path staging = Files.createTempDirectory(files.root, ".investigation-");
     try {
       final TurnDbo turn = new TurnDbo(item.id(), UUID.randomUUID(), 1, message.kind(),
-          item.created(), message.initialEngine());
+          item.created(), message.initialEngine()).toBuilder()
+          .sourceProposal(message.context().flatMap(FirstContext::proposal)).build();
       files.save(staging.resolve("investigation.yml"), item);
       if (message.context().isPresent()) {
         new InvestigationReferences(files).stage(staging, item.id(), message.context().get());
@@ -148,6 +149,7 @@ final class InvestigationMessages {
     String answer = "";
     int estimate = 0;
     boolean knowledgeProposals = false;
+    Optional<PromptReply.Split> split = Optional.empty();
     List<InvestigationFileDbo> answerFiles = List.of();
     Optional<CategoryChange> change = Optional.empty();
     Optional<KnowledgeRequest> request = Optional.empty();
@@ -179,6 +181,7 @@ final class InvestigationMessages {
         if (!legacyDrafts) {
           final PromptReply.Answer reply = JSON.readValue(raw, PromptReply.Answer.class);
           answer = reply.answer();
+          split = Optional.ofNullable(reply.split());
           knowledgeProposals = message.kind() == Kind.CHAT && !message.automatic()
               && (!reply.proposedProductKnowledge().isEmpty() || !reply.lessons().isEmpty());
           if (reply.plan() != null) {
@@ -211,6 +214,6 @@ final class InvestigationMessages {
             .map(PromotionAttempt.Item::selection).toList(), history, categories.list(message),
         assessment, request, live.list(message, history), plan, change, assignments, answerFiles,
         drafts.isEmpty() ? List.of() : rejections.list(message, current), estimate,
-        knowledgeProposals);
+        knowledgeProposals, split);
   }
 }

@@ -30,6 +30,7 @@
       <input type="hidden" name="ticket" th:if="${returnTicket != null}" th:value="${returnTicket}">
       <input type="hidden" name="revision" th:value="${entry.revision()}">
       <button th:replace="~{layout :: explicitDecision}"></button>
+      <span th:replace="~{fragments/knowledge-review :: productSource(${review})}"></span>
       <th:block th:if="${editable}">
         <input type="hidden" name="exchange" th:value="${entry.chatExchange().orElseThrow()}">
         <th:block th:replace="~{fragments/knowledge-review :: result(${item}, ${entry.content()}, ${entry.summary()}, false, ${entry.original().get().forceFact()})}"></th:block>
@@ -56,6 +57,13 @@
   <div th:replace="~{fragments/knowledge :: text('Result', ${body}, ${summary}, ${'-' + suggestion.id()}, ${invalid}, ${forced})}"></div>
   <div th:replace="~{fragments/knowledge :: rewrite(@{/r/{id}/knowledge/proposals/{proposal}/rewrite(id=${board.id},proposal=${suggestion.id()})}, 'Use in result')}"></div>
 </th:block>
+<span th:fragment="productSource(review)" hidden th:if="${review.canSplit() and knowledgeDisabled != true}"
+      th:data-product-id="${review.suggestion().id()}"
+      th:data-revision="${review.revision()}"
+      th:data-url="@{/r/{id}/knowledge/proposals(id=${board.id})}">
+  <span data-original th:text="${review.suggestion().proposal().content()}"></span>
+  <span data-existing th:if="${review.saved().isPresent()}" th:text="${review.saved().get().memory()}"></span>
+</span>
 <button th:fragment="lessonAction(item)" type="submit" value="LESSON"
         th:if="${knowledgeDisabled != true and (item.canAcceptAsLesson() or item.asLesson())}"
         th:class="${item.asLesson() ? 'primary-action' : 'secondary-action'}"
@@ -138,6 +146,7 @@
     <input type="hidden" name="token" th:value="${token}">
     <input type="hidden" name="ticket" th:if="${returnTicket != null}" th:value="${returnTicket}">
     <input type="hidden" name="revision" th:value="${review.revision()}">
+    <span th:replace="~{fragments/knowledge-review :: productSource(${review})}"></span>
     <button th:replace="~{layout :: explicitDecision}"></button>
     <th:block th:if="${publication == null}">
       <div class="settings-row" th:if="${saved != null}">
@@ -216,7 +225,7 @@
   <h2 th:text="${publication != null ? publication.result().memorySummary() : item.displaySummary()}"></h2>
   <p class="settings-note">
     <span th:if="${item.lesson()}">Lesson · </span>
-    <strong th:text="${item.asLesson() ? 'Accepted as Lesson' : (decision.outcome().name() == 'ACCEPTED' ? 'Accepted' : 'Rejected')}"></strong>
+    <strong th:text="${item.asLesson() ? 'Accepted as Lesson' : decision.label()}"></strong>
     <time th:datetime="${decision.timestamp()}"
           th:text="|${#temporals.format(decision.timestamp(), 'uuuu-MM-dd HH:mm:ss', 'UTC')} UTC|"></time>
     <th:block th:if="${ticket != null}">
@@ -231,6 +240,10 @@
     </section>
   </th:block>
   <div class="knowledge-sources" th:unless="${proposal instanceof T(org.tubalabs.canai.board.memories.EntryProposal)}">
+    <section th:if="${decision.previous().isPresent()}">
+      <h3 th:text="${decision.deleted() ? 'Deleted knowledge' : 'Kept knowledge'}"></h3>
+      <pre th:text="${decision.previous().get().memory()}"></pre>
+    </section>
     <section>
       <h3>Original proposal</h3>
       <p th:if="${item.summary().isPresent()}" th:text="${item.summary().orElseThrow()}"></p>

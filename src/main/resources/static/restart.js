@@ -10,7 +10,7 @@ const tokens = ["ticketToken", "settingsToken", "connectionToken", "token"];
 const aiActions = '#ticket-rewrite, #model-pricing button[type=button], #send, #suggest, '
   + '#ticket-options button[value=suggest], #draft-now, '
   + '[data-retry-message], #compact-context, '
-  + '[data-rewrite-fact], button[value=UPDATE_KNOWLEDGE], [data-ask], #category-discovery button, '
+  + '[data-rewrite-fact], [data-split-facts], button[value=UPDATE_KNOWLEDGE], [data-ask], #category-discovery button, '
   + '#generate-audit button, #discover-products, #generate-summaries, #retry-summaries';
 const writes = 'form[method=post] button:is([type=submit], :not([type])), '
   + '#chat-menu button, #stop, #deploy-now, #retry-failed, [data-card-retry], '

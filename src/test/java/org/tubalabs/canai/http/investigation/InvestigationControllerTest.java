@@ -547,6 +547,7 @@ class InvestigationControllerTest {
         .andExpect(status().isBadRequest());
     assertThat(manager.exists(board, key)).isFalse();
     mvc.perform(local("messages", "new").param("proposalSnapshot", snapshot)
+        .param("proposalId", proposal.toString())
         .param("ticket", ticket.value()).param("text", "Compare these rules."))
         .andExpect(status().isAccepted());
     room = manager.room(board, key);
@@ -563,6 +564,24 @@ class InvestigationControllerTest {
     assertThat(reviews.history()).isEmpty();
     mvc.perform(local("messages", chat.revision()).param("proposalSnapshot", snapshot)
         .param("text", "Again")).andExpect(status().isBadRequest());
+    mvc.perform(local("messages", chat.revision()).param("text", "Split zoom and pin placement."))
+        .andExpect(status().isAccepted());
+    final Pending followUp = pending.poll(5, TimeUnit.SECONDS);
+    assertThat(followUp.request().prompt()).contains("proposal-discussion-v1", "split?",
+        proposal.toString(), "maxLength=199");
+    followUp.complete("""
+        {"answer":"Review these drafts.","split":{"proposal":"%s",
+        "facts":["Keep the last zoom.","Remember pin placement."]}}
+        """.formatted(proposal), thread);
+    assertThat(finished().sourceProposal()).contains(proposal);
+    mvc.perform(get(path + "/snapshot").session(session))
+        .andExpect(jsonPath("$.history[1].split.facts[1]").value("Remember pin placement."));
+    mvc.perform(get(path).session(session)).andExpect(status().isOk())
+        .andExpect(content().string(containsString("id=\"source-proposal\"")));
+    assertThat(reviews.pending()).singleElement()
+        .satisfies(item -> assertThat(item.suggestion().id()).isEqualTo(proposal));
+    assertThat(reviews.history()).isEmpty();
+    assertThat(catalog.find(saved.entryId())).contains(saved);
   }
 
   @Test

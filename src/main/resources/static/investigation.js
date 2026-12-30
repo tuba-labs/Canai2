@@ -5,7 +5,7 @@ import { investigationMode, planReview } from "./investigation-yolo.js";
 import { investigationPost } from "./investigation-post.js";
 import { chatAttempt, draftTarget, finishedDuringDraft } from "./investigation-draft.js";
 import { bindCategory, categoryRequest } from "./investigation-category.js";
-import { entryReview, knowledgeRequest, syncKnowledgeReview } from "./investigation-knowledge.js";
+import { bindSourceProposal, entryReview, knowledgeRequest, splitRequest, syncKnowledgeReview } from "./investigation-knowledge.js";
 import { mutate, restarting, observeRestart } from "./restart.js";
 import { watchInvestigation } from "./investigation-events.js";
 import { investigationExpertise } from "./investigation-expertise.js";
@@ -23,6 +23,7 @@ const byId = id => document.getElementById(id);
 const page = document.querySelector(".investigation");
 const base = location.pathname;
 bindCategory(byId("source-category"));
+bindSourceProposal(mutate);
 const composer = byId("composer");
 const expertise = byId("investigation-expertise");
 const showExpertise = investigationExpertise(expertise);
@@ -511,6 +512,7 @@ function show(next) {
     byId("investigation-engine")?.remove();
     composer.elements.ticket?.remove();
     composer.elements.proposalSnapshot?.remove();
+    composer.elements.proposalId?.remove();
     byId("subtask-question")?.remove();
     byId("ticket-hint")?.remove();
     composer.elements.dreamRun?.remove();
@@ -574,6 +576,10 @@ function show(next) {
         }
         if (!chat.archived && page.dataset.knowledge === "true") {
           if (turn.saveRequest) answer.append(knowledgeRequest(turn, post));
+          if (turn.split) {
+            const request = splitRequest(turn.split, chat.history, mutate);
+            if (request) answer.append(request);
+          }
           for (const item of turn.knowledgeReviews ?? []) {
             answer.append(entryReview(turn.exchange, item, post, mutate));
           }

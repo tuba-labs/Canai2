@@ -3,9 +3,8 @@ Default to empty arrays. Skip incidental implementation choices and ticket summa
 Never infer a broader requirement from a specific decision without supporting evidence.
 
 - Product proposals go to human review.
-  Prefer a standalone fact in `content` within ${maxFactCharacters} Unicode code points.
-  Use shorthand only when unambiguous. Use a longer reference only if needed to preserve
-  scope, exceptions or rationale.
+  Limit each Product fact to ${maxFactCharacters} Unicode code points in `content`.
+  Use shorthand only when unambiguous.
 - Default to no Lesson. Require a non-obvious, evidence-backed engineering discovery.
   Explain the surprising problem, its cause and how a reusable technique or insight
   changes future work. In `repositoryRelevance`, explain which conditions in this repository

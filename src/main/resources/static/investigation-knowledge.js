@@ -3,6 +3,7 @@ import { button, element } from "./investigation-review.js";
 import { beginRequest } from "./request-progress.js";
 import { openDialog } from "./dialogs.js";
 import { bindKnowledgeText } from "./knowledge-text.js";
+import { bindProductDecisions, decisionNotice, productSource, reviewSplit } from "./product-decisions.js";
 import { choiceInput, choiceValue, renderAdaptiveChoice } from "./single-choice.js";
 
 export function openReview(dialog, line, focus = "heading") {
@@ -29,23 +30,98 @@ export function syncKnowledgeReview(page) {
   else dialog.close();
 }
 
-function productDraft(dialog, id, { change, original }, mutate) {
+const resolved = new Set();
+
+function sourceFor(data) {
+  const template = document.getElementById("product-draft").content;
+  return {
+    ...data, base: template.querySelector("[data-rewrite-url]").dataset.rewriteUrl,
+    token: template.querySelector("[name=token]").value,
+    limit: Number(template.querySelector("[data-fact-limit]").dataset.factLimit)
+  };
+}
+
+function chatSource(id, { original, change }) {
+  return sourceFor({ id, revision: original?.revision ?? "", saved: original?.body,
+    forceFact: original?.forceFact, original: change.content });
+}
+
+function finish(source, split, dialog) {
+  resolved.add(source.id);
+  dialog?.close();
+  const notice = decisionNotice(source, split);
+  const line = document.getElementById("knowledge-review-" + source.id);
+  const target = document.getElementById("source-proposal");
+  const anchor = target && productSource(target)?.id === source.id ? target : line;
+  anchor?.replaceWith(notice);
+  document.querySelectorAll("[data-review-split]").forEach(button => {
+    if (button.dataset.reviewSplit === source.id) button.remove();
+  });
+  notice.focus();
+}
+
+export function bindSourceProposal(mutate) {
+  const target = document.getElementById("source-proposal");
+  if (!target) return;
+  const data = productSource(target);
+  if (!data) return;
+  const line = target.querySelector("button");
+  line.id = "review-source-proposal";
+  const source = sourceFor(data);
+  line.onclick = () => {
+    const dialog = element("dialog", "", "save-review");
+    const heading = element("header", "", "chat-heading");
+    heading.append(element("h2", "Review Product proposal"), button("Close", () => dialog.close()));
+    dialog.append(heading);
+    if (data.revision) dialog.append(element("h3", "Existing knowledge"), element("pre", data.saved));
+    const editor = productDraft(dialog, source, {}, mutate);
+    if (data.revision) {
+      const mode = element("input");
+      mode.type = "hidden";
+      mode.name = "mode";
+      mode.value = "MERGE";
+      editor.form.append(mode);
+    }
+    openReview(dialog, line, editor);
+  };
+}
+
+export function splitRequest(split, history, mutate) {
+  if (resolved.has(split.proposal)) return;
+  const target = document.getElementById("source-proposal");
+  const data = target && productSource(target);
+  const item = history.flatMap(turn => turn.knowledgeReviews ?? [])
+    .find(item => item.id === split.proposal && !item.lesson && !item.lessonDraft);
+  const source = data?.id === split.proposal ? sourceFor(data)
+    : item && chatSource(item.id, item.proposal);
+  if (!source) return;
+  const line = button("Review split · " + split.facts.length + " facts", () =>
+    reviewSplit(source, split.facts, line, mutate, applied => finish(source, applied)));
+  line.classList.add("save-request");
+  line.dataset.reviewSplit = source.id;
+  line.setAttribute("aria-haspopup", "dialog");
+  return line;
+}
+
+function productDraft(dialog, source, change, mutate) {
   const template = document.getElementById("product-draft");
   const form = template.content.querySelector("form").cloneNode(true);
-  form.dataset.summary = change.summary;
-  form.elements.revision.value = original?.revision ?? "";
-  if (original?.forceFact) form.querySelector("[data-fact-limit]").dataset.forceFact = "true";
+  form.dataset.summary = change.summary ?? "";
+  form.elements.revision.value = source.revision;
+  if (source.forceFact) form.querySelector("[data-fact-limit]").dataset.forceFact = "true";
   const panel = form.querySelector("[data-rewrite-url]");
-  panel.dataset.rewriteUrl += "/" + id + "/rewrite";
+  panel.dataset.rewriteUrl += "/" + source.id + "/rewrite";
   const editor = form.elements.body;
-  editor.value = change.content;
+  editor.value = source.original;
   dialog.append(form);
   bindKnowledgeText(editor, mutate);
+  bindProductDecisions(form, source, mutate, split => finish(source, split, dialog));
   editor.addEventListener("input", () => editor.setCustomValidity(""));
   return editor;
 }
 
 export function entryReview(exchange, { id, lesson, proposal, lessonDraft }, post, mutate) {
+  if (resolved.has(id)) return document.createDocumentFragment();
   const { original, change, confirmed } = proposal;
   const removal = change.operation === "remove";
   const verb = removal ? "Remove" : original ? "Replace" : "Create";
@@ -76,8 +152,9 @@ export function entryReview(exchange, { id, lesson, proposal, lessonDraft }, pos
     } else {
       dialog.append(element("h3", "Proposed text · " + change.summary),
         element("p", change.category ?? change.categories[0], "chat-info"));
-      if (!lesson && !lessonDraft) editor = productDraft(dialog, id, proposal, mutate);
-      else dialog.append(element("pre", lessonDraft ?? change.content));
+      if (!lesson && !lessonDraft) {
+        editor = productDraft(dialog, chatSource(id, proposal), change, mutate);
+      } else dialog.append(element("pre", lessonDraft ?? change.content));
       if (!lesson && original && !lessonDraft) dialog.append(element("p",
         "Accept as Lesson saves your text separately and leaves Product knowledge unchanged.", "chat-info"));
     }

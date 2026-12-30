@@ -28,6 +28,11 @@
                        data-color=${sourceCategory.color},data-instructions=${sourceCategory.instructions}"
               th:text="|Category · ${categoryLabel}|"></button>
       <div class="chat-info" id="read-only" th:hidden="${chat.yolo}">Read-only by default <span id="revision"></span></div>
+      <div th:if="${sourceProposal != null}" id="source-proposal" class="chat-actions">
+        <span th:replace="~{fragments/knowledge-review :: productSource(${sourceProposal})}"></span>
+        <button type="button" class="chat-text-button" aria-haspopup="dialog">Review Product proposal</button>
+        <span class="chat-info">You can also describe a split in chat.</span>
+      </div>
       <div id="yolo-warning" th:hidden="${!chat.yolo}" role="status">
         <strong>YOLO · Unrestricted server access</strong>
         <p>Anyone with board access can authorize commands without a sandbox or routine permission prompts.
@@ -95,6 +100,8 @@
   <form id="composer" hidden>
     <input th:if="${proposalSnapshot != null}" type="hidden" name="proposalSnapshot"
            th:value="${proposalSnapshot}">
+    <input th:if="${proposalSnapshot != null and sourceProposal != null}" type="hidden" name="proposalId"
+           th:value="${sourceProposal.suggestion().id()}">
     <div id="subtask-question" th:if="${openingQuestion != null}">
       <input type="hidden" name="sequential" value="true">
       <strong>Sequential subtasks</strong>

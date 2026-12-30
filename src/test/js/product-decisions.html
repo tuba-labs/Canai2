@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/app.css">
+<button id="theme-toggle">Theme</button>
+<main class="investigation">
+  <img hidden src="/wait-for-dialogs" alt="">
+  <div id="source-proposal">
+    <span hidden data-product-id="weekly" data-url="/knowledge/proposals" data-revision="v1">
+      <span data-original>Keep alerts pinned. Sort by time. Group by owner.</span>
+      <span data-existing>Send weekly alerts.</span>
+    </span>
+    <button type="button">Review Product proposal</button>
+  </div>
+  <!-- dialogs -->
+  <output></output>
+</main>
+<script type="module">
+  import { bindSourceProposal, splitRequest } from "/investigation-knowledge.js";
+  import { watchFields } from "/field-errors.js";
+
+  const q = selector => document.querySelector(selector);
+  const click = selector => q(selector).click();
+  function check(ok, message) {
+    if (!ok) throw Error(message);
+  }
+  async function until(condition) {
+    for (let n = 0; n < 100; n++) {
+      if (condition()) return;
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    throw Error(String(condition));
+  }
+  const source = q("#source-proposal");
+  const writes = [];
+  const facts = ["Pin", "alerts", "Group", "Sort"];
+  async function mutate(url, options) {
+    if (url.endsWith("/split-drafts")) {
+      check(options.body.get("revision") === "v1", "Reviewed revision");
+      return Response.json({ facts });
+    }
+    const decision = JSON.parse(options.body);
+    writes.push(decision);
+    return Response.json({ id: "weekly", applied: writes.length > 1,
+      error: "Already proposed.", field: "fact0" });
+  }
+  try {
+    watchFields();
+    bindSourceProposal(mutate);
+    click("#source-proposal button");
+    const split = q("[data-split-facts]");
+    check(split.previousElementSibling.matches("[data-rewrite-fact]"), "Adjacent actions");
+    await split.onclick();
+    const review = q(".fact-split");
+    const fields = () => [...review.querySelectorAll("textarea")];
+    check(fields().length === 4 && review.querySelector("pre").textContent.includes("pinned"),
+      "Review against the original");
+    for (const theme of ["light", "dark"]) {
+      if (document.documentElement.dataset.theme !== theme) click("#theme-toggle");
+      check(getComputedStyle(document.documentElement).colorScheme === theme, "Theme");
+      check(review.scrollWidth <= review.clientWidth && review.getBoundingClientRect().width <= innerWidth,
+        "Dialog fits " + innerWidth);
+    }
+    click(".fact-split .settings-actions .secondary-action");
+    await until(() => !q(".fact-split") && document.activeElement === split);
+    check(!writes.length, "Cancel drafts without a change");
+    click(".delete-knowledge");
+    const removal = q(".removal-confirmation");
+    check(removal.textContent.includes("Neither version will remain active")
+      && removal.textContent.includes("Keep alerts pinned.") && removal.textContent.includes("Send weekly alerts.")
+      && document.activeElement.textContent === "Cancel", "Safe delete confirmation");
+    click(".removal-confirmation .secondary-action");
+    await until(() => !q(".removal-confirmation"));
+    check(!writes.length, "Cancelled deletion");
+    q(".save-review").close();
+    await until(() => !q(".save-review"));
+    const line = splitRequest({ proposal: "weekly", facts }, [], mutate);
+    source.after(line);
+    line.click();
+    check(q(".fact-split").querySelectorAll("textarea").length === 4, "Conversation drafts");
+    const drafts = () => [...document.querySelectorAll(".fact-split textarea")];
+    const confirm = q(".fact-split .primary-action");
+    const choice = q(".fact-split select");
+    check(choice.value === "", "No default disposition");
+    confirm.click();
+    check(document.activeElement === choice && !writes.length, "Require a disposition");
+    choice.value = "SPLIT_DELETE";
+    choice.dispatchEvent(new Event("change", { bubbles: true }));
+    confirm.click();
+    check(document.activeElement.textContent === "Cancel", "Split deletion requires confirmation");
+    click(".removal-confirmation .secondary-action");
+    await until(() => !confirm.disabled);
+    check(!writes.length && q(".fact-split").open, "Cancel deletion and keep drafts");
+    drafts()[1].closest(".fact-row").querySelector(".combine-fact").click();
+    drafts()[1].closest(".fact-row").querySelector("button:last-child").click();
+    const first = drafts()[0];
+    check(first.value === "Pin alerts" && drafts().length === 2, "Combine and discard");
+    first.value = "🚗".repeat(11);
+    first.dispatchEvent(new Event("input"));
+    confirm.click();
+    check(!writes.length && document.activeElement === first && first.ariaInvalid === "true"
+      && q(".fact-row span").textContent === "11 / 10 characters", "Count and enforce Unicode");
+    first.value = "Pin alerts";
+    first.dispatchEvent(new Event("input", { bubbles: true }));
+    choice.value = "SPLIT_KEEP";
+    await confirm.onclick();
+    check(document.activeElement === first && first.value === "Pin alerts"
+      && q(".fact-row .field-error").textContent === "Already proposed.", "Preserve rejected drafts");
+    first.value = "Pin VIP";
+    first.dispatchEvent(new Event("input", { bubbles: true }));
+    await confirm.onclick();
+    check(writes.length === 2 && writes[1].action === "SPLIT_KEEP" && !writes[1].confirmDelete
+      && writes[1].facts.join("|") === "Pin VIP|Sort" && !source.isConnected, "Only reviewed facts");
+    q("output").textContent = "Passed";
+  } catch (error) {
+    q("output").textContent = String(error);
+  } finally {
+    await fetch("/dialogs-finished");
+  }
+</script>
+</html>

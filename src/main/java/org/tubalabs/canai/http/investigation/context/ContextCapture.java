@@ -30,7 +30,7 @@ public class ContextCapture {
   private final BoardSettingsManager settings;
 
   public Optional<FirstContext> capture(BoardBaseDbo board, String input, String proposal,
-      Optional<InvestigationTicket> linked) throws IOException {
+      String proposalId, Optional<InvestigationTicket> linked) throws IOException {
     if (input == null && proposal == null) {
       return Optional.empty();
     }
@@ -45,8 +45,16 @@ public class ContextCapture {
         && (knowledge || !selected.tickets().isEmpty()) ? memories.current(board)
         : KnowledgeVersion.disabled();
     final StringBuilder text = new StringBuilder();
+    Optional<UUID> source = Optional.empty();
     if (proposal != null) {
       memories.requireEnabled(board);
+      if (proposalId != null) {
+        final UUID id = UUID.fromString(proposalId);
+        if (memories.suggestionsForBoard(board).pending().stream()
+            .anyMatch(review -> review.suggestion().id().equals(id) && review.canSplit())) {
+          source = Optional.of(id);
+        }
+      }
       text.append(ProposalContext.read(proposal)).append('\n');
     }
     try {
@@ -77,7 +85,7 @@ public class ContextCapture {
       throw new IllegalArgumentException("A selected item is no longer available.", missing);
     }
     return Optional.of(new FirstContext(EvidenceText.withoutCredentials(text.toString()),
-        selected.investigations(), List.copyOf(selected.categories()), version.revision()));
+        selected.investigations(), List.copyOf(selected.categories()), version.revision(), source));
   }
 
   boolean supportsReferences(BoardBaseDbo board) throws IOException {

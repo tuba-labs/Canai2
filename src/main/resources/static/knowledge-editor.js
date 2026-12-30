@@ -1,5 +1,6 @@
 import { disableFor } from "./button-state.js";
 import { bindKnowledgeText } from "./knowledge-text.js";
+import { bindProductDecisions, decisionNotice, productSource } from "./product-decisions.js";
 import { bindKnowledgeFiles } from "./knowledge-files.js";
 import { bindEntryFilter } from "./entry-filter.js";
 import { attachmentId } from "./ticket-attachments.js";
@@ -15,6 +16,12 @@ function bindEditors() {
   if (picker) bindKnowledgeFiles(picker);
   for (const editor of document.querySelectorAll("[data-knowledge-body]")) {
     bindKnowledgeText(editor, mutate);
+    const source = productSource(editor.form);
+    if (source) bindProductDecisions(editor.form, source, mutate, split => {
+      const notice = decisionNotice(source, split);
+      editor.closest(".knowledge-review").replaceWith(notice);
+      notice.focus();
+    });
   }
 }
 

@@ -3,6 +3,7 @@ import { mutate } from "./restart.js";
 import { openDialog } from "./dialogs.js";
 import { showFieldError } from "./field-errors.js";
 import { bindKnowledgeText } from "./knowledge-text.js";
+import { bindProductDecisions, decisionNotice, productSource } from "./product-decisions.js";
 import { rewriteSelection } from "./proposal-rewrite.js";
 import { attachmentId } from "./ticket-attachments.js";
 
@@ -140,8 +141,34 @@ function bindQueue(queue) {
     row.element.querySelector(".proposal-edit").onclick = event => {
       editProposal(find("#proposal-detail"), event.currentTarget, row, decisions.get(row),
         decision => stage([[row, decision]]), (action, trigger) =>
-          decideIndividually(row, action, trigger));
+          decideIndividually(row, action, trigger), (source, split) => resolved(row, source, split));
     };
+  }
+
+  function resolved(row, source, split) {
+    decisions.delete(row);
+    if (split && !decisions.size) {
+      location.assign(source.base);
+      return;
+    }
+    for (let i = undo.length - 1; i >= 0; i--) {
+      undo[i] = undo[i].filter(([item]) => item !== row);
+      if (!undo[i].length) undo.splice(i, 1);
+    }
+    rows.splice(rows.indexOf(row), 1);
+    row.element.remove();
+    refreshCounts();
+    totals();
+    const message = decisionNotice(source, split);
+    if (decisions.size) {
+      const link = message.querySelector("a");
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent += " in a new tab";
+    }
+    notice.replaceChildren(...message.childNodes);
+    notice.tabIndex = -1;
+    notice.focus();
   }
 
   async function decideIndividually(row, action, trigger) {
@@ -342,7 +369,7 @@ function investigate(queue, row, edit, rewrite) {
   form.submit();
 }
 
-function editProposal(dialog, opener, row, decision, stage, decide) {
+function editProposal(dialog, opener, row, decision, stage, decide, resolved) {
   const fields = dialog.querySelector("fieldset");
   fields.replaceChildren(row.element.querySelector("template").content.cloneNode(true));
   const form = fields.querySelector("form");
@@ -375,6 +402,17 @@ function editProposal(dialog, opener, row, decision, stage, decide) {
       body.value = decision.edit.body;
     }
     bindKnowledgeText(body, mutate);
+  }
+  const source = productSource(form);
+  if (source && !fields.disabled) {
+    source.limit = Number(dialog.closest("#proposal-queue").dataset.limit);
+    bindProductDecisions(form, source, mutate, split => {
+      dialog.close();
+      resolved(source, split);
+    });
+    if (staging && !row.individual) {
+      staging.textContent += " Confirmed splits and deletions take effect immediately.";
+    }
   }
   dialog.querySelector(".proposal-close").onclick = () => dialog.close();
   form.onsubmit = event => {

@@ -40,6 +40,7 @@ import org.tubalabs.canai.integration.ai.TokenUsage;
 import org.tubalabs.canai.integration.ai.ToolApproval;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.CreationPlan;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Split;
 
 @Component
 @RequiredArgsConstructor
@@ -95,6 +96,7 @@ class InvestigationView {
           chat.header().privateChat() ? null : turn.saveRequest().orElse(null),
           chat.header().privateChat() || !turn.knowledgeProposals() ? List.of()
               : proposals(board, exchange.id()),
+          chat.header().privateChat() ? null : turn.split().orElse(null),
           chat.header().privateChat() ? null : turn.backlogPlan().orElse(null),
           chat.header().sourceCategory().isPresent() ? turn.categoryChange().orElse(null) : null);
     }).toList();
@@ -205,7 +207,7 @@ class InvestigationView {
                  String metrics,
                  List<Attempt> attempts, ContextUsage context, ContextUsage beforeContext,
                  boolean interview, TicketOrder order, TicketTemplateDbo preset, UUID exchange,
-                 KnowledgeRequest saveRequest, List<Review> knowledgeReviews,
+                 KnowledgeRequest saveRequest, List<Review> knowledgeReviews, Split split,
                  BacklogPlan backlogPlan, CategoryChange categoryChange) {
   }
 }

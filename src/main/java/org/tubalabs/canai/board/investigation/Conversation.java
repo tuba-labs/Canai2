@@ -16,6 +16,7 @@ import org.tubalabs.canai.integration.ai.EngineChoice;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.CreationPlan;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Interview;
 import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Proposal;
+import org.tubalabs.canai.integration.ai.prompts.contract.PromptReply.Split;
 
 /** A read model. Only completed chat turns advance the conversation's provider session. */
 public record Conversation(InvestigationDbo header, List<Turn> turns, List<String> categories) {
@@ -33,6 +34,10 @@ public record Conversation(InvestigationDbo header, List<Turn> turns, List<Strin
 
   public Optional<Turn> latest() {
     return turns.isEmpty() ? Optional.empty() : Optional.of(turns.getLast());
+  }
+
+  public Optional<UUID> sourceProposal() {
+    return turns.stream().findFirst().flatMap(turn -> turn.message().sourceProposal());
   }
 
   Optional<Turn> latestMessage() {
@@ -178,13 +183,14 @@ public record Conversation(InvestigationDbo header, List<Turn> turns, List<Strin
                      Optional<BacklogPlan> backlogPlan, Optional<CategoryChange> categoryChange,
                      List<CreationPlan.Assignment> assignments,
                      List<InvestigationFileDbo> answerFiles, List<Integer> rejected,
-                     int estimate, boolean knowledgeProposals) {
+                     int estimate, boolean knowledgeProposals, Optional<Split> split) {
     public Turn(TurnDbo message, String text, List<InvestigationFileDbo> attachments,
         ExchangeDbo attempt, String answer, List<Proposal> proposals,
         List<PromotionDbo> promotions, List<InvestigationPromotion.Selection> pending) {
       this(message, text, attachments, attempt, answer, proposals, promotions, pending,
           List.of(attempt), List.of(), Optional.empty(), Optional.empty(), List.of(),
-          Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), 0, false);
+          Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), 0, false,
+          Optional.empty());
     }
 
     public Proposal proposal(int number) {

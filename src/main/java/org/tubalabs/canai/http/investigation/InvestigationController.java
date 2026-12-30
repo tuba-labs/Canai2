@@ -225,6 +225,7 @@ class InvestigationController {
         .orElseThrow(() -> new IllegalArgumentException("This proposal is no longer pending."));
     final Optional<String> ticket = access.origin(board, review.suggestion().ticket());
     return chat(board, key, false, true, ticket, Optional.empty(), Optional.empty(), session)
+        .addObject("sourceProposal", review.canSplit() ? review : null)
         .addObject("proposalSnapshot", edit.snapshot(review));
   }
 
@@ -281,7 +282,13 @@ class InvestigationController {
         .or(chat.header()::sourceDream);
     final BoardSettingsDbo defaults = ticketDefaults(board);
     final YoloSettingsDbo policy = yoloPolicy(board);
+    final Optional<UUID> proposal = chat.sourceProposal();
+    final MemoryReview review = proposal.isEmpty() || chat.header().privateChat()
+        || chat.header().archived() || defaults.knowledgeDisabled() ? null
+        : memories.suggestionsForBoard(board).pending().stream().filter(MemoryReview::canSplit)
+            .filter(item -> item.suggestion().id().equals(proposal.get())).findFirst().orElse(null);
     return new ModelAndView("board/investigation")
+        .addObject("sourceProposal", review)
         .addObject("yolo", policy)
         .addObject("windowsJobs", CodexHarness.usesWindowsJobs())
         .addObject("draft", unsaved)
@@ -472,7 +479,8 @@ class InvestigationController {
         source, dream, category == null ? Optional.empty() : Optional.of(category(board, category,
             fields.getFirst("categoryInstructions"), fields.getFirst("categoryColor"),
             Optional.ofNullable(fields.getFirst("sourceCategoryId")).map(UUID::fromString))),
-        Optional.empty(), contexts.capture(board, context, proposal, source)));
+        Optional.empty(), contexts.capture(board, context, proposal,
+            fields.getFirst("proposalId"), source)));
   }
 
   @PostMapping("/{key}/review")

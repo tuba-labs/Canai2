@@ -114,7 +114,7 @@ function fixture(posts, file, width) {
     const card = boardTemplate("investigation").match(/<template id="ticket-proposal"[\s\S]*?<\/template>/);
     html = html.replace("<!-- card -->", card[0]);
   }
-  if (file === "investigation-controls.html") {
+  if (file === "investigation-controls.html" || file === "product-decisions.html") {
     const view = boardTemplate("investigation");
     const knowledge = boardTemplate("../fragments/knowledge");
     const text = knowledge.slice(knowledge.indexOf('<div class="settings-row knowledge-editor"'),
@@ -236,6 +236,11 @@ async function runBrowser(t, file, posts, width) {
 const options = { skip: browser ? false : "Set CHROME_BIN to Chrome, Chromium or Edge" };
 
 for (const width of [360, 1050]) {
+  test("Product split drafts and deletion confirmations at " + width, options, async t => {
+    const stdout = await runBrowser(t, "product-decisions.html", [], width);
+    assert.match(stdout, /<output>Passed<\/output>/);
+  });
+
   test("Knowledge summary decisions and retries at " + width, options, async t => {
     const stdout = await runBrowser(t, "summary-review.html", [], width);
     assert.match(stdout, /<output>Passed<\/output>/);
