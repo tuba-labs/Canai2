@@ -1,0 +1,1 @@
+{"entry":"1c0881a0-b28e-32c0-b339-04ab196b7a25","summary":"Preserve long Quick register entries in the ticket body","content":"When Quick register text exceeds 80 characters, use the first 80 as the title and copy the entire entry into the ticket body.","recorded":"2026-12-30T01:32:40.563737500Z"}

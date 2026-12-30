@@ -1,0 +1,1 @@
+{"entry":"3689ceaf-a237-316b-b746-bcc361e168c5","summary":"Remote board users can decide one-time investigation commands.","content":"Anyone with board access, including remote users, can allow or decline a single shell command in investigation chat. The first valid decision wins.","recorded":"2026-12-30T01:32:40.477499900Z"}

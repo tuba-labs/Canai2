@@ -1,0 +1,1 @@
+{"entry":"641b7e00-2cb1-35c5-be0d-08426feae6df","summary":"Switch to manual merge when a reviewer edits an existing entry’s Result.","content":"In Knowledge → Proposed, typing into an existing entry’s Result selects Merge manually while preserving the edited text and cursor position.","recorded":"2026-12-30T01:32:40.452578300Z"}
