@@ -71,6 +71,12 @@ final class RepositoryMemorySuggestionService implements MemorySuggestionService
   }
 
   @Override
+  public void resolve(UUID id, ProductDecision decision, int factLimit, TicketGitRepoStorage store)
+      throws IOException {
+    new ProductDecisions(approved, files, store).apply(id, decision, factLimit);
+  }
+
+  @Override
   public ProductScope scope(String category, UUID id) {
     return ProductScope.from(approved.cache(), category, id);
   }

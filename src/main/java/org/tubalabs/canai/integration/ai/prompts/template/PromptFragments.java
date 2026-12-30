@@ -42,9 +42,10 @@ public record PromptFragments(PromptTemplates.Lookup lookup) {
         + "\n\n" + productProposalCriteria() + "\n\n" + text(PromptType.KNOWLEDGE_REMOVALS);
   }
 
-  public String discussionSuggestions() throws IOException {
+  public String discussionSuggestions(int limit) throws IOException {
     final PromptTemplate template = lookup.get(PromptType.DISCUSSION_SUGGESTIONS);
     final Map<String, String> values = new HashMap<>();
+    values.put("maxFactCharacters", Integer.toString(limit));
     if (template.variables().contains("productProposalCriteria")) {
       values.put("productProposalCriteria", productProposalCriteria());
     }

@@ -201,7 +201,7 @@ final class RepositoryMemoryService implements MemoryService {
     return published.find(files.path(memoryId)).or(() -> published.entry(memoryId));
   }
 
-  /** A Lesson leaves the Product untouched, so it misses the revision check in writeReviewed. */
+  /** Check both files for decisions which bypass the revision check in writeReviewed. */
   void requireCurrentReview(MemorySuggestionDbo item) throws IOException {
     final String key = item.proposal().filename();
     final Optional<MemoryDbo> cached = find(key);
@@ -331,6 +331,31 @@ final class RepositoryMemoryService implements MemoryService {
       throw new UncheckedIOException("Could not delete entry " + memory.memoryId(), e);
     }
     publish(cache.with(file, Optional.empty()));
+  }
+
+  /** Readers see the removal, history and pending replacements in one catalog generation. */
+  void finishReview(MemorySuggestionDbo closed, ReviewCache reviews) throws IOException {
+    final MemorySuggestionDbo.Decision decision = closed.decision().orElseThrow();
+    final MemoryCache updated = cache.toBuilder().reviews(reviews).build();
+    if (!decision.deleted()) {
+      suggestions.save(closed);
+      publish(updated);
+      return;
+    }
+    final Path file = files.path(decision.previous().orElseThrow().memoryId());
+    final MemoryCache removed = updated.with(file, Optional.empty());
+    refreshRequired = true;
+    try {
+      suggestions.prepareDeletion(closed);
+      files.delete(file);
+      suggestions.finishDeletion(closed);
+      publish(removed);
+      refreshRequired = false;
+    } finally {
+      if (refreshRequired) {
+        refresh();
+      }
+    }
   }
 
   @Override

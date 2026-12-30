@@ -43,11 +43,19 @@
   const requests = [];
   const batches = [];
   const decisions = [];
+  const resolutions = [];
   const drafts = [];
   const investigation = q("#proposal-investigation");
   investigation.submit = () => drafts.push(new FormData(investigation));
   window.fetch = (url, options) => {
     if (options?.method !== "POST") return original(url, options);
+    if (url.endsWith("/resolve")) {
+      resolutions.push(JSON.parse(options.body));
+      return Promise.resolve(Response.json({ id: url.split("/").at(-2), applied: true }));
+    }
+    if (url.endsWith("/split-drafts")) {
+      return Promise.resolve(Response.json({ facts: ["Keep pins.", "Remember zoom."] }));
+    }
     if (url.endsWith("/5/decision")) {
       decisions.push(Object.fromEntries(options.body));
       return Promise.resolve(Response.json({ id: "5", applied: decisions.length === 2, error: "Retry" }));
@@ -65,12 +73,13 @@
   function check(ok, message) {
     if (!ok) throw Error(message);
   }
-  async function finished() {
+  // The progress dialog closes when the response is buffered, before JSON is applied.
+  async function finished(condition) {
     for (let i = 0; i < 100; i++) {
-      if (!q(".modal-progress")) return;
+      if (!q(".modal-progress") && condition()) return;
       await new Promise(resolve => setTimeout(resolve, 10));
     }
-    throw Error("Progress did not finish");
+    throw Error("Review did not finish " + condition);
   }
   try {
     await import("/proposal-queue.js");
@@ -115,7 +124,7 @@
     click("#rewrite-selection");
     q("#rewrite-instruction").value = "Shorter";
     click("#generate-drafts");
-    await finished();
+    await finished(() => q(".draft-table mark"));
     check(requests.join() === "Shorter,Shorter" && q(".draft-table mark"), "Shared instruction");
     click(".draft-table .proposal-edit");
     q(".draft-table textarea").value = "Manual draft";
@@ -189,22 +198,55 @@
     check(q("#proposal-detail").open && drafts.at(-1).get("draftText") === result.value
       && drafts.at(-1).get("draftMode") === "REPLACE", "Investigate an unsaved replacement");
     replace.click();
-    await finished();
+    await finished(() => q("#proposal-detail .field-error"));
     check(q("#proposal-detail").open && document.activeElement === result
       && result.value === "Edited\n\nreplacement" && decisions[0].action === "REPLACE",
       "Keep the edited text on error");
     lesson.click();
-    await finished();
+    await finished(() => !individual.isConnected);
     check(!individual.isConnected && decisions[1].action === "LESSON"
       && decisions.every(entry => entry.body === result.value && entry.revision === "original"
         && entry.exchange === "turn") && !batches.length, "Immediate decisions use the reviewed text");
     click("#apply-decisions");
-    await finished();
+    await finished(() => other.innerText.includes("Stale"));
     const accepted = batches[0].find(item => item.action === "LESSON");
     check(accepted.edit.body === "Manual draft" && accepted.edit.category === "Navigation"
       && batches[0].length === 3, "Reviewed text and category");
     check(!boxes[0].isConnected && !boxes[4].isConnected && boxes[3].isConnected, "Partial result");
     check(q("#apply-decisions").disabled && other.innerText.includes("Stale"), "No replay");
+    for (const id of [1, 2]) {
+      boxes[id].closest("tr").querySelector("template").innerHTML = `<section class="knowledge-review">
+        <h2>Review</h2><form><input name="token" type="hidden" value="token">
+        <span hidden data-product-id="${id}" data-url="/proposals" data-revision="saved">
+          <span data-original>Pin and zoom.</span><span data-existing>Reset map.</span>
+        </span>
+        <textarea name="body">Pin and zoom.</textarea><div class="knowledge-review-actions"></div>
+        </form></section>`;
+    }
+    boxes[1].click();
+    boxes[2].click();
+    click("#reject-selection");
+    click("tr[data-id='1'] .proposal-edit");
+    click(".delete-knowledge");
+    click(".removal-confirmation .primary-action");
+    await finished(() => !boxes[1].isConnected);
+    check(resolutions[0].action === "DELETE" && resolutions[0].confirmDelete
+      && resolutions[0].revision === "saved" && !resolutions[0].facts.length
+      && q("#proposal-notice a").href.endsWith("/history"), "Confirm and remove only that proposal");
+    click("#undo-decision");
+    check(!boxes[2].closest("tr").querySelector(".proposal-state").dataset.action
+      && q("#decision-count").textContent.includes("0 to reject"), "Undo only unrelated decisions");
+    click("tr[data-id='2'] .proposal-edit");
+    click("[data-split-facts]");
+    await finished(() => q(".fact-split"));
+    q(".fact-split select").value = "SPLIT_DELETE";
+    click(".fact-split .primary-action");
+    click(".removal-confirmation .primary-action");
+    await finished(() => !boxes[2].isConnected);
+    check(resolutions[1].action === "SPLIT_DELETE" && resolutions[1].confirmDelete
+      && resolutions[1].facts.join("|") === "Keep pins.|Remember zoom."
+      && q("#proposal-notice a").target === "_blank" && other.innerText.includes("Stale"),
+      "Confirmed split preserves unrelated reviews");
     q("output").textContent = "Passed";
   } catch (error) {
     q("output").textContent = error.message;

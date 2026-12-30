@@ -9,7 +9,7 @@ including paraphrases and rules filed elsewhere.
 
 Return only new PRODUCT findings for the exact category name. Omit unrelated rules,
 technical details, guesses and duplicates. Keep removal requests out of entry text.
-Prefer one standalone fact within ${maxFactCharacters} characters per decision.
+Limit each fact to ${maxFactCharacters} Unicode code points including spaces.
 An empty findings list is a valid result.
 
 Selected category and existing knowledge

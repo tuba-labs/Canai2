@@ -11,6 +11,7 @@ import org.tubalabs.canai.board.investigation.ExchangeDbo;
 import org.tubalabs.canai.board.investigation.ExchangeDbo.Status;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
+import org.tubalabs.canai.board.memories.MemoryReview;
 import org.tubalabs.canai.board.prompts.BoardPromptService.ChatTools;
 import org.tubalabs.canai.board.prompts.context.InvestigationGuidance;
 import org.tubalabs.canai.integration.ai.prompts.PromptInput.Investigation;
@@ -23,12 +24,12 @@ public record InvestigationPrompt(RenderedPrompt rendered, Optional<UUID> guidan
 
   public static InvestigationPrompt render(BoardPromptService service, Investigation input,
       Conversation chat, Optional<ExchangeDbo> previous, boolean tools) throws IOException {
-    return render(service, input, chat, previous, tools, List.of(), Optional.empty());
+    return render(service, input, chat, previous, tools, List.of(), Optional.empty(), List.of());
   }
 
   public static InvestigationPrompt render(BoardPromptService service, Investigation input,
       Conversation chat, Optional<ExchangeDbo> previous, boolean tools, List<String> included,
-      Optional<KnowledgeVersion> pinned) throws IOException {
+      Optional<KnowledgeVersion> pinned, List<MemoryReview> targets) throws IOException {
     final Turn current = chat.turns().getLast();
     if (current.message().automatic()) {
       return new InvestigationPrompt(service.creationPlan(input), Optional.empty());
@@ -40,7 +41,7 @@ public record InvestigationPrompt(RenderedPrompt rendered, Optional<UUID> guidan
       return new InvestigationPrompt(withContext(draft, note, Optional.empty()), Optional.empty());
     }
     final boolean resume = previous.flatMap(ExchangeDbo::thread).isPresent();
-    final RenderedPrompt base = discussion(service, input, chat, resume, tools);
+    final RenderedPrompt base = discussion(service, input, chat, resume, tools, targets);
     final List<String> expertise = chat.categories().stream()
         .filter(name -> !included.contains(name)).toList();
     if (expertise.isEmpty()) {
@@ -84,7 +85,8 @@ public record InvestigationPrompt(RenderedPrompt rendered, Optional<UUID> guidan
   }
 
   private static RenderedPrompt discussion(BoardPromptService service, Investigation input,
-      Conversation chat, boolean resume, boolean tools) throws IOException {
+      Conversation chat, boolean resume, boolean tools, List<MemoryReview> targets)
+      throws IOException {
     if (chat.turns().getLast().message().interview().isPresent()) {
       return service.render(PromptType.INVESTIGATION_INTERVIEW, input);
     }
@@ -97,7 +99,7 @@ public record InvestigationPrompt(RenderedPrompt rendered, Optional<UUID> guidan
             || turn.attempt().status() != Status.COMPLETED)
         .anyMatch(turn -> turn.message().interview().isPresent());
     return service.discussion(input, access, resume, afterInterview,
-        chat.header().sourceCategory());
+        chat.header().sourceCategory(), targets);
   }
 
   // Proposal forks leave the original thread untouched. Compaction or uncertain delivery

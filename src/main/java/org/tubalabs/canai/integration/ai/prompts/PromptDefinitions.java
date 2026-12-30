@@ -52,6 +52,11 @@ class PromptDefinitions {
   }
 
   @Bean
+  PromptDefinition splitPrompt() {
+    return new PromptDefinition(PromptType.FACT_SPLIT, ReplyKind.FACT_SPLIT);
+  }
+
+  @Bean
   PromptDefinition summaryRewritePrompt() {
     return new PromptDefinition(PromptType.SUMMARY_REWRITE, ReplyKind.SUMMARY);
   }

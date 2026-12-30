@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.google.common.jimfs.Configuration;
 import com.google.common.jimfs.Jimfs;
 import java.io.IOException;
@@ -292,6 +293,63 @@ class BoardPromptServiceTest extends BoardPromptFixture {
     for (final String invalid : List.of("Filtre 🎯!", "a\\nb", "a\\r", "a\\u2028b", " ", "",
         "x\",\"body\":\"y")) {
       assertThatThrownBy(() -> prompt.validateReply("{\"summary\":\"" + invalid + "\"}"))
+          .isInstanceOf(InvalidPromptReplyException.class);
+    }
+  }
+
+  @Test
+  void separatesIndependentProductRulesInEachWorkflowAtTheBoardLimit() throws IOException {
+    settings = settings.toBuilder().maxFactCharacters(Optional.of(83)).build();
+    final PromptInput.Saved ticket = new PromptInput.Saved(create().id());
+    final PromptInput.Investigation chat = new PromptInput.Investigation("test", "a".repeat(40),
+        Optional.empty(), List.of(), "What should we remember?");
+    for (final RenderedPrompt prompt : List.of(
+        prompts.discussion(chat, BoardPromptService.ChatTools.BOARD, false, false, Optional.empty()),
+        prompts.discussion(chat, BoardPromptService.ChatTools.BOARD, true, false, Optional.empty()),
+        prompts.render(PromptType.IMPLEMENTATION, ticket),
+        prompts.render(PromptType.IMPLEMENTATION_RESUME, ticket),
+        prompts.render(PromptType.PRODUCT_DISCOVERY, new PromptInput.Discovery("Magic")),
+        prompts.render(PromptType.DREAMING, new PromptInput.Dream("Regular review")),
+        prompts.render(PromptType.DREAMING, new PromptInput.Dream("Discovery", true)))) {
+      assertThat(prompt.text().replaceAll("\\s+", " ")).as(prompt.type().name()).contains(
+          "separate independently changeable rules. Write each as a standalone fact",
+          "Keep each rule with its conditions, exceptions and rationale",
+          "Use a longer reference only if splitting or shortening would lose meaning",
+          "83 Unicode code points", "verbatim `quote`", "duplicates");
+    }
+  }
+
+  @Test
+  void mageCanUseFiveFactsWithoutFixingTheNumberForOtherProposals() throws IOException {
+    final List<String> facts = List.of(
+        "Mage Elemental (Become Element): teleport, one shockwave in ability gem "
+            + "color, no extra hit. (Equipped weapon damage + triggered damage effects) × "
+            + "ability gem fineness. Weapon gems in wave. CD 20s.",
+        "Mage Portal Move: portals open at the Mage and aimed destination. As the Mage "
+            + "falls through, an elemental bomb explodes at departure for about Elemental "
+            + "damage. 10s cooldown.",
+        "Mage Gravityportal: floor portal plus one high enough to show the fall. "
+            + "Enemies vanish fully below before emerging feet first above. Each part stays "
+            + "hidden until it crosses. Both last 5s.",
+        "Mage Gravityportal: both portals 2/3/4/5 m wide by gem size. Enemies fall "
+            + "repeatedly, accelerating to expiry. Fall damage scales 1× (≤1s) to 5× (full "
+            + "5s), balanced around Slam damage. CD 20s.",
+        "Mage Reverse Entropy: enemy attacks heal Mage and hurt attackers. Attack "
+            + "damage × gem power. Planets, stars and a portal orbit Mage. Duration "
+            + "4/6/8/10s by gem size. 10s cooldown.");
+    final RenderedPrompt split = prompts.render(PromptType.FACT_SPLIT,
+        new PromptInput.Fact(String.join(" ", facts), MemoryDbo.DEFAULT_MAX_FACT_CHARACTERS));
+    final String json = new JsonMapper().writeValueAsString(new PromptReply.Facts(facts));
+    assertThat(split.validateReply(json)).isEqualTo(new PromptReply.Facts(facts));
+    assertThat(facts).allMatch(text -> MemoryDbo.preview(text).fitsFact(199));
+    final RenderedPrompt small = prompts.render(PromptType.FACT_SPLIT,
+        new PromptInput.Fact("A short rule", 2));
+    assertThat(small.validateReply("""
+        {"facts":["🚗!","OK"]}
+        """)).isInstanceOf(PromptReply.Facts.class);
+    assertThat(small.validateReply("{\"facts\":[]}")).isEqualTo(new PromptReply.Facts(List.of()));
+    for (final String invalid : List.of("\"A\"", "\"A\",\"abc\"", "\"A\",\"a\"", "\"A\",\" \"")) {
+      assertThatThrownBy(() -> small.validateReply("{\"facts\":[" + invalid + "]}"))
           .isInstanceOf(InvalidPromptReplyException.class);
     }
   }
@@ -642,7 +700,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         PromptType.INSTRUCTION_DRAFT, PromptType.DREAM_UPDATE, PromptType.KNOWLEDGE_AUDIT,
         PromptType.TICKET_REWRITE, PromptType.CATEGORY_CHECK, PromptType.DESIGN,
         PromptType.CODE_HEALTH,
-        PromptType.DREAMING, PromptType.FACT_REWRITE, PromptType.SUMMARY_REWRITE,
+        PromptType.DREAMING, PromptType.FACT_REWRITE, PromptType.FACT_SPLIT,
+        PromptType.SUMMARY_REWRITE,
         PromptType.YOLO_PLAN, PromptType.YOLO_EXECUTE,
         PromptType.MAINTENANCE_PLAN, PromptType.MAINTENANCE_EXECUTE, PromptType.MAINTENANCE_VERIFY,
         PromptType.TEST_FEATURE, PromptType.IMPLEMENTATION,
@@ -665,7 +724,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
             new PromptInput.Discovery("[{\"category\":\"Board\"}]");
         case INSTRUCTION_DRAFT -> new PromptInput.Instructions("{\"name\":\"Toolbar\"}");
         case KNOWLEDGE_AUDIT -> new PromptInput.Audit("Review this catalog", 199);
-        case FACT_REWRITE -> new PromptInput.Fact("Keep the queue visible.", 30);
+        case FACT_REWRITE, FACT_SPLIT -> new PromptInput.Fact("Keep the queue visible.", 30);
         case SUMMARY_REWRITE -> new PromptInput.Summary("Saved summary and content", 20);
         case MAINTENANCE_PLAN, MAINTENANCE_EXECUTE, MAINTENANCE_VERIFY ->
             new PromptInput.Saved(maintenance.id());
@@ -685,7 +744,7 @@ class BoardPromptServiceTest extends BoardPromptFixture {
         case CATEGORY_DISCOVERY, PRODUCT_DISCOVERY -> "[{\"category\":\"Board\"}]";
         case INSTRUCTION_DRAFT -> "{\"name\":\"Toolbar\"}";
         case KNOWLEDGE_AUDIT -> "Review this catalog";
-        case FACT_REWRITE -> "Keep the queue visible.";
+        case FACT_REWRITE, FACT_SPLIT -> "Keep the queue visible.";
         case SUMMARY_REWRITE -> "Saved summary and content";
         case MAINTENANCE_PLAN, MAINTENANCE_EXECUTE, MAINTENANCE_VERIFY -> maintenance.id().value();
         case YOLO_PLAN, YOLO_EXECUTE -> yolo.id().value();
@@ -747,7 +806,8 @@ class BoardPromptServiceTest extends BoardPromptFixture {
           && type != PromptType.ADVICE && type != PromptType.CANCEL && type != PromptType.REPAIR
           && type != PromptType.CODE_HEALTH && type != PromptType.KNOWLEDGE_AUDIT
           && type != PromptType.PRODUCT_DISCOVERY
-          && type != PromptType.FACT_REWRITE && type != PromptType.SUMMARY_REWRITE
+          && type != PromptType.FACT_REWRITE && type != PromptType.FACT_SPLIT
+          && type != PromptType.SUMMARY_REWRITE
           && type != PromptType.DREAMING) {
         assertThat(rendered.validateReply("""
             {"outcome":"needs_input","questions":["A?","B?"],"progress":"Checkpoint"}

@@ -20,11 +20,13 @@ import org.tubalabs.canai.app.board.activity.BoardActivity;
 import org.tubalabs.canai.app.board.data.BoardMemoryManager;
 import org.tubalabs.canai.app.board.data.BoardTicketManager;
 import org.tubalabs.canai.app.board.registration.BoardBaseDbo;
+import org.tubalabs.canai.board.InvalidSetting;
 import org.tubalabs.canai.board.memories.EntryDecision;
 import org.tubalabs.canai.board.memories.MemoryReview;
 import org.tubalabs.canai.board.memories.MemoryReview.Edit;
 import org.tubalabs.canai.board.memories.MemoryReviewConflict;
 import org.tubalabs.canai.board.memories.MemorySuggestionService;
+import org.tubalabs.canai.board.memories.ProductDecision;
 import org.tubalabs.canai.http.FormToken;
 
 @RestController
@@ -35,6 +37,29 @@ class BulkReviewController {
   private final BoardActivity activity;
   private final BoardMemoryManager knowledge;
   private final BoardTicketManager tickets;
+
+  @PostMapping("/r/{id}/knowledge/proposals/{proposal}/resolve")
+  Resolution resolve(@PathVariable String id, @PathVariable UUID proposal,
+      @RequestHeader("X-Canai-Token") String token, @RequestBody ProductDecision decision,
+      HttpSession session) throws IOException {
+    FormToken.require(session, token, "Reopen the Product knowledge suggestion.");
+    final BoardBaseDbo board = page.board(id);
+    try {
+      knowledge.requireEnabled(board);
+      knowledge.suggestionsForBoard(board).resolve(proposal, decision, page.factLimit(board),
+          tickets.forBoard(board));
+      activity.written(id);
+      return new Resolution(proposal, true, "", "");
+    } catch (final MemoryReviewConflict | IllegalArgumentException e) {
+      return new Resolution(proposal, false, e.getMessage(), InvalidSetting.fieldOf(e).orElse(""));
+    } catch (final IOException | UncheckedIOException e) {
+      log.error("Could not confirm review of proposal {}", proposal, e);
+      return new Resolution(proposal, false, "Check History before retrying this decision.", "");
+    }
+  }
+
+  record Resolution(UUID id, boolean applied, String error, String field) {
+  }
 
   @PostMapping("/r/{id}/knowledge/proposals/{proposal}/decision")
   Result decide(@PathVariable String id, @PathVariable UUID proposal,

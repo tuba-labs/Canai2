@@ -22,9 +22,18 @@ public record MemorySuggestionDbo(
     @NonNull Optional<String> summary,
     UUID entryId,
     boolean lesson,
-    Optional<Evidence> evidence) {
+    Optional<Evidence> evidence,
+    Optional<UUID> splitFrom) {
 
   public record Evidence(String category, String quote, String source, String justification) {
+  }
+
+  public MemorySuggestionDbo(UUID id, long sequence, Optional<TicketId> ticket,
+      MemoryProposal proposal, Optional<Publication> publication, Optional<Decision> decision,
+      Optional<KnowledgeOrigin> origin, Optional<String> summary, UUID entryId, boolean lesson,
+      Optional<Evidence> evidence) {
+    this(id, sequence, ticket, proposal, publication, decision, origin, summary, entryId, lesson,
+        evidence, Optional.empty());
   }
 
   public MemorySuggestionDbo(UUID id, long sequence, Optional<TicketId> ticket,
@@ -41,6 +50,7 @@ public record MemorySuggestionDbo(
   }
 
   public MemorySuggestionDbo {
+    splitFrom = splitFrom == null ? Optional.empty() : splitFrom;
     evidence = evidence == null ? Optional.empty() : evidence;
     if (entryId == null) {
       entryId = MemoryDbo.entryId(proposal.filename());
@@ -81,6 +91,10 @@ public record MemorySuggestionDbo(
   }
 
   public boolean canAcceptAsLesson() {
+    return pendingProductWrite();
+  }
+
+  boolean pendingProductWrite() {
     return !lesson && !removal() && decision.isEmpty() && publication.isEmpty();
   }
 
@@ -97,11 +111,33 @@ public record MemorySuggestionDbo(
     return summary.orElseGet(() -> MemoryFile.summary(proposal.content()));
   }
 
-  public record Decision(@NonNull Outcome outcome, @NonNull Instant timestamp) {
+  public record Decision(@NonNull Outcome outcome, @NonNull Instant timestamp,
+                         Optional<UUID> split, Optional<MemoryDbo> previous, boolean deleted) {
+    public Decision(Outcome outcome, Instant timestamp) {
+      this(outcome, timestamp, Optional.empty(), Optional.empty(), false);
+    }
+
+    public Decision {
+      split = split == null ? Optional.empty() : split;
+      previous = previous == null ? Optional.empty() : previous;
+      if ((outcome == Outcome.SPLIT) != split.isPresent() || deleted && previous.isEmpty()) {
+        throw new IllegalArgumentException("Incomplete Product knowledge decision.");
+      }
+    }
+
+    public String label() {
+      final String result = switch (outcome) {
+        case ACCEPTED -> "Accepted";
+        case REJECTED -> "Rejected";
+        case SPLIT -> "Split into facts";
+      };
+      return previous.isEmpty() ? result
+          : result + (deleted ? " · Existing knowledge deleted" : " · Existing knowledge kept");
+    }
   }
 
   public enum Outcome {
-    ACCEPTED, REJECTED
+    ACCEPTED, REJECTED, SPLIT
   }
 
   public record Publication(@NonNull String revision, @NonNull MemoryDbo result,

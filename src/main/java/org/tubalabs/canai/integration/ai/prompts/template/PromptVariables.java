@@ -28,7 +28,8 @@ public final class PromptVariables {
         case REFERENCE_GUIDANCE -> List.of("source");
         case BATCH_CREATION -> List.of("firstNumber", "batchSize");
         case KNOWLEDGE_SUGGESTIONS -> List.of("maxFactCharacters");
-        case DISCUSSION_SUGGESTIONS -> List.of("productProposalCriteria", "knowledgeRemovals");
+        case DISCUSSION_SUGGESTIONS -> List.of("productProposalCriteria", "knowledgeRemovals",
+            "maxFactCharacters");
         default -> List.of();
       };
     }
@@ -44,7 +45,7 @@ public final class PromptVariables {
       case ADVICE -> List.of("blocker", "message");
       case REPAIR -> List.of("blocker");
       case CODE_HEALTH, DREAMING, DREAM_UPDATE -> List.of("dreamEvidence", "maxFactCharacters");
-      case FACT_REWRITE -> List.of("entryText", "maxFactCharacters");
+      case FACT_REWRITE, FACT_SPLIT -> List.of("entryText", "maxFactCharacters");
       case SUMMARY_REWRITE -> List.of("summaryEntry");
       case KNOWLEDGE_AUDIT -> List.of("auditEntries", "maxFactCharacters");
       case COMMON_INSTRUCTIONS -> Stream.concat(Stream.of(WARMED, "boardKnowledge"),

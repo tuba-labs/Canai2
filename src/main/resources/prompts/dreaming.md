@@ -31,8 +31,7 @@ never invent which one is intended.
   Keep removal requests out of entry text. Omit the removal if the assignment excludes
   it or you cannot verify a matching entry.
 
-- Prefer a standalone fact in `content`. Use shorthand only when unambiguous.
-  Use a longer reference only if shortening obscures a rule, exception or rationale.
+- Use shorthand only when unambiguous.
   Check tickets, interviews and comments. Code alone cannot establish intent.
 - Learn product terms from docs, definitions and tests. Search synonyms and alternate names.
   Compare similar subjects to separate shared rules from specific exceptions. A shared name

@@ -149,15 +149,30 @@ public sealed interface PromptReply {
   record Replacement(String path, String before, String after) {
   }
 
+  record Facts(List<String> facts) implements PromptReply {
+    public Facts {
+      facts = List.copyOf(facts);
+      if (facts.stream().map(KnowledgeChange::contentKey).distinct().count() != facts.size()) {
+        throw new IllegalArgumentException("Duplicate facts.");
+      }
+    }
+  }
+
+  record Split(UUID proposal, List<String> facts) {
+    public Split {
+      facts = new Facts(facts).facts();
+    }
+  }
+
   record Answer(String answer,
                 @JsonIgnoreProperties({"quote", "source", "justification", "evidence",
                     "repositoryRelevance"}) KnowledgeRequest saveRequest,
                 CategoryChange categoryChange, List<AnswerFile> files,
                 List<Proposal> tickets, Plan plan,
                 List<KnowledgeChange> proposedProductKnowledge,
-                List<KnowledgeChange> lessons) implements PromptReply {
+                List<KnowledgeChange> lessons, Split split) implements PromptReply {
     public Answer(String answer) {
-      this(answer, null, null, List.of(), List.of(), null, List.of(), List.of());
+      this(answer, null, null, List.of(), List.of(), null, List.of(), List.of(), null);
     }
 
     public Answer {
@@ -165,6 +180,10 @@ public sealed interface PromptReply {
           : List.copyOf(proposedProductKnowledge);
       lessons = lessons == null ? List.of() : List.copyOf(lessons);
       KnowledgeChange.validateBatch(proposedProductKnowledge, lessons);
+      if (split != null && (saveRequest != null || !proposedProductKnowledge.isEmpty()
+          || !lessons.isEmpty())) {
+        throw new IllegalArgumentException("Split drafts cannot also submit proposals.");
+      }
       if (saveRequest != null && (!proposedProductKnowledge.isEmpty() || !lessons.isEmpty())) {
         throw new IllegalArgumentException("Use the arrays for multiple knowledge requests.");
       }

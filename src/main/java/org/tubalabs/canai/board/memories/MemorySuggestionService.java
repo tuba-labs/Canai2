@@ -39,6 +39,9 @@ public interface MemorySuggestionService {
 
   void decide(EntryDecision decision, TicketGitRepoStorage store) throws IOException;
 
+  void resolve(UUID id, ProductDecision decision, int factLimit, TicketGitRepoStorage store)
+      throws IOException;
+
   ProductScope scope(String category, UUID id);
 
   int propose(ProductScope scope, List<ProductFinding> findings) throws IOException;

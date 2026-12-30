@@ -34,12 +34,21 @@ public class FactRewriter {
 
   public PromptReply.Fact suggest(BoardBaseDbo board, String text, String instruction)
       throws IOException {
+    return (PromptReply.Fact) generate(board, text, instruction, PromptType.FACT_REWRITE);
+  }
+
+  public PromptReply.Facts split(BoardBaseDbo board, String text) throws IOException {
+    return (PromptReply.Facts) generate(board, text, "", PromptType.FACT_SPLIT);
+  }
+
+  private PromptReply generate(BoardBaseDbo board, String text, String instruction,
+      PromptType type) throws IOException {
     final BoardSettingsDbo defaults = settings.loadTicketDefaults(board);
     final EngineChoice choice = defaults.suggestedDesignEngine()
         .orElseThrow(() -> new AgentException("Choose a design engine."));
     final Harness harness = harnesses.find(choice.harness()).filter(Harness::enabled)
         .orElseThrow(() -> new AgentException("The design harness is unavailable."));
-    final RenderedPrompt prompt = prompts.forBoard(board).render(PromptType.FACT_REWRITE,
+    final RenderedPrompt prompt = prompts.forBoard(board).render(type,
         new PromptInput.Fact(text, defaults.factLimit()));
     final Path directory = runtime.runs().resolve(board.id()).resolve("fact-rewrite")
         .resolve(UUID.randomUUID().toString());
@@ -49,8 +58,7 @@ public class FactRewriter {
         + "the rule and fact limit):\n" + instruction.strip() + "\n\n";
     final HarnessRequest request = new HarnessRequest(choice, guidance + prompt.text(),
         workspace, directory, HarnessRequest.Access.READ_ONLY);
-    final HarnessRun run = runs.isolated(harness, request, board,
-        PromptType.FACT_REWRITE);
+    final HarnessRun run = runs.isolated(harness, request, board, type);
     final String reply;
     try {
       reply = HarnessRun.await(run, timeout).response();
@@ -58,6 +66,6 @@ public class FactRewriter {
       runs.cancel(run);
       throw e;
     }
-    return (PromptReply.Fact) prompt.validateReply(reply);
+    return prompt.validateReply(reply);
   }
 }

@@ -22,6 +22,7 @@ import org.tubalabs.canai.app.restart.RestartAdmission.Operation;
 import org.tubalabs.canai.app.restart.RestartAdmission.Permit;
 import org.tubalabs.canai.app.startup.StartupChecks;
 import org.tubalabs.canai.board.memories.MemoryDbo;
+import org.tubalabs.canai.board.memories.MemoryReview;
 import org.tubalabs.canai.board.memories.MemoryReview.Edit;
 import org.tubalabs.canai.board.memories.MemoryReview.Mode;
 import org.tubalabs.canai.board.memories.MemoryReviewConflict;
@@ -46,7 +47,7 @@ class FactRewriteController {
       HttpSession session) throws IOException {
     FormToken.require(session, token, "Reopen the entry.");
     final BoardBaseDbo board = page.board(id);
-    return rewrite(board, "", () -> knowledge.forBoard(board).preview(entry, revision, body));
+    return rewrite(board, "", false, () -> knowledge.forBoard(board).preview(entry, revision, body));
   }
 
   @PostMapping("/r/{id}/knowledge/proposals/{proposal}/rewrite")
@@ -58,16 +59,35 @@ class FactRewriteController {
       @RequestParam String body, HttpSession session) throws IOException {
     FormToken.require(session, token, "Reopen the Product knowledge suggestion.");
     final BoardBaseDbo board = page.board(id);
-    return rewrite(board, instruction, () -> knowledge.suggestionsForBoard(board)
+    return rewrite(board, instruction, false, () -> knowledge.suggestionsForBoard(board)
         .preview(proposal, ticket, revision, new Edit(mode, body, false)));
   }
 
-  private ResponseEntity<?> rewrite(BoardBaseDbo board, String instruction, Preview preview) {
+  @PostMapping("/r/{id}/knowledge/proposals/{proposal}/split-drafts")
+  ResponseEntity<?> split(@PathVariable String id, @PathVariable UUID proposal,
+      @RequestParam String token, @RequestParam String revision, @RequestParam String body,
+      HttpSession session) throws IOException {
+    FormToken.require(session, token, "Reopen the Product knowledge suggestion.");
+    final BoardBaseDbo board = page.board(id);
+    return rewrite(board, "", true, () -> {
+      knowledge.requireEnabled(board);
+      final MemoryReview review = knowledge.suggestionsForBoard(board).pending().stream()
+          .filter(item -> item.suggestion().id().equals(proposal) && item.canSplit())
+          .findFirst().orElseThrow(() -> new IllegalArgumentException("Unavailable proposal."));
+      return knowledge.suggestionsForBoard(board).preview(proposal, review.suggestion().ticket(),
+          revision, new Edit(revision.isEmpty() ? Mode.NEW : Mode.MERGE, body, false));
+    });
+  }
+
+  private ResponseEntity<?> rewrite(BoardBaseDbo board, String instruction, boolean split,
+      Preview preview) {
     try (final Permit permit = admission.interactive(Operation.FACT_REWRITE, board)) {
       if (!startup.ready()) {
         return error(HttpStatus.SERVICE_UNAVAILABLE, "Board setup is incomplete.");
       }
-      return ResponseEntity.ok(rewriter.suggest(board, preview.load().memory(), instruction));
+      final String text = preview.load().memory();
+      return ResponseEntity.ok(split ? rewriter.split(board, text)
+          : rewriter.suggest(board, text, instruction));
     } catch (final MemoryReviewConflict e) {
       return error(HttpStatus.CONFLICT, e.getMessage());
     } catch (final InvalidPromptReplyException e) {

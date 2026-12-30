@@ -1,5 +1,6 @@
 Optionally propose knowledge changes for human review. Use the arrays for updates,
 removals or multiple suggestions. Use saveRequest only for a single new entry.
+Each Product fact may use up to ${maxFactCharacters} Unicode code points including spaces.
 ${productProposalCriteria}
 
 Lessons (LESSON) are advisory.

@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -34,6 +35,8 @@ import org.tubalabs.canai.board.investigation.TicketCreation;
 import org.tubalabs.canai.board.investigation.TurnDbo;
 import org.tubalabs.canai.board.investigation.TurnDbo.Kind;
 import org.tubalabs.canai.board.knowledge.KnowledgeVersion;
+import org.tubalabs.canai.board.memories.EntryProposal;
+import org.tubalabs.canai.board.memories.MemoryReview;
 import org.tubalabs.canai.board.prompts.BoardPromptService;
 import org.tubalabs.canai.board.prompts.InvestigationPrompt;
 import org.tubalabs.canai.board.prompts.context.CreationContext;
@@ -220,7 +223,7 @@ public class InvestigationRunner {
           ? Optional.of(memories.revision(board, revision.get())) : Optional.empty();
       final InvestigationPrompt prompt = InvestigationPrompt.render(service,
           input, chat, previous, harness.supportsBoardMcp(),
-          included, pinned);
+          included, pinned, splitTargets(board, chat));
       final RenderedPrompt linked = thread.isPresent() ? prompt.rendered()
           : prompt.withSource(service.fragments(), chat.header().sourceDream().isPresent()
               ? "Dreaming finding" : "ticket", store.sourceContext(chat.header()));
@@ -235,6 +238,23 @@ public class InvestigationRunner {
             : interview ? "Checking requirements…"
             : "Investigating " + branch + "…"));
     return new Prepared(rendered, commit);
+  }
+
+  private List<MemoryReview> splitTargets(BoardBaseDbo board, Conversation chat)
+      throws IOException {
+    if (chat.header().privateChat()) {
+      return List.of();
+    }
+    final Set<UUID> exchanges = chat.turns().stream().filter(Conversation.Turn::knowledgeProposals)
+        .map(turn -> turn.attempt().id()).collect(Collectors.toSet());
+    final Optional<UUID> source = chat.sourceProposal();
+    if (source.isEmpty() && exchanges.isEmpty() || memories.disabled(board)) {
+      return List.of();
+    }
+    return memories.suggestionsForBoard(board).pending().stream().filter(MemoryReview::canSplit)
+        .filter(review -> source.filter(review.suggestion().id()::equals).isPresent()
+            || review.suggestion().proposal() instanceof EntryProposal entry
+            && entry.chatExchange().filter(exchanges::contains).isPresent()).toList();
   }
 
   private HarnessRequest managed(Harness harness, BoardBaseDbo board, InvestigationStore store,

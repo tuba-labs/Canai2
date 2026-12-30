@@ -41,7 +41,7 @@ public final class EntryRemoval {
     requireRemovable(original.id(), filename, ownReview);
   }
 
-  private void requireRemovable(UUID id, Optional<String> filename, Optional<UUID> ownReview) {
+  void requireRemovable(UUID id, Optional<String> filename, Optional<UUID> ownReview) {
     if (products.cache().reviews().pending().stream()
         .filter(review -> !ownReview.equals(Optional.of(review.id())))
         .anyMatch(review -> review.entryId().equals(id)

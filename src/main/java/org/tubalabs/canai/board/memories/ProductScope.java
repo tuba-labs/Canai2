@@ -37,12 +37,17 @@ public record ProductScope(String name, UUID id, List<String> aliases, List<Stri
     if (!current.instructions.equals(instructions) || !current.aliases.equals(aliases)) {
       throw new MemoryReviewConflict("Category guidance changed. Reopen the category editor.");
     }
+    final Set<String> known = knownContent(cache);
+    return findings.stream()
+        .filter(item -> item.kind() == ProductFinding.Kind.PRODUCT && name.equals(item.category()))
+        .filter(item -> known.add(KnowledgeChange.contentKey(item.content()))).toList();
+  }
+
+  static Set<String> knownContent(MemoryCache cache) {
     final Set<String> known = new HashSet<>();
     cache.all().forEach(item -> known.add(KnowledgeChange.contentKey(item.memory())));
     cache.reviews().all().stream().filter(item -> !item.lesson())
         .forEach(item -> known.add(KnowledgeChange.contentKey(item.proposal().content())));
-    return findings.stream()
-        .filter(item -> item.kind() == ProductFinding.Kind.PRODUCT && name.equals(item.category()))
-        .filter(item -> known.add(KnowledgeChange.contentKey(item.content()))).toList();
+    return known;
   }
 }

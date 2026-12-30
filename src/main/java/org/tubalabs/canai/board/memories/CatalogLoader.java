@@ -23,6 +23,9 @@ record CatalogLoader(MemoryFiles products, MemorySuggestionFiles suggestions) {
             .thenComparing(item -> item.origin().exchange().toString())).toList();
     final ReviewCache reviews = suggestions.load(publications);
     MemoryCache replacement = read(knowledge.lessons(publications), publications, reviews);
+    if (suggestions.recoverDeletion(replacement)) {
+      return load(recovered);
+    }
     if (products.removals().recover(replacement)) {
       replacement = read(knowledge.lessons(publications), publications, reviews);
     }
