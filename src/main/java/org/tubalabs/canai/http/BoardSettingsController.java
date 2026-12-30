@@ -372,6 +372,10 @@ class BoardSettingsController {
     if (poolSize != null && (poolSize < 0 || poolSize > BoardSettingsManager.MAX_PARALLELISM)) {
       binding.rejectValue("workspacePoolSize", "outOfRange");
     }
+    final Integer reserved = form.reservedWorkers();
+    if (reserved != null && (reserved < 0 || reserved > BoardSettingsManager.MAX_PARALLELISM)) {
+      binding.rejectValue("reservedWorkers", "outOfRange");
+    }
     if (section == Section.LAYOUT && !binding.hasErrors() && form.runningPlacement() == null) {
       binding.rejectValue("runningPlacement", "required");
     }

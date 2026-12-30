@@ -2,8 +2,12 @@ package org.tubalabs.canai.app.ticket.execution;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
@@ -55,8 +59,8 @@ class BoardTicketQueue {
     return Set.copyOf(harnesses.installed().stream().map(Harness::id).toList());
   }
 
-  record Recovery(Set<Key> blocked, int occupied, boolean waiting) {
-    static final Recovery CLEAR = new Recovery(Set.of(), 0, false);
+  record Recovery(Set<Key> blocked, List<String> occupiedBoards, boolean waiting) {
+    static final Recovery CLEAR = new Recovery(Set.of(), List.of(), false);
   }
 
   Recovery reconcile(AgentClient client, TicketWorkers workers) throws IOException {
@@ -65,7 +69,7 @@ class BoardTicketQueue {
     final Set<Key> blocked = new HashSet<>();
     final Set<UUID> unresolved = new HashSet<>();
     boolean waiting = false;
-    int occupied = 0;
+    final List<String> occupied = new ArrayList<>();
     for (final BoardBaseDbo board : boards.list()) {
       final TicketGitRepoStorage store;
       try {
@@ -89,7 +93,7 @@ class BoardTicketQueue {
             blocked.add(key);
             unresolved.add(exchange);
             if (matching) {
-              occupied++;
+              occupied.add(board.id());
             }
             if (!reported.contains(exchange)) {
               log.error("Unresolved agent run {} on {} for {}. Check service receipts.",
@@ -117,7 +121,7 @@ class BoardTicketQueue {
       if (!accounted.contains(run.id())) {
         blocked.add(new Key(run.board(), new TicketId(run.ticket())));
         unresolved.add(run.id());
-        occupied++;
+        occupied.add(run.board());
         if (!reported.contains(run.id())) {
           log.error("Unmatched agent receipt {} on {} for {}. Check the ticket lease.",
               run.id(), run.board(), run.ticket());
@@ -125,13 +129,30 @@ class BoardTicketQueue {
       }
     }
     reported = Set.copyOf(unresolved);
-    return new Recovery(Set.copyOf(blocked), occupied, waiting);
+    return new Recovery(Set.copyOf(blocked), List.copyOf(occupied), waiting);
+  }
+
+  TicketCapacity capacity(int shared) throws IOException {
+    final Map<BoardBaseDbo, BoardSettingsDbo> scheduling = new LinkedHashMap<>();
+    for (final BoardBaseDbo board : boards.list()) {
+      try {
+        scheduling.put(board, settings.boardScheduling(board));
+      } catch (final IOException | RuntimeException e) {
+        log.warn("Could not read scheduling settings for board {}", board.id(), e);
+      }
+    }
+    return new TicketCapacity(shared, scheduling);
   }
 
   List<TicketWorkCandidate> scan(BoardSettingsDbo app, Instant now, Predicate<Key> active)
       throws IOException {
+    return scan(boards.list(), app, now, active);
+  }
+
+  List<TicketWorkCandidate> scan(Collection<BoardBaseDbo> registered, BoardSettingsDbo app,
+      Instant now, Predicate<Key> active) {
     final Set<String> available = availableHarnesses();
-    return boards.list().stream()
+    return registered.stream()
         .flatMap(board -> scanBoard(board, app, now, active, available).stream())
         .toList();
   }

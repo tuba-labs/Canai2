@@ -117,43 +117,53 @@ class BoardTicketEngine implements TicketWorkerActivity {
       return;
     }
     final BoardSettingsDbo app = settings.loadScheduling();
-    final int slots = app.writeParallelism().orElseThrow() - workers.activeCount()
-        - recovery.occupied();
-    if (slots <= 0 || !startup.ready()) {
+    final TicketCapacity capacity = queue.capacity(app.writeParallelism().orElseThrow());
+    workers.occupiedBoards().forEach(capacity::occupy);
+    recovery.occupiedBoards().forEach(capacity::occupy);
+    if (!capacity.available() || !startup.ready()) {
       return;
     }
     final Instant now = Instant.now();
-    final List<TicketWorkCandidate> candidates = queue.scan(app, now,
+    final List<TicketWorkCandidate> candidates = queue.scan(capacity.boards(), app, now,
         key -> workers.isActive(key) || recovery.blocked().contains(key));
     if (candidates.isEmpty() && workers.idle() && recovery.blocked().isEmpty()) {
       dreams.ifPresent(worker -> worker.idle(now));
     } else {
       dreams.ifPresent(DreamWorker::yieldToTickets);
-      schedule(candidates, slots, recovery);
+      schedule(candidates, capacity, recovery);
     }
   }
 
-  private void schedule(List<TicketWorkCandidate> candidates, int slots, Recovery recovery) {
+  private void schedule(List<TicketWorkCandidate> candidates, TicketCapacity capacity,
+      Recovery recovery) {
     final List<TicketWorkCandidate> waiting = new ArrayList<>(candidates);
     if (!recovery.blocked().isEmpty()) {
       waiting.removeIf(candidate -> candidate.ticket().maintenance().isPresent());
     }
-    while (slots > 0 && !waiting.isEmpty()) {
+    while (capacity.available() && !waiting.isEmpty()) {
       final TicketWorkCandidate candidate =
           TicketWorkOrder.next(waiting, afterBoard).orElseThrow();
+      final String board = candidate.board().id();
       // Drain occupied slots once maintenance wins priority so incoming work cannot starve it.
-      if (candidate.ticket().maintenance().isPresent() && workers.activeCount() > 0) {
+      if (candidate.ticket().maintenance().isPresent()
+          && (!workers.idle() || !capacity.available(board))) {
         return;
       }
-      if (candidate.implementation() && implementationBusy(candidate, recovery)) {
+      if (!capacity.available(board)) {
+        waiting.removeIf(item -> item.board().equals(candidate.board())
+            && item.ticket().maintenance().isEmpty());
+        continue;
+      }
+      if (candidate.implementation() && capacity.singleImplementation(candidate.board())
+          && implementationBusy(candidate, recovery)) {
         waiting.removeIf(item -> item.board().equals(candidate.board()) && item.implementation());
         continue;
       }
       waiting.remove(candidate);
       if (workers.start(candidate)) {
-        slots--;
-        if (TicketWorkOrder.rotatesAcrossBoards(candidate)) {
-          afterBoard = candidate.board().id();
+        final boolean shared = capacity.occupy(board);
+        if (shared && TicketWorkOrder.rotatesAcrossBoards(candidate)) {
+          afterBoard = board;
         }
       }
     }
@@ -162,9 +172,6 @@ class BoardTicketEngine implements TicketWorkerActivity {
   private boolean implementationBusy(TicketWorkCandidate candidate, Recovery recovery) {
     final String board = candidate.board().id();
     try {
-      if (!settings.singleImplementation(candidate.board())) {
-        return false;
-      }
       if (workers.implementing(board)) {
         return true;
       }
@@ -177,7 +184,7 @@ class BoardTicketEngine implements TicketWorkerActivity {
       occupied.remove(candidate.ticket().id());
       return occupied.stream().map(candidate.store()::metadata)
           .anyMatch(TicketWorkEligibility::implementation);
-    } catch (final IOException | RuntimeException e) {
+    } catch (final RuntimeException e) {
       log.warn("Could not check implementation capacity for board {}", board, e);
       return true;
     }

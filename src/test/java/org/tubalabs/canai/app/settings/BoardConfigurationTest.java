@@ -181,6 +181,7 @@ class BoardConfigurationTest {
     assertThat(manager.cacheLifetimes().tickets()).isEqualTo(3600);
     assertThat(manager.manualProblems(board)).isTrue();
     for (final String invalid : List.of("testingBranch: canai-board", "publishBlog: true",
+        "reservedWorkers: -1", "reservedWorkers: 51", "reservedWorkers: 1.5",
         "yoloEnabled: true", "stageHooks: unsafe", "cacheSeconds: {unknown: -1}",
         "testingBranch: test\ntestingBranch: main", "suggestedDesignEngine: {harness: unknown}")) {
       Files.writeString(settings, invalid);

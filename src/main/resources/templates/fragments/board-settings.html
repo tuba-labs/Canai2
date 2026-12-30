@@ -152,6 +152,11 @@
     </section>
     <section class="settings-group" aria-labelledby="ticket-scheduling-title" th:if="${part == 'general'}">
       <h2 id="ticket-scheduling-title">Ticket scheduling</h2>
+      <div th:replace="~{fragments/board-settings :: slider(
+          'reservedWorkers', 'Reserved ticket workers', 0, 0, ${workerMax},
+          'Add workers that only this board can use. This board uses them before drawing from the
+           shared workers set by Write parallelism in App settings. Set 0 to use only shared workers.')}">
+      </div>
       <div class="settings-row">
         <label class="settings-label" for="singleImplementation">One implementation at a time</label>
         <div class="settings-control">
@@ -258,7 +263,8 @@
                          leaseDefault=${T(org.tubalabs.canai.app.settings.BoardSettingsManager).DEFAULT_MAX_RESOURCE_LEASES}">
         <div th:replace="~{fragments/board-settings :: slider(
             'writeParallelism', 'Write parallelism', ${writeDefault}, ${workerMin}, ${workerMax},
-            'Limits concurrent ticket work across all boards, including read-only design runs.')}">
+            'Sets the number of ticket workers shared by all boards, including design runs.
+             Boards can reserve additional workers in Board settings.')}">
         </div>
         <div th:replace="~{fragments/board-settings :: slider(
             'readOnlyParallelism', 'Read-only parallelism', ${readDefault}, ${workerMin}, ${workerMax},

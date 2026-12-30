@@ -23,6 +23,18 @@ in the runtime directory. On upgrade Canai ignores all old board intervals,
 even when every board used the same values. The next board settings save
 omits these values and preserves the board's Problems mode.
 
+## Reserve ticket workers for a board
+
+In **Board settings > General > Ticket scheduling**, set **Reserved ticket workers**
+and save. The default is 0. A board uses its reserved workers first, then
+competes for the workers shared through **App settings > Board defaults >
+Write parallelism**. Other boards cannot borrow idle reservations.
+
+For example, with 10 shared workers and 3 reserved on each of two boards,
+up to 16 tickets can run at once. Either board can run up to 13 on its own.
+Lowering a reservation lets running tickets finish. Reservations cover design
+and implementation and leave [resource lease limits](resource-leases.md) unchanged.
+
 ## Run one implementation at a time
 
 In **Board settings > General > Ticket scheduling**, select **One implementation
@@ -34,9 +46,9 @@ implementation worker on this board to finish, including its handoff. Tickets
 that skip design, resume after input or implement sequential items share the
 same slot. A ticket waiting for your answer frees the slot.
 
-Design work and other boards can still run in parallel within the app's
-**Write parallelism** limit. Clear the checkbox and save to allow concurrent
-implementations on this board again.
+Design work and other boards can still use available workers. Reserving more
+workers keeps the one-implementation limit in place. Clear the checkbox and
+save to allow concurrent implementations on this board again.
 
 ## Local Codex project trust
 
