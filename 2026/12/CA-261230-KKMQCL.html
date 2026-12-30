@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Add seperate board only paralellism. A board by default has 0. Adding to it incr</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-30T19:44:13.263454600Z">30 Dec 2026 · 19:44 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Add seperate board only paralellism. A board by default has 0. Adding to it incr</h1>
+    <div class="meta">
+      <span>CA-261230-KKMQCL</span>
+      <a href="CA-261230-KKMQCL-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>You can now reserve extra ticket workers for individual boards. Open Board settings, select General and adjust Reserved ticket workers under Ticket scheduling. Save your changes to apply the new capacity.</p>
+      <p>With 10 shared workers and 3 reserved on each of two boards, up to 16 tickets can run at once. Either board can use all 10 shared workers plus its own 3. Idle reservations stay available exclusively to their board.</p>
+      <p>Reservations start at zero. Lowering the setting lets running tickets finish, and setting it back to zero returns the board to shared workers only.</p>
+      
+      <figure>
+        <a href="CA-261230-KKMQCL-1-0.png">
+          <img src="CA-261230-KKMQCL-1-0.png" alt="Dark-theme Ticket scheduling settings showing three reserved ticket workers and the separate One implementation at a time option.">
+        </a>
+        <figcaption>Dark-theme Ticket scheduling settings showing three reserved ticket workers and the separate One implementation at a time option.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-30T19:44:04.057893800Z">30 Dec 2026 · 19:44 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          
+        </ul>
+        <p>No test goals recorded.</p>
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
