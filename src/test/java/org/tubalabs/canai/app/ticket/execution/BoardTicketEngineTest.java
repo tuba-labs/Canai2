@@ -80,6 +80,7 @@ import org.springframework.util.FileSystemUtils;
 import org.tubalabs.canai.app.agent.AgentClient;
 import org.tubalabs.canai.app.agent.AgentFixture;
 import org.tubalabs.canai.app.agent.AgentJson;
+import org.tubalabs.canai.app.agent.RunReceiptDbo;
 import org.tubalabs.canai.app.ai.HarnessRunManager;
 import org.tubalabs.canai.app.ai.ResourceLeaseManager;
 import org.tubalabs.canai.app.board.data.BoardMcpAccess;
@@ -5049,6 +5050,95 @@ class BoardTicketEngineTest {
   }
 
   @Test
+  void addsReservedWorkersWithoutLendingIdleOnesToAnotherBoard() throws Exception {
+    settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
+        .writeParallelism(Optional.of(10)).build());
+    final BoardSettingsDbo defaults = settings.boardOverrides(board);
+    final BoardSettingsDbo reserved = defaults.toBuilder().reservedWorkers(3).build();
+    settings.saveBoardSettings(board, reserved);
+    final BoardBaseDbo other = secondBoard();
+    final TicketGitRepoStorage first = tickets.forBoard(board);
+    final TicketGitRepoStorage second = tickets.forBoard(other);
+    for (int i = 0; i < 14; i++) {
+      create(first, TicketPriority.EMERGENCY);
+    }
+    final CountDownLatch finish = new CountDownLatch(1);
+    final BoardTicketEngine engine = holdingEngine(finish, Optional.empty());
+    try {
+      engine.poll();
+      assertThat(engine.activeTickets(board.id())).hasSize(13);
+      assertThat(engine.activeTickets(other.id())).isEmpty();
+
+      final TicketId implementation = implementationTicket(second);
+      for (int i = 0; i < 4; i++) {
+        create(second, TicketPriority.LOW);
+      }
+      engine.poll();
+      assertThat(engine.activeTickets(board.id())).hasSize(13);
+      assertThat(engine.activeTickets(other.id())).hasSize(3).contains(implementation);
+      assertThat(admission.status().workers()).isEqualTo(16);
+
+      // A reduction drains existing work, even while another board gains a reservation.
+      settings.saveBoardSettings(board, defaults);
+      settings.saveBoardSettings(other, reserved.toBuilder().reservedWorkers(4).build());
+      engine.poll();
+      assertThat(engine.activeTickets(board.id())).hasSize(13);
+      assertThat(engine.activeTickets(other.id())).hasSize(4);
+    } finally {
+      finish.countDown();
+      engine.beginDrain();
+      engine.awaitIdle();
+    }
+  }
+
+  @Test
+  void chargesOutstandingReceiptsAndLiveWorkToTheirOwnBoardFirst() throws Exception {
+    final BoardBaseDbo other = secondBoard();
+    final TicketGitRepoStorage first = tickets.forBoard(board);
+    final TicketGitRepoStorage second = tickets.forBoard(other);
+    final TicketId blocked = create(first, TicketPriority.EMERGENCY).id();
+    final TicketId waiting = create(first, TicketPriority.HIGH).id();
+    final TicketId urgent = create(second, TicketPriority.EMERGENCY).id();
+    final AgentClient client = mock(AgentClient.class);
+    when(client.canLaunch()).thenReturn(true);
+    when(client.outstanding()).thenReturn(List.of(new RunReceiptDbo(UUID.randomUUID(),
+        board.id(), blocked.value(), "unmatched", Instant.MAX)));
+    final CountDownLatch finish = new CountDownLatch(1);
+    final BoardTicketEngine engine = holdingEngine(finish, Optional.of(client));
+    try {
+      engine.poll();
+      assertThat(admission.status().workers()).isZero();
+      settings.saveBoardSettings(board, settings.boardOverrides(board).toBuilder()
+          .reservedWorkers(1).build());
+      engine.poll();
+      assertThat(engine.activeTickets(other.id())).containsExactly(urgent);
+      assertThat(engine.activeTickets(board.id())).isEmpty();
+      settings.saveBoardSettings(other, settings.boardOverrides(other).toBuilder()
+          .reservedWorkers(1).build());
+      engine.poll();
+      assertThat(engine.activeTickets(board.id())).containsExactly(waiting);
+      assertThat(first.leases().current(blocked)).isEmpty();
+    } finally {
+      finish.countDown();
+      engine.beginDrain();
+      engine.awaitIdle();
+    }
+  }
+
+  private BoardTicketEngine holdingEngine(CountDownLatch finish, Optional<AgentClient> service)
+      throws IOException {
+    final BoardTicketWorkflow hold = spy(workflow);
+    doAnswer(call -> {
+      finish.await(10, TimeUnit.SECONDS);
+      return null;
+    }).when(hold).run(any(), any());
+    final StartupChecks startup = mock(StartupChecks.class);
+    when(startup.ready()).thenReturn(true);
+    return new BoardTicketEngine(startup, settings, queue, hold, admission, Optional.empty(),
+        service);
+  }
+
+  @Test
   void limitsOnlyImplementationOnTheSelectedBoardAcrossPolls() throws Exception {
     settings.saveAppSettings(settings.loadAppDefaults().toBuilder()
         .writeParallelism(Optional.of(6)).build());
@@ -5064,15 +5154,7 @@ class BoardTicketEngineTest {
     final TicketId one = implementationTicket(parallel);
     final TicketId two = implementationTicket(parallel);
     final CountDownLatch finish = new CountDownLatch(1);
-    final BoardTicketWorkflow hold = spy(workflow);
-    doAnswer(call -> {
-      finish.await(10, TimeUnit.SECONDS);
-      return null;
-    }).when(hold).run(any(), any());
-    final StartupChecks startup = mock(StartupChecks.class);
-    when(startup.ready()).thenReturn(true);
-    final BoardTicketEngine engine = new BoardTicketEngine(startup, settings, queue,
-        hold, admission);
+    final BoardTicketEngine engine = holdingEngine(finish, Optional.empty());
     try {
       engine.poll();
       assertThat(engine.activeTickets(board.id())).containsExactlyInAnyOrder(urgent, design);

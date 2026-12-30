@@ -42,7 +42,8 @@ final class ConfigurationCodec {
       "suggestedClassificationEngine", "suggestedDesignEngine", "suggestedImplementationEngine",
       "suggestedInvestigationEngine", "suggestedInvestigationInterviewEngine",
       "suggestedMergeEngine", "suggestedWithdrawTicketEngine", "testingBranch",
-      "workspacePoolSize", "singleImplementation", "runningPlacement", "knowledgeDisabled",
+      "workspacePoolSize", "reservedWorkers", "singleImplementation", "runningPlacement",
+      "knowledgeDisabled",
       "showWhip", "markReadyByDefault", "skipDesignByDefault", "aiTestsByDefault", "aiOnlyTesting",
       "editTicketDrafts", "quickRegister", "cacheSeconds");
 

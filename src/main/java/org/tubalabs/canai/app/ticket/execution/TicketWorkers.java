@@ -64,8 +64,8 @@ class TicketWorkers {
     return running.isEmpty();
   }
 
-  int activeCount() {
-    return running.size();
+  synchronized List<String> occupiedBoards() {
+    return running.keySet().stream().map(Key::boardId).toList();
   }
 
   boolean isActive(Key key) {

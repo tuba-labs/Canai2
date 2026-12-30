@@ -31,6 +31,7 @@ record BoardSettingsForm(
     Boolean quickRegister,
     String testingBranch,
     Integer workspacePoolSize,
+    Integer reservedWorkers,
     Boolean singleImplementation,
     RunningPlacement runningPlacement,
     Boolean showWhip) {
@@ -72,6 +73,7 @@ record BoardSettingsForm(
         values.quickRegister(),
         values.testingBranch().orElse(""),
         Math.min(values.idleWorkspaceLimit(), BoardSettingsManager.MAX_PARALLELISM),
+        values.reservedWorkers(),
         values.singleImplementation(),
         values.runningPlacement().orElse(RunningPlacement.SWIMLANE),
         values.showWhip());
@@ -111,6 +113,7 @@ record BoardSettingsForm(
         .quickRegister(boardOverrides && Boolean.TRUE.equals(quickRegister))
         .workspacePoolSize(boardOverrides ? Optional.ofNullable(workspacePoolSize)
             : Optional.empty())
+        .reservedWorkers(boardOverrides && reservedWorkers != null ? reservedWorkers : 0)
         .singleImplementation(boardOverrides && Boolean.TRUE.equals(singleImplementation))
         .testingBranch(boardOverrides ? branch(testingBranch) : Optional.empty())
         .runningPlacement(boardOverrides ? Optional.ofNullable(runningPlacement) : Optional.empty())

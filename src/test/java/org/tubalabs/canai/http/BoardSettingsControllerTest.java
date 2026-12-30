@@ -749,6 +749,9 @@ class BoardSettingsControllerTest {
     final int maximum = BoardSettingsManager.MAX_PARALLELISM;
     final String html = page.getResponse().getContentAsString();
     assertSlider(html, "workspacePoolSize", 0, maximum);
+    assertSlider(html, "reservedWorkers", 0, maximum);
+    assertThat(html).containsSubsequence("Ticket scheduling", "Reserved ticket workers",
+        "<output for=\"reservedWorkers\">0</output>", "One implementation at a time");
     assertThat(html).containsSubsequence("Testing branch", "Workspace pool size",
         "<output for=\"workspacePoolSize\">1</output>", "disk space", "Write parallelism");
     assertThat(html).contains("One implementation at a time", "name=\"singleImplementation\"")
@@ -761,6 +764,7 @@ class BoardSettingsControllerTest {
     assertThat(settings.boardOverrides(first).idleWorkspaceLimit()).isEqualTo(Integer.MAX_VALUE);
     mvc.perform(submit(page, path).param("section", "GENERAL")
             .param("singleImplementation", "true")
+            .param("reservedWorkers", "3")
             .param("workspacePoolSize", Integer.toString(maximum)))
         .andExpect(redirectedUrl(path));
     for (final String invalid : List.of("-1", "1.5", "abc", "2147483648",
@@ -769,17 +773,25 @@ class BoardSettingsControllerTest {
               .param("workspacePoolSize", invalid))
           .andExpect(status().isBadRequest())
           .andExpect(content().string(containsString("Enter a whole number from 0 to " + maximum)));
+      mvc.perform(submit(page, path).param("section", "GENERAL").param("reservedWorkers", invalid))
+          .andExpect(status().isBadRequest())
+          .andExpect(content().string(containsString("id=\"reservedWorkers-error\"")));
     }
-    mvc.perform(submit(page, path).param("section", "DEFAULTS").param("workspacePoolSize", "5"))
+    mvc.perform(submit(page, path).param("section", "DEFAULTS").param("workspacePoolSize", "5")
+            .param("reservedWorkers", "4"))
         .andExpect(redirectedUrl(path + "#board-defaults"));
     assertThat(settings.loadTicketDefaults(first).idleWorkspaceLimit()).isEqualTo(maximum);
+    assertThat(settings.loadTicketDefaults(first).reservedWorkers()).isEqualTo(3);
+    assertThat(settings.loadTicketDefaults(second).reservedWorkers()).isZero();
     assertThat(settings.loadTicketDefaults(first).singleImplementation()).isTrue();
     assertThat(settings.loadTicketDefaults(second).singleImplementation()).isFalse();
     mvc.perform(get(path)).andExpect(content().string(containsString(
         "name=\"singleImplementation\" value=\"true\" checked")));
     assertThat(settings.loadTicketDefaults(second).idleWorkspaceLimit()).isOne();
-    mvc.perform(submit(page, path).param("section", "GENERAL").param("workspacePoolSize", "0"))
+    mvc.perform(submit(page, path).param("section", "GENERAL").param("workspacePoolSize", "0")
+            .param("reservedWorkers", "0"))
         .andExpect(redirectedUrl(path));
+    assertThat(settings.boardOverrides(first).reservedWorkers()).isZero();
     assertThat(settings.boardOverrides(first).workspacePoolSize()).contains(0);
     assertThat(settings.boardOverrides(first).singleImplementation()).isFalse();
     mvc.perform(get(path)).andExpect(content().string(containsString(
@@ -1004,6 +1016,7 @@ class BoardSettingsControllerTest {
         .andExpect(content().string(not(containsString("Install MCP configuration"))))
         .andExpect(content().string(not(containsString("runningPlacement"))))
         .andExpect(content().string(not(containsString("singleImplementation"))))
+        .andExpect(content().string(not(containsString("name=\"reservedWorkers\""))))
         .andExpect(content().string(not(containsString("restartBehaviour"))))
         .andExpect(content().string(not(containsString("Ticket defaults"))))
         .andExpect(content().string(not(containsString("publishBlog"))))
@@ -1021,6 +1034,7 @@ class BoardSettingsControllerTest {
     }
     final MvcResult saved = mvc.perform(submit(appPage, APP_SAVE)
             .param("writeParallelism", "6")
+            .param("reservedWorkers", "3")
             .param("readOnlyParallelism", "4")
             .param("maxResourceLeases", "2")
             .param("recoveryTimeoutSeconds", "200")

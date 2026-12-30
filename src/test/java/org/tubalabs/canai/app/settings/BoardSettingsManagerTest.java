@@ -289,6 +289,7 @@ class BoardSettingsManagerTest {
         .build();
     final EngineChoice boardEngine = new EngineChoice(null, AIEffort.EXTRA_HIGH);
     final BoardSettingsDbo overrides = BoardSettingsDbo.builder()
+        .reservedWorkers(3)
         .suggestedImplementationEngine(Optional.of(boardEngine))
         .build();
 
@@ -297,7 +298,7 @@ class BoardSettingsManagerTest {
         .build());
 
     final Path file = runtime.path().resolve("boards/first/board/.canai/board-settings.yml");
-    assertThat(Files.readString(file)).contains("EXTRA_HIGH")
+    assertThat(Files.readString(file)).contains("EXTRA_HIGH", "reservedWorkers: 3")
         .doesNotContain("writeParallelism", "readOnlyParallelism", "maxResourceLeases",
             "suggestedDesignEngine", "suggestedInvestigationEngine",
             "suggestedMergeEngine", "suggestedWithdrawTicketEngine", "modelName", "harness:");
@@ -309,6 +310,7 @@ class BoardSettingsManagerTest {
     assertThat(settings.loadActualSettings(other)).isEmpty();
     assertThat(settings.loadEffectiveSettings(other)).isEqualTo(defaults);
     assertThat(settings.loadEffectiveSettings(board)).isEqualTo(defaults.toBuilder()
+        .reservedWorkers(3)
         .suggestedImplementationEngine(Optional.of(
             boardEngine.toBuilder().harness("codex").build()))
         .build());

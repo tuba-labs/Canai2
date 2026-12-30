@@ -56,6 +56,10 @@ class BoardSettingsResolver {
   }
 
   private static void validateScheduling(BoardSettingsDbo settings) {
+    if (settings.reservedWorkers() < 0 || settings.reservedWorkers() > MAX_PARALLELISM) {
+      throw new InvalidSetting("reservedWorkers",
+          "Reserved ticket workers must be between 0 and " + MAX_PARALLELISM + ".");
+    }
     settings.writeParallelism().ifPresent(value ->
         requireLimit(value, "writeParallelism", "Write parallelism", MAX_PARALLELISM));
     settings.readOnlyParallelism().ifPresent(value ->
@@ -91,6 +95,7 @@ class BoardSettingsResolver {
 
   static BoardSettingsDbo withSchedulingDefaults(BoardSettingsDbo settings) {
     return settings.toBuilder()
+        .reservedWorkers(0)
         .writeParallelism(settings.writeParallelism()
             .or(() -> Optional.of(DEFAULT_WRITE_PARALLELISM)))
         .readOnlyParallelism(settings.readOnlyParallelism()
@@ -120,6 +125,7 @@ class BoardSettingsResolver {
             defaults.suggestedWithdrawTicketEngine(), overrides.suggestedWithdrawTicketEngine()))
         .testingBranch(overrides.testingBranch())
         .workspacePoolSize(overrides.workspacePoolSize())
+        .reservedWorkers(overrides.reservedWorkers())
         .singleImplementation(overrides.singleImplementation())
         .runningPlacement(overrides.runningPlacement())
         .knowledgeDisabled(overrides.knowledgeDisabled())
