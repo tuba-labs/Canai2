@@ -1,0 +1,16 @@
+id: "378522da-a458-3caf-abc8-e288b7075196"
+sequence: 137
+ticket: "CA-261230-KKMQCL"
+proposal: !<create>
+  filename: "e023bd33-da29-3409-9d13-07b384d7212b.md"
+  categories:
+  - "Workflow"
+  content: "Each board defaults to zero reserved workers. Reservations add workers\
+    \ exclusively for that board while leaving the full app-wide worker pool shared."
+origin:
+  ticketId: "CA-261230-KKMQCL"
+  exchange: "7fff5ddc-d005-4197-a8ce-b87672ef3d86"
+  source: "b03ee721f79529be74f75a8ad759fd31129ea54f"
+summary: "Board reservations add exclusive workers to the shared pool."
+entryId: "644e8a18-5069-306b-ae71-51beded32d9e"
+lesson: false
