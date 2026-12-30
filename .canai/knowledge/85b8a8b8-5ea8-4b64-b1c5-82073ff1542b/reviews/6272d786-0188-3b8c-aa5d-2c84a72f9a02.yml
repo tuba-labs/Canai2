@@ -7,6 +7,22 @@ proposal: !<create>
   - "Knowledge and skills"
   content: "In Knowledge → Proposed, typing into an existing entry’s Result selects\
     \ Merge manually while preserving the edited text and cursor position."
+publication:
+  revision: ""
+  result:
+    memoryId: "5d24211d-6890-35a2-b5f3-a1fa9a6b0869.md"
+    isFact: true
+    category:
+    - "Knowledge and skills"
+    memorySummary: "Switch to manual merge when a reviewer edits an existing entry’\
+      s Result."
+    memory: "In Knowledge → Proposed, typing into an existing entry’s Result selects\
+      \ Merge manually while preserving the edited text and cursor position."
+    entryId: "641b7e00-2cb1-35c5-be0d-08426feae6df"
+    forceFact: false
+decision:
+  outcome: "ACCEPTED"
+  timestamp: "2026-12-30T01:30:46.350777100Z"
 origin:
   ticketId: "CA-261229-7TLR9F"
   exchange: "85b8a8b8-5ea8-4b64-b1c5-82073ff1542b"
