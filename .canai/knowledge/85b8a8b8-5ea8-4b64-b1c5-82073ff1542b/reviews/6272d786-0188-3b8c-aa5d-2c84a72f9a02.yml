@@ -1,0 +1,16 @@
+id: "6272d786-0188-3b8c-aa5d-2c84a72f9a02"
+sequence: 136
+ticket: "CA-261229-7TLR9F"
+proposal: !<create>
+  filename: "5d24211d-6890-35a2-b5f3-a1fa9a6b0869.md"
+  categories:
+  - "Knowledge and skills"
+  content: "In Knowledge → Proposed, typing into an existing entry’s Result selects\
+    \ Merge manually while preserving the edited text and cursor position."
+origin:
+  ticketId: "CA-261229-7TLR9F"
+  exchange: "85b8a8b8-5ea8-4b64-b1c5-82073ff1542b"
+  source: "66589795f9cc3f4cfb39f93826d034ca1ef3c60e"
+summary: "Switch to manual merge when a reviewer edits an existing entry’s Result."
+entryId: "641b7e00-2cb1-35c5-be0d-08426feae6df"
+lesson: false
