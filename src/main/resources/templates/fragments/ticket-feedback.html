@@ -354,6 +354,9 @@
   <p th:if="${job.state.name() == 'QUEUED' or job.state.name() == 'RUNNING'}">Checking for changes published to testing before archiving.</p>
   <th:block th:if="${cancellation.canceled()}">
     <div th:replace="~{fragments/markdown :: viewer(${job.explanation})}"></div>
+    <a th:if="${job.replacement.present}"
+       th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${job.replacement.get().value})}"
+       th:text="|View merged ticket ${job.replacement.get().value}|"></a>
     <a th:if="${job.withdrawal.present}"
        th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${job.withdrawal.get().value})}">View withdrawal ticket</a>
   </th:block>

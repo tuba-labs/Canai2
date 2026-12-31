@@ -60,7 +60,15 @@ export function setupTicketSelection(board) {
 
   board.addEventListener("click", event => {
     const button = event.target.closest("[data-select-all]");
-    if (!button) return;
+    if (!button) {
+      const merge = event.target.closest("button[data-merge][aria-expanded]");
+      if (merge) {
+        const modes = merge.nextElementSibling;
+        modes.hidden = !modes.hidden;
+        merge.setAttribute("aria-expanded", String(!modes.hidden));
+      }
+      return;
+    }
     const lane = button.closest(".lane");
     const check = !!lane.querySelector(checkbox + ":not(:checked)");
     for (const box of lane.querySelectorAll(checkbox)) box.checked = check;
@@ -115,7 +123,16 @@ function updateSelection(lane) {
   if (!menu) return;
   menu.hidden = false;
   menu.querySelector("[aria-live]").textContent = count + " selected";
+  const eligible = Array.from(checked).filter(box => box.dataset.mergeable === "true").length;
   for (const action of menu.querySelectorAll("button")) {
+    if (action.hasAttribute("data-merge")) {
+      disableFor(action, eligible < 2 && "Select at least two ordinary Implementation tickets.");
+      if (action.disabled && action.hasAttribute("aria-expanded")) {
+        action.setAttribute("aria-expanded", "false");
+        action.nextElementSibling.hidden = true;
+      }
+      continue;
+    }
     const approve = action.hasAttribute("data-approve");
     disableFor(action, approve && !Array.from(checked).some(box => !box.dataset.aiOnly)
       ? "Select a ticket that allows human testing."

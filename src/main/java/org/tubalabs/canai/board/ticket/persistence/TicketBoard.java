@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
@@ -19,6 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.tubalabs.canai.board.BoardSettingsDbo;
 import org.tubalabs.canai.board.ticket.TicketId;
 import org.tubalabs.canai.board.ticket.TicketMetadata;
+import org.tubalabs.canai.board.ticket.TicketOptimisticLockingException;
 import org.tubalabs.canai.board.ticket.TicketWorkflowChange;
 import org.tubalabs.canai.board.ticket.persistence.files.IoSupplier;
 import org.tubalabs.canai.board.ticket.persistence.files.TicketFiles;
@@ -30,6 +32,7 @@ import org.tubalabs.canai.board.ticket.persistence.records.TicketRecordStore;
 @Accessors(fluent = true)
 @Slf4j
 final class TicketBoard implements TicketRecordStore {
+  volatile Set<TicketId> unfinishedMerge = Set.of();
   IoSupplier<Boolean> yoloEnabled = () -> false;
   Consumer<TicketId> beforeWrite = ignored -> {};
   Consumer<TicketId> testingListener = ignored -> {};
@@ -89,12 +92,27 @@ final class TicketBoard implements TicketRecordStore {
     }
   }
 
+  /** Serialize a reviewed graph change with ticket edits, worker claims and Git checkpoints. */
+  <T> T exclusive(IoSupplier<T> operation) throws IOException {
+    if (view != null) {
+      throw new UnsupportedOperationException("Cannot mutate a published ticket view.");
+    }
+    if (!indexLock.writeLock().tryLock()) {
+      throw new TicketOptimisticLockingException("The board is busy. Try confirming again.");
+    }
+    try {
+      return operation.get();
+    } finally {
+      indexLock.writeLock().unlock();
+    }
+  }
+
   boolean checkpoint(IoSupplier<Boolean> operation) throws IOException {
     if (!indexLock.writeLock().tryLock()) {
       return false;
     }
     try {
-      return operation.get();
+      return unfinishedMerge.isEmpty() && operation.get();
     } finally {
       indexLock.writeLock().unlock();
     }
@@ -197,6 +215,10 @@ final class TicketBoard implements TicketRecordStore {
   }
 
   void checkPending(TicketId id) {
+    if (unfinishedMerge.contains(id)) {
+      throw problems.invalid(locations.active(id), "Interrupted To do merge. Reopen the board "
+          + "after recovering any interrupted ticket journal.", null);
+    }
     final Path pending = writes.pending(id);
     problems.read(pending, () -> {
       if (writes.unfinished(id)) {

@@ -116,3 +116,18 @@ aside. For creation with offset zero move the new directory aside. For whole-tic
 deletion restore old to the source. Verify the preserved prefix ends on a complete
 LF-terminated event. If uncertain, compare the backup and Git first. Move reviewed
 journals outside the checkout, verify and restart or refresh board indexes.
+
+### Interrupted To do merge
+
+Keep the registration's private `.board-yolo/todo-merge.yml` with the board and
+back it up alongside the affected tickets. It records the reserved replacement,
+originals and affected dependents. Reopening the store finishes any remaining
+redirects and archives using that same replacement. If registration never
+published, the originals remain active.
+
+If Problems identifies an unfinished individual ticket write, follow the
+interrupted publication procedure above for that journal first. Keep the merge
+file in place and restart Canai. Verify that each original is archived as
+canceled with a link to the replacement and that its active dependents now
+point to the replacement once. If the recorded tickets changed independently,
+preserve both histories and reconcile them before resuming synchronization.

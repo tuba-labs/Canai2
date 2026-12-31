@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Review ticket merge')}"></head>
+<body>
+<header th:replace="~{layout :: nav('board')}"></header>
+<main class="settings-page ticket-registration">
+  <a th:replace="~{layout :: boardBackLink}"></a>
+  <h1 th:text="${review != null && review.sequential() ? 'Merge as sequential' : 'Merge tickets'}"></h1>
+  <p th:fragment="error" class="board-form-error" role="alert" th:if="${error != null}"
+     th:text="${error}"></p>
+  <form id="merge-review" th:if="${review != null}" class="settings-shell settings-pane settings-editor"
+        th:action="@{/r/{id}/tickets/merge(id=${board.id})}" method="post"
+        data-submit-progress="Merging tickets…">
+    <input type="hidden" name="ticketToken" th:value="${ticketToken}">
+    <input type="hidden" name="revision" th:value="${revision}">
+    <input type="hidden" name="mode" th:value="${review.type}">
+    <input type="hidden" name="selected" th:each="value : ${selected}" th:value="${value}">
+    <section th:if="${!review.excluded.isEmpty()}" class="settings-group">
+      <h2>Left unchanged</h2>
+      <p>Only ordinary Implementation tickets can merge. These tickets keep their own instructions and execution permissions.</p>
+      <p th:each="item : ${review.excluded}" th:text="|${item.title} · ${item.id} · ${item.type}|"></p>
+    </section>
+    <div class="ticket-editor-layout">
+      <div class="ticket-editor-main ticket-editor-fields">
+        <section class="settings-group">
+          <div class="settings-row">
+            <label for="merge-title" class="settings-label">Title</label>
+            <div class="settings-control">
+              <input id="merge-title" name="title" type="text" required pattern=".*\S.*"
+                     th:maxlength="${titleLimit}" value="Merged ticket">
+            </div>
+          </div>
+          <h2 th:text="${review.sequential() ? 'Ordered subtasks' : 'Ticket order'}"></h2>
+          <p class="settings-note">Move tickets to change the numbering. Prerequisites stay first.</p>
+          <ol id="merge-order">
+            <li th:each="item, index : ${review.sources}"
+                th:data-parents="${#strings.listJoin(item.prerequisites(), ' ')}">
+              <input type="hidden" name="order" th:value="${item.id()}">
+              <div>
+                <strong><span data-number th:text="|#${index.count}|"></span> <span th:text="${item.ticket.title}"></span></strong>
+                <br><a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${item.id()})}" th:text="${item.id()}"></a>
+                <span class="settings-note" th:unless="${item.prerequisites().isEmpty()}"
+                      th:text="| · Depends on ${#strings.listJoin(item.prerequisites(), ', ')}|"></span>
+              </div>
+              <button type="button" data-move="-1" class="secondary-action">Move up</button>
+              <button type="button" data-move="1" class="secondary-action">Move down</button>
+              <template th:text="${item.ticket.text}"></template>
+            </li>
+          </ol>
+        </section>
+        <section class="settings-group">
+          <h2><label for="merge-text" th:text="${review.sequential() ? 'Shared instructions' : 'Description'}"></label></h2>
+          <textarea id="merge-text" readonly rows="12" th:text="${review.description()}"></textarea>
+        </section>
+      </div>
+      <aside class="ticket-editor-sidebar" aria-label="Ticket details">
+        <section class="settings-group">
+          <h2 th:text="${review.sequential() ? 'Sequential subtasks' : 'Implementation'}"></h2>
+          <p class="settings-note" th:text="|To do · Not ready · ${review.priority()} priority|"></p>
+          <p class="settings-note" th:text="|${review.skipDesign() ? 'Skip design' : 'Include design'} · AI tests ${review.aiTests() ? 'on' : 'off'}|"></p>
+          <div th:each="step : ${ {'design', 'implementation'} }"
+               th:with="engines=${step == 'design' ? review.design() : review.implementation()}">
+            <label class="settings-label" th:for="${step}"
+                   th:text="${step == 'design' ? 'Design engine' : 'Implementation engine'}"></label>
+            <select th:id="${step}" th:name="${step}" required>
+              <option value="" th:if="${engines.preferred() < 0}">Choose an engine</option>
+              <option th:each="engine, pos : ${engines.choices}" th:value="${pos.index}"
+                      th:selected="${pos.index == engines.preferred()}"
+                      th:text="|${engine.harness} · ${engine.mode?.modelName ?: 'Default model'} · ${engine.effort ?: 'Default effort'}|"></option>
+            </select>
+            <p class="settings-note" th:if="${engines.preferred() < 0}">These models have no common ranking. Choose one to continue.</p>
+          </div>
+          <details class="settings-note">
+            <summary>Engine ranking</summary>
+            Strongest first for Codex: 6.3 Astra, 6.2 Astra, 6.2 Sol, 6.1 Sol, 6.1 Terra, 6 Luna.
+            Higher effort wins for the same model.
+          </details>
+        </section>
+        <section class="settings-group">
+          <h2>Categories</h2>
+          <p th:text="${review.categories().isEmpty() ? 'None' : #strings.listJoin(review.categories(), ', ')}"></p>
+        </section>
+        <section class="settings-group">
+          <h2>Testable goals</h2>
+          <p th:if="${review.goals().isEmpty()}">None</p>
+          <ol id="merge-goals">
+            <th:block th:each="source : ${review.sources}">
+              <li class="merge-goal" th:each="goal : ${source.children.goals}"
+                  th:data-owner="${source.id()}" th:text="${goal.text}"></li>
+            </th:block>
+          </ol>
+        </section>
+        <section class="settings-group">
+          <h2>Attachments</h2>
+          <p th:if="${review.attachments().isEmpty()}">None</p>
+          <p th:each="file : ${review.attachments()}">
+            <a th:href="@{/r/{id}/tickets/{key}/attachments/{fileId}(id=${board.id},key=${file.ticketId},fileId=${file.id})}"
+               th:text="${file.originalFilename}"></a>
+            <span class="settings-note" th:text="| · ${file.ticketId.shortId()} · ${file.size} bytes|"></span>
+          </p>
+        </section>
+      </aside>
+    </div>
+    <section class="settings-group">
+      <h2>Dependencies</h2>
+      <p th:text="${review.external.isEmpty() ? 'No external prerequisites.' : 'Depends on ' + #strings.listJoin(review.external, ', ')}"></p>
+      <p class="settings-note" th:if="${review.redirects.isEmpty()}">No other tickets need an update.</p>
+      <p th:each="link : ${review.redirects}">
+        <a th:href="@{/r/{id}/tickets/{key}(id=${board.id},key=${link.ticket.id})}"
+           th:text="|${link.ticket.title} · ${link.ticket.id}|"></a>
+        <span th:text="| · ${#strings.listJoin(link.before, ', ')} → ${#strings.listJoin(link.after(review.ids()), ', ')}|"></span>
+      </p>
+      <p class="board-form-error" role="alert" th:each="issue : ${review.blockers}" th:text="${issue}"></p>
+    </section>
+    <div class="settings-actions">
+      <p class="settings-note" th:text="|Archive ${review.sources.size()} originals as canceled and link their histories to one editable, unready ticket. No work starts.|"></p>
+      <a class="secondary-action" th:href="@{/r/{id}/(id=${board.id})}">Cancel</a>
+      <button class="primary-action" type="submit" th:disabled="${!review.blockers.isEmpty()}"
+              th:title="${review.blockers.isEmpty() ? null : review.blockers[0]}">Confirm merge</button>
+    </div>
+  </form>
+</main>
+<script type="module" th:src="@{/todo-merge.js}"></script>
+</body>
+</html>
