@@ -18,6 +18,9 @@ class TicketGitLinksTest {
     final String sha = "abcdef0123456789".repeat(4);
     assertThat(links.shortCommit(sha).text()).isEqualTo("abcdef012345");
     assertThat(links.shortCommit(sha).url()).isEqualTo(ROOT + "/commit/" + sha);
+    final String base = "1".repeat(64);
+    assertThat(links.compare("Compare changes", base, sha)).map(TicketGitLinks.Reference::url)
+        .contains(ROOT + "/compare/" + base + ".." + sha);
     assertThat(links.branch("test/100%#blå").url())
         .isEqualTo(ROOT + "/tree/test/100%25%23bl%C3%A5");
   }
@@ -31,6 +34,7 @@ class TicketGitLinksTest {
     final TicketGitLinks links = TicketGitLinks.from(cloneUrl);
     assertThat(links.branch("test").url()).isNull();
     assertThat(links.commit("a".repeat(40)).url()).isNull();
+    assertThat(links.compare("Compare changes", "a".repeat(40), "b".repeat(40))).isEmpty();
   }
 
   @Test
@@ -38,5 +42,7 @@ class TicketGitLinksTest {
     final TicketGitLinks links = TicketGitLinks.from(ROOT);
     assertThat(links.branch("../other").url()).isNull();
     assertThat(links.commit("a".repeat(40) + "/extra").url()).isNull();
+    assertThat(links.compare("Compare changes", "main", "b".repeat(40))).isEmpty();
+    assertThat(links.compare("Compare changes", "a".repeat(40), "abc1234")).isEmpty();
   }
 }

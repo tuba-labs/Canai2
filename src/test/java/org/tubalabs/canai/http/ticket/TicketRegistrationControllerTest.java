@@ -4119,31 +4119,93 @@ class TicketRegistrationControllerTest {
         "test", "04e352d8a7bf" + "b".repeat(28), Optional.empty());
     final String result = "1ff250aa489d" + "c".repeat(28);
     final TicketDbo testing = handoff(store, draft, first, result);
-    final String detail = mvc.perform(get(path)).andExpect(status().isOk())
-        .andReturn().getResponse().getContentAsString();
+    final List<String> initial = historyViews(mvc, path);
     final String tree = "href=\"" + GITHUB + "/tree/";
     final String commit = "href=\"" + GITHUB + "/commit/";
-    assertThat(detail).containsSubsequence("Merged into", tree + "test\"", commit + result,
-        "id=\"ticket-history\"", tree + first.sourceBranch(), commit + first.source(),
-        tree + "test\"", commit + first.target(), commit + result);
-    assertThat(detail).contains("target=\"_blank\" rel=\"noopener noreferrer\"",
-        "on GitHub", "<code>1ff250aa489d</code>");
-    final MergeRefs second = new MergeRefs("fix/filter#1", "d".repeat(40), "test/next",
-        result, Optional.empty());
-    final TicketDbo corrected = handoff(store, testing, second, "e".repeat(40));
-    store.tickets().saveTicket(corrected.toBuilder().status(TicketStatus.DONE).build());
-    final String archive = mvc.perform(get(path)).andExpect(status().isOk())
-        .andReturn().getResponse().getContentAsString();
-    final String exchanges = mvc.perform(get(path + "/ai-history")).andExpect(status().isOk())
-        .andReturn().getResponse().getContentAsString();
-    assertThat(archive).doesNotContain("Merged into");
-    for (final String html : List.of(archive, exchanges)) {
-      assertThat(html).containsSubsequence(tree + first.sourceBranch(), commit + first.source(),
-          tree + "test\"", commit + first.target(), commit + result,
-          tree + "fix/filter%231\"", commit + second.source(), tree + "test/next\"",
-          commit + result, commit + "e".repeat(40)).doesNotContain(commit + "f".repeat(40));
+    final String compare = "href=\"" + GITHUB + "/compare/";
+    final String firstChanges = compare + first.target() + ".." + result + "\"";
+    assertThat(initial.getFirst()).containsSubsequence("Merged into", tree + "test\"",
+        commit + result, "id=\"ticket-history\"", tree + first.sourceBranch(),
+        commit + first.source(), tree + "test\"", commit + first.target(), commit + result);
+    for (final String html : initial) {
+      assertThat(html).contains("target=\"_blank\" rel=\"noopener noreferrer\"",
+          "<code>1ff250aa489d</code>", firstChanges, "<code>Compare changes</code>",
+          "aria-label=\"Compare changes from " + first.target() + " to " + result
+              + " on GitHub (opens in a new tab)\"")
+          .containsOnlyOnce(compare).doesNotContain("Compare with previous version");
     }
-    assertThat(exchanges).contains("Context revision", "f".repeat(40));
+    final TicketDbo other = store.tickets().createTicket(new TicketDraft("Sort columns", "",
+        TicketPriority.MEDIUM, false, engine, engine, "columns"));
+    final String intervening = "8c41484c70ef" + "7".repeat(28);
+    handoff(store, other, new MergeRefs(other.branchName(), "9".repeat(40), "test/next",
+        result, Optional.empty()), intervening);
+    final MergeRefs second = new MergeRefs("fix/filter#1", "d".repeat(40), "test/next",
+        intervening, Optional.empty());
+    final String updated = "b9d2739d1181" + "e".repeat(28);
+    final TicketDbo corrected = handoff(store, testing, second, updated);
+    final String secondChanges = compare + intervening + ".." + updated + "\"";
+    final String previous = compare + result + ".." + updated + "\"";
+    for (final String html : historyViews(mvc, path)) {
+      assertThat(html).containsSubsequence(firstChanges, commit + updated, secondChanges,
+          "<code>Compare changes</code>", previous, "<code>Compare with previous version</code>")
+          .containsOnlyOnce(previous);
+    }
+    final MergeRefs third = new MergeRefs("fix/filter#2", "3".repeat(40), "test/next",
+        "4".repeat(40), Optional.empty());
+    final String latest = "5".repeat(40);
+    final TicketDbo completed = handoff(store, corrected, third, latest);
+    store.tickets().saveTicket(completed.toBuilder().status(TicketStatus.DONE).build());
+    final List<String> archived = historyViews(mvc, path);
+    assertThat(archived.getFirst()).doesNotContain("Merged into");
+    assertThat(archived.getLast()).contains("Context revision", "f".repeat(40));
+    for (final String html : archived) {
+      assertThat(html).containsSubsequence(tree + first.sourceBranch(), commit + first.source(),
+          tree + "test\"", commit + first.target(), commit + result, firstChanges,
+          tree + "fix/filter%231\"", commit + second.source(), tree + "test/next\"",
+          commit + intervening, commit + updated, secondChanges, previous, commit + latest,
+          compare + third.target() + ".." + latest + "\"", compare + updated + ".." + latest + "\"")
+          .doesNotContain(commit + "f".repeat(40), compare + result + ".." + latest);
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void comparisonsDoNotBridgeAnUnverifiedIterationOrLinkOtherHosts(boolean github,
+      @Autowired MockMvc mvc, @Autowired BoardBaseService boards,
+      @Autowired BoardTicketManager all) throws Exception {
+    final String board = github ? "gap" : "other-host";
+    registerBoard(board, "Filters", true, github ? GITHUB : "https://example.org/team/demo.git");
+    final TicketGitRepoStorage store = all.forBoard(boards.find(board).orElseThrow());
+    final EngineChoice engine = new EngineChoice("offline", null, null);
+    final TicketDbo draft = store.tickets().createTicket(new TicketDraft("Filters", "",
+        TicketPriority.MEDIUM, false, engine, engine));
+    final TicketDbo first = handoff(store, draft, new MergeRefs("filters", "a".repeat(40),
+        "test", "b".repeat(40), Optional.empty()), "c".repeat(40));
+    final TicketDbo running = store.tickets().saveTicket(first.toBuilder()
+        .status(TicketStatus.RUNNING)
+        .ticketSubState(Optional.of(TicketStatus.RUNNING.substate().IMPLEMENTING)).build());
+    final TicketDbo missing = store.tickets().saveTicket(running.toBuilder()
+        .status(TicketStatus.TEST).ticketSubState(Optional.empty()).build());
+    final MergeRefs next = new MergeRefs("filters", "d".repeat(40), "test", "e".repeat(40),
+        Optional.empty());
+    final String result = "7".repeat(40);
+    handoff(store, missing, next, result);
+    for (final String html : historyViews(mvc, "/r/" + board + "/tickets/" + draft.id())) {
+      assertThat(html).contains("<code>777777777777</code>")
+          .doesNotContain("Compare with previous version");
+      if (github) {
+        assertThat(html).contains(GITHUB + "/compare/" + next.target() + ".." + result);
+      } else {
+        assertThat(html).doesNotContain("/compare/", "Compare changes", "on GitHub");
+      }
+    }
+  }
+
+  private static List<String> historyViews(MockMvc mvc, String path) throws Exception {
+    return List.of(mvc.perform(get(path)).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString(),
+        mvc.perform(get(path + "/ai-history")).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString());
   }
 
   private static TicketDbo handoff(TicketGitRepoStorage store, TicketDbo ticket, MergeRefs refs,

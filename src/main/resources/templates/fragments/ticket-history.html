@@ -6,8 +6,8 @@
    th:aria-label="|${ref.description} on GitHub (opens in a new tab)|"
    th:title="|${ref.description} on GitHub|"><code th:text="${ref.text}"></code></a>
 
-<dl th:fragment="merge(item)" class="ticket-revisions" th:if="${item != null}"
-    th:with="refs=${item.inputs.orElse(null)}">
+<dl th:fragment="merge(view)" class="ticket-revisions" th:if="${view != null}"
+    th:with="item=${view.checkpoint}, refs=${item.inputs.orElse(null)}">
   <dt>Source</dt>
   <dd>
     <th:block th:if="${refs != null}">
@@ -24,7 +24,12 @@
   </th:block>
   <th:block th:if="${item.verified.isPresent()}">
     <dt>Result</dt>
-    <dd><a th:replace="~{fragments/ticket-history :: reference(${gitLinks.shortCommit(item.verified.get())})}"></a></dd>
+    <dd>
+      <a th:replace="~{fragments/ticket-history :: reference(${gitLinks.shortCommit(item.verified.get())})}"></a>
+      <th:block th:each="comparison : ${view.comparisons(gitLinks)}">
+        · <a th:replace="~{fragments/ticket-history :: reference(${comparison})}"></a>
+      </th:block>
+    </dd>
   </th:block>
 </dl>
 

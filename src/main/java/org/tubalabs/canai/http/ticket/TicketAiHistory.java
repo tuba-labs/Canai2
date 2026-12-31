@@ -17,7 +17,6 @@ import org.tubalabs.canai.board.ticket.persistence.TicketGitRepoStorage;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange;
 import org.tubalabs.canai.board.ticket.prompts.TicketPromptExchange.Request;
 import org.tubalabs.canai.board.ticket.prompts.TicketRetryDbo;
-import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRepairDbo;
 import org.tubalabs.canai.http.TicketCost;
 import org.tubalabs.canai.integration.ai.TokenCharges;
@@ -29,7 +28,7 @@ record TicketAiHistory(List<ExchangeView> rows, TicketUsage totals, String cost)
     final List<TicketTransitionDbo> changes = store.history().transitions(id);
     final TicketMetadata ticket = store.metadata(id);
     final WorkflowHistory workflow = new WorkflowHistory(ticket.responseVersion(), changes);
-    final Map<UUID, TicketMergeDbo> merges = TicketGitHistory.read(store, ticket, workflow)
+    final Map<UUID, MergeView> merges = TicketGitHistory.read(store, ticket, workflow)
         .exchanges();
     final List<TicketCancellationDbo> cancellations = store.cancellations().history(id);
     final List<TicketRepairDbo> repairs = store.repairs().history(id);
