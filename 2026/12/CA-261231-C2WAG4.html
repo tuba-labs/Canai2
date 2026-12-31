@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Avoid redundant board reloads when returning from testing</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-31T21:47:00.951866700Z">31 Dec 2026 · 21:47 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Avoid redundant board reloads when returning from testing</h1>
+    <div class="meta">
+      <span>CA-261231-C2WAG4</span>
+      <a href="CA-261231-C2WAG4-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Switching back to a large board is faster. An already connected board keeps its live updates running, so returning to it also avoids unnecessary refreshes in other open boards.</p>
+      <p>Changes made while you were away appear automatically. If the board has paused or lost its connection, it recovers while keeping your filters, selections and unsaved drafts in place.</p>
+      
+      
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-31T21:46:56.283051900Z">31 Dec 2026 · 21:46 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Returning to an unchanged, healthy board triggers neither a full board request nor a complete snapshot.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Returning to a healthy board keeps its existing live subscription connected.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Switching back to a healthy board does not trigger fresh snapshots on any other open board, including boards sharing the live connection.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Changes made while the tab was hidden appear automatically on return without a full reload when incremental updates suffice.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A genuinely paused board resumes automatically when its tab becomes visible.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A disconnected board recovers automatically when connectivity returns.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>A stale board automatically catches up when its tab becomes visible.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Boards using polling fallback remain current after switching tabs.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Recovery preserves filters, selections, scroll position, focus, open dialogs and unsaved drafts.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Cache lifetimes and inactivity deadlines remain unchanged.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Before-and-after browser measurements with hundreds of tickets and multiple board tabs open compare request counts and rendering work and demonstrate reduced tab-return latency.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
