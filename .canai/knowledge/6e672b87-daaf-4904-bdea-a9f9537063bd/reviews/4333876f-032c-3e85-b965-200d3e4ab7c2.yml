@@ -1,0 +1,16 @@
+id: "4333876f-032c-3e85-b965-200d3e4ab7c2"
+sequence: 138
+ticket: "CA-261231-LBNZHF"
+proposal: !<create>
+  filename: "9ff09071-6eaf-3df8-a54b-bb2c736d85a1.md"
+  categories:
+  - "Git and workspaces"
+  content: "Compare with previous version in ticket history includes changes from\
+    \ other tickets merged between the same ticket’s consecutive testing iterations."
+origin:
+  ticketId: "CA-261231-LBNZHF"
+  exchange: "6e672b87-daaf-4904-bdea-a9f9537063bd"
+  source: "856457bba17581e01873a7da6d496af98b7632d1"
+summary: "Previous-version comparisons include intervening ticket changes"
+entryId: "25ff5f1e-dee5-32d5-b82a-61252664b8bf"
+lesson: false
