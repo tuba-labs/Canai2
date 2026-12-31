@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Merge selected To do tickets into one implementation ticket or a ticket with sequential subtasks</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-31T22:20:02.687792600Z">31 Dec 2026 · 22:20 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Merge selected To do tickets into one implementation ticket or a ticket with sequential subtasks</h1>
+    <div class="meta">
+      <span>CA-261231-GYXVY7</span>
+      <a href="CA-261231-GYXVY7-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Select two or more ordinary Implementation tickets in To do and open Merge. Choose Merge as single for one implementation ticket or Merge as sequential for an ordered set of subtasks.</p>
+      <p>Review the combined instructions, move tickets into the order you want and check the engines, goals, attachments and dependencies. Prerequisites stay ahead of their dependents, and the preview updates as you reorder.</p>
+      <p>Confirm to create one editable ticket that starts unready. The originals remain accessible in their archived histories, with links to the merged ticket. Other tickets that depended on them are updated automatically.</p>
+      
+      <figure>
+        <a href="CA-261231-GYXVY7-1-0.png">
+          <img src="CA-261231-GYXVY7-1-0.png" alt="Dark-theme sequential merge review showing three ordered subtasks, numbered shared instructions, engine choices, excluded tickets and a dependency redirect.">
+        </a>
+        <figcaption>Dark-theme sequential merge review showing three ordered subtasks, numbered shared instructions, engine choices, excluded tickets and a dependency redirect.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-31T22:19:56.618347800Z">31 Dec 2026 · 22:19 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>The existing To do multi-selection menu enables `Merge` with `Merge as single` and `Merge as sequential` when at least two eligible tickets are selected and disables merging below that threshold.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Review starts in board display order adjusted for internal prerequisites. Users can reorder tickets while keeping prerequisites before their dependents.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Both modes default to the title `Merged ticket` and produce the exact `Merged tickets:` introduction, blank-line spacing and numbered original descriptions in the reviewed order, preserving multiline content.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>`Merge as single` creates exactly one ordinary Implementation ticket.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>`Merge as sequential` creates one Sequential subtasks ticket with the numbered descriptions as shared instructions and exactly one ordered subtask per selected ticket. Each numbered original title stays aligned with its description after reordering, including when titles repeat.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The merged ticket contains each external prerequisite once, excludes links to the selected originals and preserves internal prerequisite ordering.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Other active tickets depending on one or more originals depend on the merged ticket once instead. Review shows affected relationships, and a dependency cycle prevents confirmation.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Under the proposed engine rule, design and implementation engines are selected independently using the agreed strength ranking, with higher reasoning effort preferred for identical models. Both choices are reviewable, and unknown or incomparable models allow manual selection.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Under the proposed defaults, the merged ticket retains the highest selected priority, categories, testable goals and attachment contents, including distinct attachments with identical filenames.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Review shows the complete merged result, consequences for the originals and any incompatible ticket types before saving. Existing sequential instructions are not lost, and special execution permissions are not silently converted.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Under the proposed archival default, confirmation leaves one unready, editable merged ticket in To do and preserves accessible original histories with links to the replacement, without marking the originals as successfully implemented or tested.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Cancellation leaves all tickets and related records unchanged.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Confirmation revalidates selected tickets, child records, worker claims and affected dependencies so stale selections cannot silently lose work or create duplicate merged tickets.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Interrupted submissions are recoverable across affected records without losing original work or creating duplicate merged tickets.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
