@@ -1,0 +1,132 @@
+<script type="module">
+const result = document.querySelector("output");
+const board = document.querySelector("main");
+board.dataset.boardRevision = "first";
+const html = document.documentElement.outerHTML;
+const delta = html.replace('revision="first"', 'revision="second"')
+  .replace("Last view", "Changed")
+  .replace(/<div data-board-card="one"[\s\S]*?<\/div>/, '<div data-reuse-card="one"></div>');
+const streaming = innerWidth > 600;
+const ports = [];
+const requests = [];
+let renders = 0;
+let offline = false;
+let tick;
+let now = Date.now();
+Date.now = () => now;
+window.setInterval = callback => { tick = callback; };
+window.SharedWorker = streaming ? class {
+  port = { addEventListener() {}, postMessage() {}, close() { this.closed = true; } };
+  constructor() { ports.push(this.port); }
+} : undefined;
+document.addEventListener("canai-board-rendered", () => renders++);
+
+const original = window.fetch;
+const held = Promise.withResolvers();
+window.fetch = async (url, options) => {
+  const kind = options?.headers?.["X-Canai-Board"];
+  if (!kind) return original(url, options);
+  requests.push(kind);
+  if (offline) throw new TypeError("Offline");
+  if (kind === "reconnect") return new Response(html.replace("Last view", "Resumed"));
+  if (kind === "poll") {
+    const revision = options.headers["X-Canai-Board-Revision"];
+    if (revision === "first") return new Response(delta);
+    if (revision !== "second") throw new Error("Missing revision");
+    return held.promise;
+  }
+  return new Response(null, { status: 204 });
+};
+
+function visible(value) {
+  Object.defineProperty(document, "hidden", { configurable: true, value: !value });
+  document.dispatchEvent(new Event("visibilitychange"));
+}
+function send(port, type, html) {
+  port.onmessage({ data: { type, data: { html, instance: "fixture" } } });
+}
+function rendered() {
+  // Allow the read that dispatched the event to release its pending request first.
+  return new Promise(resolve => document.addEventListener("canai-board-rendered",
+    () => setTimeout(resolve, 0), { once: true }));
+}
+function check(condition, detail) {
+  if (!condition) throw new Error(detail);
+}
+function overview() {
+  return document.getElementById("board-overview").textContent;
+}
+
+async function liveReturn() {
+  const first = ports[0];
+  let ready = rendered();
+  send(first, "init", html);
+  await ready;
+  visible(false);
+  now += 20000;
+  send(first, "heartbeat");
+  now += 20000;
+  visible(true);
+  await tick();
+  check(ports.length === 1 && !first.closed && renders === 1, "Replaced a healthy subscription");
+  check(requests.join() === "activity", "Requested unchanged board");
+  visible(false);
+  ready = rendered();
+  send(first, "update", delta);
+  visible(true);
+  await ready;
+  check(overview() === "Changed" && board.querySelector("[data-board-card=one]"), "Lost delta");
+  check(requests.join() === "activity,activity" && !first.closed, "Replaced live delta base");
+
+  visible(false);
+  now += 25000; // Resume before the suspended timeout gets to run.
+  visible(true);
+  check(first.closed && ports.length === 2, "Stale subscription retained");
+  ready = rendered();
+  send(ports[1], "init", html.replace("Last view", "Fresh"));
+  send(first, "update", delta);
+  await ready;
+  check(overview() === "Fresh" && renders === 3, "Accepted obsolete update");
+
+  visible(false);
+  send(ports[1], "offline");
+  offline = true;
+  visible(true);
+  await Promise.resolve();
+  offline = false;
+  ready = rendered();
+  send(ports[1], "paused");
+  await ready;
+  check(overview() === "Resumed" && requests.filter(kind => kind === "reconnect").length === 1,
+    "Lost pause after disconnect");
+}
+
+async function pollingReturn() {
+  visible(false);
+  let ready = rendered();
+  visible(true);
+  await ready;
+  check(requests.join() === "poll" && overview() === "Changed", "Lost revision poll");
+
+  visible(false);
+  const pending = tick();
+  check(requests.join() === "poll,poll" && board.dataset.boardRevision === "second",
+    "Missing second revision poll");
+  visible(true);
+  ready = rendered();
+  held.resolve(new Response(null, { status: 204, headers: { "X-Canai-Board-Paused": "1" } }));
+  await pending;
+  await ready;
+  check(requests.join() === "poll,poll,reconnect" && overview() === "Resumed", "Lost pause");
+}
+
+try {
+  await import("/board-poll.js");
+  if (streaming) await liveReturn();
+  else await pollingReturn();
+  result.textContent = "Passed";
+} catch (error) {
+  result.textContent = String(error);
+}
+</script>
+</html>

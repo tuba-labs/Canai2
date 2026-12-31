@@ -12,7 +12,8 @@ import { boardNotifications, deploymentNotifications } from "./notification-even
 import { setupSounds } from "./notification-sounds.js";
 import { watchView } from "./live-view.js";
 import {
-  displayCurrent, displayPaused, onBoardRefresh, recoveryPending, refreshBoard, resumeBoard
+  checkActivity, displayCurrent, displayPaused, onBoardRefresh, recoveryPending, refreshBoard,
+  resumeBoard
 } from "./board-updates.js";
 
 const board = document.querySelector("main[data-board-id]");
@@ -254,7 +255,15 @@ const live = watchView("board:" + board.dataset.boardId + (creation ? ":" + crea
     });
     return rendering;
   });
-onBoardRefresh(async () => {
+
+function check() {
+  if (deploying) return;
+  // Keep the live delta base, including updates still waiting for the filter worker.
+  if (live.checkConnection()) return checkActivity();
+  refresh();
+}
+
+async function reconnect() {
   if (restarting() || deploying) throw new Error("Board unavailable");
   cancelRead();
   live.retire();
@@ -269,7 +278,9 @@ onBoardRefresh(async () => {
   } finally {
     if (pending === request) pending = null;
   }
-});
+}
+
+onBoardRefresh({ check, reconnect });
 
 if (board.dataset.resume) resumeBoard();
 
