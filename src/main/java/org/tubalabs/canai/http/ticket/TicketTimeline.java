@@ -14,7 +14,6 @@ import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.boardstate.TicketSubState;
 import org.tubalabs.canai.board.ticket.history.TicketTransitionDbo;
 import org.tubalabs.canai.board.ticket.input.TicketInputDbo;
-import org.tubalabs.canai.board.ticket.work.TicketMergeDbo;
 import org.tubalabs.canai.board.ticket.work.TicketRefreshDbo;
 
 final class TicketTimeline {
@@ -26,7 +25,7 @@ final class TicketTimeline {
 
   static List<Entry> build(TicketDbo ticket, List<TicketTransitionDbo> changes,
       List<TicketInputDbo> rounds, boolean canceled, List<TicketRefreshDbo> refreshes,
-      Map<Long, TicketMergeDbo> tests) {
+      Map<Long, MergeView> tests) {
     final List<Entry> entries = new ArrayList<>();
     if (changes.isEmpty() || changes.getFirst().ticketVersion() > 1) {
       entries.add(new Entry(1, ticket.created(), stage(TicketStatus.TODO, Optional.empty())));
@@ -112,8 +111,7 @@ final class TicketTimeline {
     }
   }
 
-  record Entry(long version, OffsetDateTime time, String label, TicketMergeDbo merge,
-               Refresh refresh) {
+  record Entry(long version, OffsetDateTime time, String label, MergeView merge, Refresh refresh) {
     Entry(long version, OffsetDateTime time, String label) {
       this(version, time, label, null, null);
     }

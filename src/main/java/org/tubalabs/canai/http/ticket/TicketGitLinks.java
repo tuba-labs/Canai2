@@ -32,6 +32,14 @@ record TicketGitLinks(Optional<String> repository) {
     return commit(revision, true);
   }
 
+  Optional<Reference> compare(String label, String base, String head) {
+    if (!MergeRefs.validCommit(base) || !MergeRefs.validCommit(head)) {
+      return Optional.empty();
+    }
+    return repository.map(root -> new Reference(label, label + " from " + base + " to " + head,
+        root + "/compare/" + base + ".." + head));
+  }
+
   private Reference commit(String revision, boolean abbreviate) {
     if (!MergeRefs.validCommit(revision)) {
       return new Reference(revision, revision, null);
