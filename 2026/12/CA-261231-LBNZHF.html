@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="canai-revision" content="1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'">
+  <title>Add GitHub comparisons for merges and testing iterations in ticket history</title>
+  <link rel="stylesheet" href="../../blog.css">
+</head>
+<body>
+<nav><a href="../../devblog/">Development log</a><span>Project updates</span></nav>
+<main>
+  
+  
+  <article>
+    <div class="meta">
+      <span>Published <time datetime="2026-12-31T17:54:18.310767400Z">31 Dec 2026 · 17:54 UTC</time></span>
+      <strong class="TESTING">In testing</strong>
+    </div>
+    <h1>Add GitHub comparisons for merges and testing iterations in ticket history</h1>
+    <div class="meta">
+      <span>CA-261231-LBNZHF</span>
+      <a href="CA-261231-LBNZHF-details.html">Ticket details and timing →</a>
+    </div>
+    <section>
+      <h2>What changed</h2>
+      <p>Ticket History and AI history now offer GitHub comparisons beside merge results, including on archived tickets.</p>
+      <p>Choose Compare changes to see what a merge introduced into testing. From the second testing iteration, Compare with previous version also shows everything that changed since the preceding iteration, including other tickets merged in between.</p>
+      <p>Each comparison keeps its original destination as branches advance. Links appear when the GitHub repository and required revisions are available.</p>
+      
+      <figure>
+        <a href="CA-261231-LBNZHF-1-0.png">
+          <img src="CA-261231-LBNZHF-1-0.png" alt="Dark-theme merge details showing source, target and result revisions with Compare changes and Compare with previous version links.">
+        </a>
+        <figcaption>Dark-theme merge details showing source, target and result revisions with Compare changes and Compare with previous version links.</figcaption>
+      </figure>
+      <h3>Testing · Iteration 1</h3>
+      <details class="update">
+        <summary class="meta">
+          <time datetime="2026-12-31T17:54:12.979293200Z">31 Dec 2026 · 17:54 UTC</time>
+          <strong class="TESTING">In testing</strong>
+        </summary>
+        <ul>
+          <li>
+            <span>Compare changes opens a GitHub comparison from the recorded pre-merge target commit to the verified merge result.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>When the repository and required revisions are available, the first testing iteration displays Compare changes but not Compare with previous version.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Compare with previous version opens a GitHub comparison from the verified result of the same ticket&#39;s immediately preceding testing iteration to the current iteration&#39;s verified result.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>The previous-version comparison includes changes from other tickets merged between the two testing iterations.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Both comparisons use GitHub two-dot URLs with full recorded commit hashes.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Each historical iteration retains its original comparison destinations after subsequent merges and archival.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>History and AI history display the applicable comparison links beside each merge result, including for archived tickets.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Missing revisions suppress only the comparisons that require them.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Unsupported repositories display no GitHub comparison links.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Existing branch and commit links retain their original destinations.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Comparison links match the existing links&#39; styling, accessibility and new-tab behaviour.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+          <li>
+            <span>Comparisons use existing ticket history without new storage or a migration.</span>
+            <strong class="NOT_TESTED">Not tested</strong>
+          </li>
+        </ul>
+        
+        
+      </details>
+    </section>
+  </article>
+  
+</main>
+<footer>
+  <a href="../../devblog/">All updates</a>
+  <small>Created with <a href="https://www.tubalabs.org/Canai2/">Canai</a></small>
+  <a href="#">Back to top ↑</a>
+</footer>
+</body>
+</html>
