@@ -1,0 +1,1 @@
+{"entry":"96567982-42c1-3e00-974a-20cf958f1da5","summary":"Initialize empty repositories with main and test","content":"After explicit confirmation, board setup initializes an empty repository with main as source and test as testing, both at one empty initial commit with no files.","recorded":"2026-12-31T17:36:09.323637200Z"}
