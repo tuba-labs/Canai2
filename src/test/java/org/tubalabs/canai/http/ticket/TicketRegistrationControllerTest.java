@@ -1502,6 +1502,69 @@ class TicketRegistrationControllerTest {
   }
 
   @Test
+  void reviewsOnlyOrdinaryTicketsAndLinksBothHistories(@Autowired MockMvc mvc,
+      @Autowired BoardBaseService boards, @Autowired BoardTicketManager tickets) throws Exception {
+    registerBoard("library", "Library", true);
+    final TicketGitRepoStorage store = tickets.forBoard(boards.find("library").orElseThrow());
+    final EngineChoice engine = new EngineChoice("codex", new AIModel("gpt-6.2-sol"), AIEffort.HIGH);
+    final TicketDraft draft = new TicketDraft("Add a reading list", "Save books for later.",
+        TicketPriority.HIGH, false, engine, engine);
+    final TicketDbo first = store.register(draft, List.of("Library"), List.of("Save a book"),
+        List.of(), "Sam");
+    final TicketDbo second = store.register(draft.toBuilder().title("Sort by author")
+        .text("Group the list by author.\nKeep titles in alphabetical order.").build(),
+        List.of(), List.of(), List.of(), "Sam", List.of(), Optional.empty(), List.of(first.id()));
+    final TicketDbo third = store.tickets().createTicket(draft.toBuilder().title("Show cover art")
+        .text("Include a thumbnail for each book.").build());
+    final TicketDbo other = store.tickets().createTicket(draft.toBuilder().title("Import books")
+        .type(TicketType.SEQUENTIAL).text("Catalog\n## Ordered subtasks\nRead\nImport").build());
+    final TicketDbo special = store.tickets().createTicket(draft.toBuilder().title("Check search")
+        .type(TicketType.TEST_FEATURE).build());
+    final TicketDbo later = store.register(draft.toBuilder().title("Share the list").build(),
+        List.of(), List.of(), List.of(), "Sam", List.of(), Optional.empty(), List.of(second.id()));
+    final String root = "/r/library/";
+    final String url = root + "tickets/merge";
+    final String boardPage = mvc.perform(get(root)).andReturn().getResponse().getContentAsString();
+    assertThat(boardPage).contains("Merge as single", "Merge as sequential", "data-mergeable");
+    final String[] selected = {second.id() + ":1", first.id() + ":1", third.id() + ":1",
+        other.id() + ":1", special.id() + ":1"};
+    final Map<TicketId, UUID> before = store.activeRevisions();
+    mvc.perform(post(url + "/review").param("mode", "IMPLEMENTATION").param("selected", selected))
+        .andExpect(status().isForbidden());
+    final String single = mvc.perform(withToken(post(url + "/review"))
+        .param("mode", "IMPLEMENTATION").param("selected", selected))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(single).contains("value=\"Merged ticket\"", "Description", "Merged tickets:",
+        "Ticket order").doesNotContain("Shared instructions");
+    final MvcResult result = mvc.perform(withToken(post(url + "/review"))
+        .param("mode", "SEQUENTIAL").param("selected", selected))
+        .andExpect(status().isOk()).andReturn();
+    final String html = result.getResponse().getContentAsString();
+    assertThat(html).contains("Merged ticket", "Import books", "Check search", "Left unchanged",
+        "Show cover art", "Share the list", "Save a book", "Confirm merge", "Cancel",
+        "Design engine", "Implementation engine", "Shared instructions");
+    mvc.perform(get(root)).andExpect(status().isOk());
+    assertThat(store.activeRevisions()).isEqualTo(before);
+    final String revision = result.getModelAndView().getModel().get("revision").toString();
+    final MockHttpServletRequestBuilder submission = post(url).param("mode", "SEQUENTIAL")
+        .param("selected", selected).param("revision", revision).param("title", "Reading list")
+        .param("order", third.id().value(), first.id().value(), second.id().value())
+        .param("design", "0").param("implementation", "0");
+    final String location = mvc.perform(withToken(submission, result))
+        .andExpect(status().is3xxRedirection()).andReturn().getResponse().getRedirectedUrl();
+    mvc.perform(submission).andExpect(status().isConflict());
+    final TicketId merged = store.dependencies().list(later.id()).getFirst();
+    assertThat(location).isEqualTo(root + "tickets/" + merged);
+    assertThat(store.subtasks().names(merged))
+        .isEqualTo("#1 Show cover art\n#2 Add a reading list\n#3 Sort by author");
+    assertThat(store.subtasks().names(other.id())).isEqualTo("Read\nImport");
+    assertThat(store.tickets().find(special.id())).contains(special);
+    mvc.perform(get(location)).andExpect(content().string(containsString("Save changes")));
+    mvc.perform(get(root + "tickets/" + first.id()))
+        .andExpect(content().string(containsString("View merged ticket " + merged)));
+  }
+
+  @Test
   void putsCreateTicketFirstAndSelectionInInvestigationsToDoAndManualTest(@Autowired MockMvc mvc)
       throws Exception {
     registerBoard("layout-menu", "Layout menu", true);

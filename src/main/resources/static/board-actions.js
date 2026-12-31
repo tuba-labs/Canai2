@@ -102,6 +102,12 @@ export function setupBoardActions(board, mutate) {
       return;
     }
     const button = event.submitter;
+    if (button?.hasAttribute("data-merge")) {
+      // Read-only navigation. Native form order follows the visible cards, not click order.
+      event.stopPropagation();
+      trackNavigation();
+      return;
+    }
     if (button?.value === "statistics") {
       // Keep native navigation for the HTML report, bypassing the redirect-only save handler.
       event.stopPropagation();

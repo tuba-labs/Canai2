@@ -21,9 +21,19 @@ public record TicketCancellationDbo(
     @NonNull State state,
     @NonNull Optional<UUID> exchange,
     @NonNull String explanation,
-    Optional<TicketId> withdrawal) implements TicketChild {
+    Optional<TicketId> withdrawal,
+    Optional<TicketId> replacement) implements TicketChild {
+
+  public TicketCancellationDbo(TicketId ticketId, UUID id, long ticketVersion, String requestedBy,
+      OffsetDateTime requestedAt, Optional<TicketSubState> stoppedStep, State state,
+      Optional<UUID> exchange, String explanation, Optional<TicketId> withdrawal) {
+    this(ticketId, id, ticketVersion, requestedBy, requestedAt, stoppedStep, state, exchange,
+        explanation, withdrawal, Optional.empty());
+  }
+
   public TicketCancellationDbo {
     withdrawal = withdrawal == null ? Optional.empty() : withdrawal;
+    replacement = replacement == null ? Optional.empty() : replacement;
     TicketFields.user(requestedBy);
     if (ticketVersion < 1
         || state != State.CANCELED && (state == State.QUEUED) == exchange.isPresent()

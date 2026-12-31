@@ -73,6 +73,13 @@ final class FileTickets implements TicketService, TicketHistoryService {
   TicketDbo createTicket(TicketDraft draft, UnaryOperator<TicketDbo> initialize,
                          InitialChildren children) {
     final Optional<SubtaskList> list = subtaskList(draft);
+    final TicketDraft parsed = list.map(value -> draft.toBuilder().text(value.instructions())
+        .build()).orElse(draft);
+    return createTicket(parsed, initialize, children, list);
+  }
+
+  TicketDbo createTicket(TicketDraft draft, UnaryOperator<TicketDbo> initialize,
+      InitialChildren children, Optional<SubtaskList> list) {
     final OffsetDateTime now = board.now();
     TicketId candidate = draft.candidateId().orElseGet(() -> ids.generateTicketId(now.toInstant()));
     while (true) {
@@ -84,8 +91,7 @@ final class FileTickets implements TicketService, TicketHistoryService {
         if (draft.type() == TicketType.YOLO && !board.yoloEnabled.get()) {
           throw new IllegalArgumentException("YOLO tickets are disabled for this board.");
         }
-        final TicketDbo ticket = initialize.apply(list.map(value ->
-            draft.toBuilder().text(value.instructions()).build()).orElse(draft).allocate(id, now));
+        final TicketDbo ticket = initialize.apply(draft.allocate(id, now));
         final Path directory = board.headers.location(ticket.metadata());
         try (final TicketWrite write = board.writes().begin(id, directory)) {
           write.yaml("ticket.yml", ticket.metadata());

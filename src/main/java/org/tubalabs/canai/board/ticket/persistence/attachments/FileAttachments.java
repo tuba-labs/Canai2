@@ -10,7 +10,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Predicate;
 import org.tubalabs.canai.board.ticket.TicketFields;
@@ -79,6 +81,33 @@ public final class FileAttachments implements TicketAttachmentService {
   public void stageInitial(TicketWrite write, TicketId ticket, List<TicketAttachmentUpload> uploads,
       String userId, OffsetDateTime created) throws IOException {
     stageUploads(write, ticket, uploads, userId, created, new HashSet<>(), Optional.empty());
+  }
+
+  public void requireComplete(TicketId ticket) {
+    board.readAt(ticket, dir -> {
+      final Path parent = dir.resolve(records.document().folder());
+      for (final Path path : board.read(parent, () -> board.files().entries(parent))) {
+        board.read(path, () -> read(ticket, path));
+      }
+      return null;
+    });
+  }
+
+  /** Preserve inline references and distinguish duplicate names in the editor as well as on disk. */
+  public List<TicketAttachmentUpload> transfers(List<TicketAttachmentDbo> files) {
+    final Set<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+    final List<TicketAttachmentUpload> uploads = new ArrayList<>();
+    for (final TicketAttachmentDbo file : files) {
+      final String original = file.originalFilename();
+      final String name = names.contains(original)
+          ? AttachmentNames.available(original, names) : original;
+      names.add(name);
+      uploads.add(new TicketAttachmentUpload(file.id(), name, file.mimeType(),
+          () -> board.readAt(file.ticketId(), dir -> board.files().input(
+              records.directory(dir, file.id()).resolve(file.storedFilename()))),
+          OptionalLong.of(file.size())));
+    }
+    return uploads;
   }
 
   public void stageSnapshot(TicketWrite write, TicketId source, TicketId destination,

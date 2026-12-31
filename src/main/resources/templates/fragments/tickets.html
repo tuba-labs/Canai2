@@ -126,6 +126,16 @@
           <p aria-live="polite">0 selected</p>
           <button type="submit" name="action" value="READY" disabled>Ready</button>
           <button type="submit" name="action" value="UNREADY" disabled>Unready</button>
+          <button type="button" data-merge aria-expanded="false" aria-controls="merge-modes"
+                  disabled>Merge</button>
+          <div id="merge-modes" hidden>
+            <button type="submit" name="mode" value="IMPLEMENTATION" data-merge
+                    th:formaction="@{/r/{id}/tickets/merge/review(id=${board.id})}"
+                    disabled>Merge as single</button>
+            <button type="submit" name="mode" value="SEQUENTIAL" data-merge
+                    th:formaction="@{/r/{id}/tickets/merge/review(id=${board.id})}"
+                    disabled>Merge as sequential</button>
+          </div>
           <button type="submit" name="action" value="DELETE" disabled>Delete…</button>
         </form>
       </details>
@@ -459,6 +469,7 @@
       </div>
       <input th:unless="${manual}" type="checkbox" autocomplete="off" hidden
              form="todo-actions" name="selected" th:value="|${ticket.id.value}:${ticket.version}|"
+             th:data-mergeable="${ticket.type.name() == 'IMPLEMENTATION'}"
              th:attr="data-selection-key=${ticket.id.value},aria-label=|Select ticket ${ticket.id.value}|">
     </footer>
     <form method="post" th:if="${activeRelease == null && ticket.type.name() == 'RELEASE_CANDIDATE'}"

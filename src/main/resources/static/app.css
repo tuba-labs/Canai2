@@ -1923,6 +1923,11 @@ details.dependency-review { margin-block: .6rem; }
 .ticket-priority-menu button { grid-template-columns: 1.8rem 1fr; }
 .ticket-options button:hover:not(:disabled) { background: var(--selected); }
 .ticket-options button:disabled { color: var(--muted); cursor: default; }
+#todo-actions:has([aria-expanded=true]) { width: 13rem; }
+#todo-actions [aria-expanded] { display: flex; justify-content: space-between; }
+#todo-actions [aria-expanded]::after { content: "›"; }
+#todo-actions [aria-expanded=true]::after { transform: rotate(90deg); }
+#merge-modes { padding-inline-start: .65rem; border-inline-start: 2px solid var(--line); }
 .ticket-category-labels {
   display: flex;
   flex-wrap: wrap;
@@ -3618,6 +3623,19 @@ div.audit-columns { background: var(--lane); color: var(--muted); font-weight: 6
 .markdown-preview .markdown-content:empty::before { content: "Preview appears here."; color: var(--muted); }
 
 .ticket-registration { --settings-label-width: 8rem; }
+#merge-review { overflow-wrap: anywhere; }
+#merge-review :is(input, select, textarea) { width: 100%; min-width: 0; }
+#merge-review textarea { resize: vertical; font-family: monospace; }
+#merge-review .settings-note { margin-block: .3rem; }
+#merge-order { list-style: none; margin: 0; padding: 0; }
+#merge-order li { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; padding-block: .4rem; }
+#merge-order li + li { border-top: 1px solid var(--line); }
+#merge-order li div { flex: 1 1 15rem; min-width: 0; }
+#merge-order a { font-size: .85rem; }
+#merge-order .secondary-action { padding: .3rem .6rem; }
+#merge-review .merge-goal { white-space: pre-wrap; }
+#merge-review .settings-row > .settings-control { width: 100%; }
+#merge-review .settings-actions p { flex: 1 1 22rem; }
 /* Keep the space above the back link out of the sticky tab offset. */
 .ticket-registration:has(> .ticket-views) { padding-block-start: 0; }
 .ticket-registration:has(> .ticket-views) > .board-back-link {

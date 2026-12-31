@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -47,6 +48,7 @@ import org.tubalabs.canai.board.ticket.attachments.TicketAttachmentUpload;
 import org.tubalabs.canai.board.ticket.boardstate.TicketStatus;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationDbo.State;
 import org.tubalabs.canai.board.ticket.cancellation.TicketCancellationService;
+import org.tubalabs.canai.board.ticket.combine.MergeReview;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentDbo;
 import org.tubalabs.canai.board.ticket.comments.TicketCommentService;
 import org.tubalabs.canai.board.ticket.design.TicketRunningDesignService;
@@ -102,6 +104,7 @@ import org.tubalabs.canai.board.ticket.prompts.TicketWorkFailureDbo;
 import org.tubalabs.canai.board.ticket.recovery.RecoveryRequest;
 import org.tubalabs.canai.board.ticket.recovery.TicketRecoveries;
 import org.tubalabs.canai.board.ticket.report.ReportScreenshot;
+import org.tubalabs.canai.board.ticket.subtask.SubtaskList;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskProgressDbo;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskService;
 import org.tubalabs.canai.board.ticket.subtask.SubtaskWorkflow;
@@ -179,6 +182,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
   private final TicketMoves moves;
   private final PromotionBatches batches;
   private final TicketDependencies dependencies;
+  private final TodoMerges todoMerges;
   private final TicketReferences references;
   private final ChildRecords<MaintenanceEventDbo> maintenanceEvents;
   private final ChildRecords<TicketMergeDbo> merges;
@@ -205,6 +209,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
       TicketPromptResponseService.Pricing pricing) throws IOException {
     this(sourceCheckout, ids, defaults, documents, pricing,
         new TicketBoard(sourceCheckout, clock, defaults, documents), null);
+    todoMerges.recoverOnOpen();
   }
 
   private TicketGitRepoStorage(Path checkout, TicketIdGenerator ids,
@@ -289,6 +294,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     cancellations = new FileTicketCancellations(board, core,
         new ChildRecords<>(board, documents.cancellations()), prompts, retries, diagnostics,
         responses, this::blocker, recoveries, aiTests, new TicketWithdrawals(core, merges));
+    todoMerges = new TodoMerges(board, this, core, documents);
   }
 
   /** Pin one immutable display generation. All commands use the original repository. */
@@ -414,7 +420,7 @@ public final class TicketGitRepoStorage implements ProblemProvider {
 
   /** Wait without holding catalog or dependency locks. Callers must retry the checkpoint. */
   public boolean awaitIndex(Duration timeout) throws IOException {
-    return board.awaitCheckpoint(timeout, () -> true);
+    return board.awaitCheckpoint(timeout, () -> board.unfinishedMerge.isEmpty());
   }
 
   /** Existing read-modify-write operations keep exclusive ownership. */
@@ -1176,16 +1182,13 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     }
     synchronized (dependencies) {
       final FileTickets.InitialChildren children = (ticket, write) -> {
-        dependencies.validate(ticket.id(), dependsOn, origin.flatMap(Origin::batch));
-        dependencies.stage(write, ticket.id(), List.of(), dependsOn);
+        stageContent(ticket, write, categoryIds, goalTexts, uploads, userId, dependsOn,
+            origin.flatMap(Origin::batch));
         if (origin.isPresent()) {
           final Origin source = origin.orElseThrow();
           origins.stage(write, new TicketOriginDbo(ticket.id(), source.proposal(),
               source.investigation(), source.batch(), source.creation()), Optional.empty());
         }
-        categories.stageInitial(write, ticket.id(), categoryIds, userId, ticket.created());
-        goals.stageInitial(write, ticket.id(), goalTexts, userId, ticket.created());
-        attachments.stageInitial(write, ticket.id(), uploads, userId, ticket.created());
         prompts.stageInitial(write, ticket.id(), attempts);
         if (recovery.isPresent()) {
           recoveries.stage(write, recovery.get(), ticket.id());
@@ -1207,6 +1210,31 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     }
   }
 
+  private void stageContent(TicketDbo ticket, TicketWrite write, List<String> categoryIds,
+      List<String> goalTexts, List<TicketAttachmentUpload> uploads, String user,
+      List<TicketId> dependsOn, Optional<UUID> batch) throws IOException {
+    dependencies.validate(ticket.id(), dependsOn, batch);
+    dependencies.stage(write, ticket.id(), List.of(), dependsOn);
+    categories.stageInitial(write, ticket.id(), categoryIds, user, ticket.created());
+    goals.stageInitial(write, ticket.id(), goalTexts, user, ticket.created());
+    attachments.stageInitial(write, ticket.id(), uploads, user, ticket.created());
+  }
+
+  TicketDbo registerMerge(MergeReview review, TicketDraft draft, String user,
+      FileTickets.InitialChildren receipt) {
+    // Already separated. Passing the descriptions through the editor parser would strip
+    // whitespace and normalize line endings in the original instructions.
+    final Optional<SubtaskList> plan = review.sequential()
+        ? Optional.of(new SubtaskList(draft.text(), String.join("\n", review.names())))
+        : Optional.empty();
+    final List<TicketAttachmentUpload> uploads = attachments.transfers(review.attachments());
+    return core.createTicket(draft, UnaryOperator.identity(), (ticket, write) -> {
+      stageContent(ticket, write, review.categories(), review.goals(), uploads, user,
+          review.external(), Optional.empty());
+      receipt.stage(ticket, write);
+    }, plan);
+  }
+
   public BoardSettingsDbo ticketDefaults() throws IOException {
     return defaults.get();
   }
@@ -1220,6 +1248,14 @@ public final class TicketGitRepoStorage implements ProblemProvider {
     public Origin(UUID investigation, UUID proposal) {
       this(investigation, proposal, Optional.empty());
     }
+  }
+
+  Children mergeChildren(TicketId id) {
+    // Display lists tolerate damaged rows. Merging must never omit one silently.
+    categoryLinks(id);
+    new ChildRecords<>(board, documents.ticketGoals()).requireAll(id);
+    attachments.requireComplete(id);
+    return children(id);
   }
 
   public Children children(TicketId id) {
@@ -1320,12 +1356,16 @@ public final class TicketGitRepoStorage implements ProblemProvider {
                          List<TicketTestableGoalDbo> goals,
                          List<TicketAttachmentDbo> attachments, List<TicketId> dependsOn) {
     public String revision() throws IOException {
-      try {
-        return HexFormat.of().formatHex(
-            MessageDigest.getInstance("SHA-256").digest(TicketYaml.bytes(this)));
-      } catch (final NoSuchAlgorithmException e) {
-        throw new IllegalStateException("SHA-256 is unavailable", e);
-      }
+      return reviewRevision(this);
+    }
+  }
+
+  static String reviewRevision(Object value) throws IOException {
+    try {
+      return HexFormat.of().formatHex(
+          MessageDigest.getInstance("SHA-256").digest(TicketYaml.bytes(value)));
+    } catch (final NoSuchAlgorithmException e) {
+      throw new IllegalStateException("SHA-256 is unavailable", e);
     }
   }
 
