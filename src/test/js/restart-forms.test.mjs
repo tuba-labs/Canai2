@@ -130,9 +130,15 @@ function fixture(posts, file, width) {
       .replace(/<div th:replace="~\{fragments\/knowledge :: rewrite.*<\/div>/, rewrite);
   }
   const finished = Promise.withResolvers();
-  if (file === "board-pause.html") {
+  if (file === "board-return.html") {
+    const board = readFileSync(new URL("board-pause.html", import.meta.url), "utf8");
+    html = board.slice(0, board.indexOf('<script type="module">')) + html;
+  }
+  if (file === "board-pause.html" || file === "board-return.html") {
     const layout = boardTemplate("../layout");
-    html = html.replace("<!-- notice -->", layout.match(/<div id="board-warning"[\s\S]*?<\/div>/)[0]);
+    const notice = layout.match(/<div id="board-warning"[\s\S]*?<\/div>/)[0];
+    html = html.replace("<!-- notice -->",
+      notice.replace(/th:data-url="[^"]+"/, 'data-url="/r/fixture/"'));
     if (width === 390 || width === 1100) {
       html = html.replace("<main ", '<main data-resume="true" ');
     }
@@ -236,6 +242,12 @@ async function runBrowser(t, file, posts, width) {
 const options = { skip: browser ? false : "Set CHROME_BIN to Chrome, Chromium or Edge" };
 
 for (const width of [360, 1050]) {
+  const transport = width === 360 ? "polling" : "live updates";
+  test("returning to a board with " + transport, options, async t => {
+    const stdout = await runBrowser(t, "board-return.html", [], width);
+    assert.match(stdout, /<output>Passed<\/output>/);
+  });
+
   test("Product split drafts and deletion confirmations at " + width, options, async t => {
     const stdout = await runBrowser(t, "product-decisions.html", [], width);
     assert.match(stdout, /<output>Passed<\/output>/);

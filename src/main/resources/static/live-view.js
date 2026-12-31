@@ -1,5 +1,7 @@
-import { showPaused } from "./board-updates.js";
+import { displayCurrent, showPaused } from "./board-updates.js";
 import { displayWorker } from "./display-worker.js";
+
+const silenceLimit = 25000;
 
 // Retire old ports and in-flight HTTP responses before accepting a new snapshot.
 export function watchView(key, receive) {
@@ -9,6 +11,7 @@ export function watchView(key, receive) {
   let paused = false;
   let hidden = false;
   let deadline;
+  let expires;
   let retry;
 
   function retire() {
@@ -32,14 +35,21 @@ export function watchView(key, receive) {
         retire();
         retry = setTimeout(connect, 5000);
       };
-      deadline = setTimeout(fail, 25000);
+      function heard() {
+        clearTimeout(deadline);
+        expires = Date.now() + silenceLimit;
+        deadline = setTimeout(fail, silenceLimit);
+      }
+      heard();
       channel.onerror = channel.port.onmessageerror = fail;
       channel.port.addEventListener("close", fail);
       channel.port.onmessage = ({ data: { type, data } }) => {
         if (worker !== channel) return;
-        clearTimeout(deadline);
-        deadline = setTimeout(fail, 25000);
-        if (type === "heartbeat") return;
+        heard();
+        if (type === "heartbeat") {
+          if (healthy && key.startsWith("board:")) displayCurrent();
+          return;
+        }
         if (type === "paused") {
           retire();
           showPaused();
@@ -77,11 +87,16 @@ export function watchView(key, receive) {
     window.addEventListener("canai-connected", () => { paused = false; connect(); });
     window.addEventListener("pagehide", () => { hidden = true; retire(); });
     window.addEventListener("pageshow", event => {
-      if (event.persisted) { hidden = false; connect(); }
+      if (event.persisted && hidden) { hidden = false; connect(); }
     });
     connect();
   }
   return {
+    checkConnection() {
+      // A suspended tab can become visible before its overdue timeout runs.
+      if (worker && Date.now() >= expires) connect();
+      return !!worker;
+    },
     polling: () => !healthy && !paused && !hidden,
     fallback() {
       const token = generation;

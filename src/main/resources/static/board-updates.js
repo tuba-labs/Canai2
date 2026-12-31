@@ -1,18 +1,19 @@
 const warning = typeof document === "undefined" ? null : document.getElementById("board-warning");
-let reconnect;
+let boardRefresh;
 let paused = false;
 let recovering = false;
 let failures = 0;
 let retry;
-let probing = false;
+let probe;
+let returning = false;
 let lastProbe = -Infinity;
 
 function restarting() {
   return document.getElementById("restart-notice")?.dataset.phase === "RESTARTING";
 }
 
-export function onBoardRefresh(refresh) {
-  reconnect = refresh;
+export function onBoardRefresh(callbacks) {
+  boardRefresh = callbacks;
 }
 
 export function recoveryPending() {
@@ -31,6 +32,8 @@ export function showPaused() {
   paused = true;
   const poll = document.getElementById("board-poll-warning");
   if (poll) poll.hidden = true;
+  // A poll or a recovering stream may report the pause after visibilitychange.
+  if (returning && !document.hidden) resumeBoard();
 }
 
 export function displayPaused(response) {
@@ -49,6 +52,7 @@ function resumed() {
 }
 
 export function displayCurrent() {
+  returning = false;
   if (paused && !recovering) resumed();
 }
 
@@ -73,11 +77,13 @@ async function refreshEditor() {
 
 export async function resumeBoard() {
   if (recoveryPending()) return;
+  probe = undefined;
+  returning = false;
   recovering = true;
   paused = true;
   try {
     if (restarting()) throw new Error();
-    await (reconnect || refreshEditor)();
+    await (boardRefresh?.reconnect || refreshEditor)();
     if (restarting()) throw new Error();
     resumed();
   } catch {
@@ -97,35 +103,51 @@ function retryRead() {
   resumeBoard();
 }
 
-async function interact(event) {
+function interact(event) {
   if (!event.isTrusted || document.hidden) return;
   if (event.target !== document.body && !event.target.closest?.("main, dialog")) return;
   if (paused) return resumeBoard();
   // The server may have reached a deadline before the next display message.
-  if (!reconnect || probing || restarting() || performance.now() - lastProbe < 5000) return;
-  probing = true;
+  if (boardRefresh && performance.now() - lastProbe >= 5000) checkActivity();
+}
+
+export async function checkActivity() {
+  if (probe || restarting() || recoveryPending()) return;
+  const signal = probe = AbortSignal.timeout(4500);
   lastProbe = performance.now();
   try {
     const response = await fetch(warning.dataset.url, {
       headers: { "X-Canai-Board": "activity" }, cache: "no-store", redirect: "error",
-      signal: AbortSignal.timeout(4500)
+      signal
     });
-    if (displayPaused(response)) resumeBoard();
+    if (probe !== signal || !response.ok) return;
+    returning = false;
+    if (displayPaused(response) && !document.hidden) resumeBoard();
   } catch {
     // Normal display reads continue during a connection outage.
   } finally {
-    probing = false;
+    if (probe === signal) probe = undefined;
   }
+}
+
+function visibilityChanged() {
+  if (document.hidden) {
+    probe = undefined;
+    returning = false;
+    return;
+  }
+  if (paused) return resumeBoard();
+  if (!boardRefresh) return;
+  returning = true;
+  if (!restarting()) boardRefresh.check();
 }
 
 if (warning) {
   for (const type of ["pointerdown", "keydown", "click", "wheel", "input"]) {
     document.addEventListener(type, interact, { capture: true, passive: true });
   }
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && (reconnect || paused)) resumeBoard();
-  });
+  document.addEventListener("visibilitychange", visibilityChanged);
   window.addEventListener("pageshow", event => {
-    if (event.persisted && (reconnect || paused)) resumeBoard();
+    if (event.persisted) visibilityChanged();
   });
 }
